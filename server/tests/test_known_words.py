@@ -231,3 +231,17 @@ def test_known_words_skip_whisper_and_lrclib_and_say_written(monkeypatch):
     queue_mod._hear_words(job, None, result)
     assert result.words["source"] == "written"
     assert clients_syllabify(result.words["underlay"]) == ["Fa-", "ther", "for-", "give", "me", "_"]
+
+
+def test_a_songs_heard_words_are_offered_to_the_notes_unless_switched_off(monkeypatch):
+    from app.jobs import queue as queue_mod
+
+    class Hearing:
+        def lines(self):
+            return [lyrics.Line(0.5, 1.3, (lyrics.Word(0.5, 0.8, "ye", 0.9), lyrics.Word(0.8, 1.3, "ye", 0.9)))]
+
+    monkeypatch.setenv("NF_SONG_HEARD_CUTS", "1")
+    assert queue_mod._heard_starts(None) is None
+    assert queue_mod._heard_starts(Hearing())() == [0.5, 0.8]
+    monkeypatch.setenv("NF_SONG_HEARD_CUTS", "0")
+    assert queue_mod._heard_starts(Hearing()) is None

@@ -870,16 +870,17 @@ class JobQueue:
             chord_source = None
             if read_mode == "melody":
                 chord_source = backing if stem and backing.is_file() else wav
-            result = _timed_transcribe(
-                job, path, mode=read_mode, key_override=key, tempo_override=tempo,
-                time_signature=time_signature,
-                progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
-                # The fast lane drops the mixture guard, which a mixture with a band in it needs.
-                fast=job.priority == PRIORITY_HIGH and stem,
-                tempo_source=wav if stem else None,
-                audio_preview=audio_preview, harmony=harmony,
-                keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
-                lead_instrument=job.instruments and stem, lead_from_mix=job.instruments and not stem)
+            with vocal.heard_word_starts(_heard_starts(hearing) if read_mode == "melody" else None):
+                result = _timed_transcribe(
+                    job, path, mode=read_mode, key_override=key, tempo_override=tempo,
+                    time_signature=time_signature,
+                    progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
+                    # The fast lane drops the mixture guard, which a mixture with a band in it needs.
+                    fast=job.priority == PRIORITY_HIGH and stem,
+                    tempo_source=wav if stem else None,
+                    audio_preview=audio_preview, harmony=harmony,
+                    keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
+                    lead_instrument=job.instruments and stem, lead_from_mix=job.instruments and not stem)
             result.read_as_chords = read_mode == "chords" and mode != "chords"
             return result
 
@@ -1529,6 +1530,15 @@ def _word_starts(job: Job) -> list[float]:
     from app.pipeline import lyrics
 
     return [word.start for line in lyrics.from_known(job.known_words) for word in line.words]
+
+
+def _heard_starts(hearing):
+    """When each word Whisper is hearing on a song's stem starts, for the notes to be cut at (``vocal.heard_word_starts``);
+    asked only once a held note needs them, so the notes wait for the words there and nowhere else.  None without a
+    hearing, or with ``NF_SONG_HEARD_CUTS=0``."""
+    if hearing is None or not settings.song_heard_cuts:
+        return None
+    return lambda: [word.start for line in hearing.lines() for word in line.words]
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

@@ -1228,3 +1228,51 @@ def test_a_known_word_start_too_near_the_end_is_the_next_notes_own():
         assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
     with vocal.known_word_starts([c.times[200 - room - 1]]):
         assert len(vocal._split_on_valleys(c, 0, 200, song=True)) == 2
+
+
+# ── A song's heard word starts ─────────────────────────────────────────────────
+
+
+def _dip_with(onset_at: int | None, n: int = 200, at: int = 100) -> vocal.Contour:
+    """``_dipped_span`` with an onset strength track: a fresh attack at ``onset_at``, else none."""
+    c = _dipped_span(n, at)
+    onset = np.zeros(n)
+    if onset_at is not None:
+        onset[onset_at] = 2.5  # past ONSET_CUE_FLUX, short of the strong attack that cuts on its own
+    return vocal.Contour(c.times, c.midi, c.voiced_prob, c.rms, c.rms_fast, c.stable, onset=onset)
+
+
+def test_a_heard_word_start_cuts_at_the_dip_with_an_attack_near_it():
+    c = _dip_with(100)
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # the rules alone leave it one note
+    early = c.times[100] - vocal.HEARD_WORD_LATE_SEC - 0.1  # Whisper's start, a tenth of a second out
+    with vocal.heard_word_starts(lambda: [early]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+
+
+def test_a_heard_word_start_without_a_dip_or_an_attack_cuts_nothing():
+    flat = _flat_span()
+    near_dip = _dip_with(None)  # a dip, but nothing starts there: a vibrato's ripple
+    for c in (flat, near_dip):
+        with vocal.heard_word_starts(lambda: [c.times[100] - vocal.HEARD_WORD_LATE_SEC]):
+            assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    far = _dip_with(100)
+    with vocal.heard_word_starts(lambda: [far.times[100] - vocal.HEARD_WORD_LATE_SEC - 0.3]):  # too far from it
+        assert vocal._split_on_valleys(far, 0, 200, song=True) == [(0, 200)]
+
+
+def test_heard_word_starts_are_asked_for_once_and_only_when_needed():
+    asked = []
+
+    def provider():
+        asked.append(1)
+        return [1.0]
+
+    with vocal.heard_word_starts(provider):
+        assert asked == []  # nothing waits for the words until a held note needs them
+        c = _dip_with(100)
+        vocal._split_on_valleys(c, 0, 200, song=True)
+        vocal._split_on_valleys(c, 0, 200, song=True)
+    assert asked == [1]
+    with vocal.heard_word_starts(lambda: (_ for _ in ()).throw(RuntimeError("Whisper failed"))):
+        assert vocal._split_on_valleys(_dip_with(100), 0, 200, song=True) == [(0, 200)]

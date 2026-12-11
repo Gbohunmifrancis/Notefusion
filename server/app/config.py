@@ -449,6 +449,13 @@ class Settings:
         return os.getenv("NF_SONG_VAMP_KEY", "0").strip().lower() not in ("0", "false", "no")
 
     @property
+    def song_heard_cuts(self) -> bool:
+        """Cut a song singer's note held on one pitch where a word Whisper heard starts at a level dip with an attack
+        (``vocal.heard_word_starts``): the notes wait for the words.  Off until the held-out half of the studio songs
+        is measured; ``NF_SONG_HEARD_CUTS=1`` turns it on."""
+        return os.getenv("NF_SONG_HEARD_CUTS", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_scoops(self) -> bool:
         """Fold a song singer's slides onto notes into the notes (``vocal.absorb_scoops``)."""
         return os.getenv("NF_SONG_SCOOPS", "1").strip().lower() not in ("0", "false", "no")

@@ -40,7 +40,7 @@ Pure numpy/scipy/librosa; no model download, nothing new in the image.  Stateles
 """
 
 import contextvars
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
@@ -213,6 +213,75 @@ def known_word_starts(times: Sequence[float] | None) -> Iterator[None]:
         yield
     finally:
         _word_starts.reset(token)
+
+
+# An uploaded or linked song's words are heard by Whisper (``app.pipeline.lyrics``), whose word starts are rough: on
+# the Children's Song Dataset's real takes half were more than 0.11 s from the note the word began, and they ran
+# 0.06 s early.  Cut on them as a written song's are and the note's other dips took the cuts (notes.f1 0.786 ->
+# 0.781, the new notes a median 0.13 s off).  So a heard word start (``heard_word_starts``) only says where to look:
+# moved HEARD_WORD_LATE_SEC later, the span is cut at the level dip nearest it within HEARD_WORD_REACH_SEC that is
+# no shallower than HEARD_DIP_RATIO of its flanks and carries a fresh attack (``_onset_cue``), the cue a vibrato's
+# ripple lacks; none there, no cut.  CSD dev (23 takes): repeats written as one note 349 -> 292 of 744, notes.f1
+# 0.786 -> 0.793, precision 0.838 -> 0.821, recall 0.749 -> 0.775, f1 with lengths 0.551 -> 0.577, 14 takes up and
+# 9 down.  ``NF_SONG_HEARD_CUTS=1`` turns it on (off until the held-out half is measured).
+HEARD_WORD_LATE_SEC = 0.06
+HEARD_WORD_REACH_SEC = 0.15
+HEARD_DIP_RATIO = 0.95
+
+
+class _Heard:
+    """The heard word starts, asked of ``provider`` the first time a span needs them (it may wait for Whisper)."""
+
+    def __init__(self, provider: Callable[[], Sequence[float]]) -> None:
+        self._provider = provider
+        self._starts: tuple[float, ...] | None = None
+
+    def starts(self) -> tuple[float, ...]:
+        if self._starts is None:
+            try:
+                self._starts = tuple(sorted(float(t) for t in self._provider()))
+            except Exception as exc:  # noqa: BLE001 - the notes are read without the words
+                print(f"[notefusion] heard word starts unavailable: {exc!r}", flush=True)
+                self._starts = ()
+        return self._starts
+
+
+_heard_starts: contextvars.ContextVar[_Heard | None] = contextvars.ContextVar("nf_heard_starts", default=None)
+
+
+@contextmanager
+def heard_word_starts(provider: Callable[[], Sequence[float]] | None) -> Iterator[None]:
+    """Runs the block with a song's heard word starts (seconds on the recording's clock, from ``provider``, asked only
+    once a held note needs them) in force for ``_split_on_valleys``.  None: no words heard."""
+    token = _heard_starts.set(None if provider is None else _Heard(provider))
+    try:
+        yield
+    finally:
+        _heard_starts.reset(token)
+
+
+def _heard_cuts(c: "Contour", a: int, b: int, valleys: list[tuple[int, float]]) -> set[int]:
+    """Frames inside ``[a, b)`` (counted from ``a``) where a heard word start finds a level dip with an attack."""
+    heard = _heard_starts.get()
+    if heard is None or b - a < 2 or c.times.size == 0 or not valleys:
+        return set()
+    starts = heard.starts()
+    hop = _hop_sec(c)
+    lo_t, hi_t = float(c.times[a]), float(c.times[min(b, c.times.size) - 1])
+    cuts: set[int] = set()
+    for t in starts:
+        t += HEARD_WORD_LATE_SEC
+        if not lo_t < t < hi_t:
+            continue
+        k = int(np.searchsorted(c.times[a:b], t))
+        near = [(abs(v - k), ratio, v) for v, ratio in valleys
+                if abs(v - k) * hop <= HEARD_WORD_REACH_SEC and ratio <= HEARD_DIP_RATIO and _onset_cue(c, a + v, a, b)]
+        if not near:
+            continue
+        v = min(near)[2]
+        if (b - a - v) * hop >= ATTACK_ROOM_SEC:
+            cuts.add(v)
+    return cuts
 
 
 def _word_cuts(c: "Contour", a: int, b: int) -> set[int]:
@@ -1041,8 +1110,9 @@ def _model_cuts(c: Contour, a: int, b: int, valleys: list[tuple[int, float]], ty
 
 def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tuple[int, int]]:
     """Cut a span at RMS valleys deep enough to be re-struck notes of the same pitch, in a
-    song's separated vocal (``song``) before each clear attack inside it (``_attacks``), and
-    where a known word starts (``known_word_starts``, a written song's)."""
+    song's separated vocal (``song``) before each clear attack inside it (``_attacks``), where a
+    known word starts (``known_word_starts``, a written song's), and at a dip with an attack near a
+    heard one (``heard_word_starts``, an uploaded or linked song's)."""
     hop = _hop_sec(c)
     min_frames = max(int(round(MIN_NOTE_SEC / hop)), 2)
     window = c.rms_fast[a:b]
@@ -1054,7 +1124,7 @@ def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tu
     struck = set(_attacks(c, a, b)) if song else set()
     if song:
         struck |= _model_cuts(c, a, b, valleys, typical)
-    struck |= _word_cuts(c, a, b)
+    struck |= _word_cuts(c, a, b) | _heard_cuts(c, a, b, valleys)
     for k, ratio in valleys:
         strong = _attack_flux(c, a + k, a, b) >= ONSET_CUE_STRONG_FLUX
         if _is_restrike(ratio, typical, strong, _clear_attack(c, a + k, a, b)) and _onset_cue(c, a + k, a, b):
