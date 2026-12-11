@@ -5,12 +5,14 @@ namespace NoteFusion.Infrastructure.Web;
 
 /// <summary>
 /// <see cref="IWebPresence"/> in memory: the last heartbeat per browser, forgotten after <see cref="KeepFor"/> and capped at
-/// <see cref="MaxBrowsers"/> (the oldest go first), so a flood of made-up ids cannot grow it without end.
+/// <see cref="MaxBrowsers"/> (the oldest go first), so a flood of made-up ids cannot grow it without end. Past the cap it is
+/// cut to <see cref="PruneTo"/>, so the sort that finds the oldest runs once per a few thousand new ids, not on every one.
 /// </summary>
 public sealed class InMemoryWebPresence : IWebPresence
 {
     public static readonly TimeSpan KeepFor = TimeSpan.FromMinutes(10);
     public const int MaxBrowsers = 20_000;
+    public const int PruneTo = MaxBrowsers * 9 / 10;
 
     private readonly ConcurrentDictionary<string, WebPresenceEntry> _seen = new(StringComparer.Ordinal);
 
@@ -34,7 +36,7 @@ public sealed class InMemoryWebPresence : IWebPresence
                 _seen.TryRemove(id, out _);
         if (_seen.Count <= MaxBrowsers)
             return;
-        foreach (var entry in _seen.Values.OrderBy(e => e.AtUtc).Take(_seen.Count - MaxBrowsers))
+        foreach (var entry in _seen.Values.OrderBy(e => e.AtUtc).Take(_seen.Count - PruneTo))
             _seen.TryRemove(entry.VisitorId, out _);
     }
 }

@@ -106,6 +106,19 @@ jobs:
             grep -q '<meta name="nf-sentry-dsn" content="https://' "$page" || { echo "::error::The Sentry DSN did not reach app/index.html."; exit 1; }
           fi
 
+      # The site's own scripts are deployed minified (app.js alone 528 KB → about 260 KB before compression; a phone
+      # parses every byte), in the staged copy only: the repository keeps the readable source the tests read. Each
+      # gets a source map beside it, so a browser's devtools and /app's error reports point at the real lines. Not a
+      # bundler: every file stays the classic script it is, its top-level names untouched (esbuild renames only names
+      # it can see are local). The vendor folder is already minified. Pinned like wrangler below.
+      - name: Minify the site's scripts
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          shopt -s nullglob
+          files=(assets/*.js)
+          npx --yes esbuild@0.25.12 "${files[@]}" --minify --sourcemap --log-level=warning --outdir=assets --allow-overwrite
+          for f in "${files[@]}"; do node --check "$f" || { echo "::error::$f did not survive minifying."; exit 1; }; done
+
       # The CLI is pinned (it runs with the account's CLOUDFLARE_API_TOKEN): a new release reaches the deploy only
       # when this version is bumped on purpose, never because it was published. deploy-admin.yml pins the same one.
       - name: Deploy

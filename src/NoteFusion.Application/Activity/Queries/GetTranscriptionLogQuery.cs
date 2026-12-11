@@ -83,15 +83,29 @@ public sealed class GetTranscriptionLogQueryHandler
                     && (u.Email.ToLower().Contains(term) || u.FullName.ToLower().Contains(term))));
         }
 
+        // The counts in one pass over the filtered rows rather than one query each (a search is a scan of the log).
+        var counts = await query
+            .GroupBy(l => 1)
+            .Select(g => new
+            {
+                Total = g.Count(),
+                Done = g.Count(l => l.Status == TranscriptionLog.Done),
+                Failed = g.Count(l => l.Status == TranscriptionLog.Failed),
+                Refused = g.Count(l => l.Status == TranscriptionLog.Refused),
+                Running = g.Count(l => l.Status == TranscriptionLog.Submitted),
+                StorePreviews = g.Count(l => l.UsedStorePreview),
+                TotalBytes = g.Sum(l => (long?)l.SizeBytes),
+            })
+            .FirstOrDefaultAsync(ct);
         var summary = new TranscriptionLogSummaryDto(
-            Total: await query.CountAsync(ct),
-            Done: await query.CountAsync(l => l.Status == TranscriptionLog.Done, ct),
-            Failed: await query.CountAsync(l => l.Status == TranscriptionLog.Failed, ct),
-            Refused: await query.CountAsync(l => l.Status == TranscriptionLog.Refused, ct),
-            Running: await query.CountAsync(l => l.Status == TranscriptionLog.Submitted, ct),
+            Total: counts?.Total ?? 0,
+            Done: counts?.Done ?? 0,
+            Failed: counts?.Failed ?? 0,
+            Refused: counts?.Refused ?? 0,
+            Running: counts?.Running ?? 0,
             Saved: await query.CountAsync(l => l.JobId != null && _db.Transcriptions.Any(t => t.SourceJobId == l.JobId), ct),
-            StorePreviews: await query.CountAsync(l => l.UsedStorePreview, ct),
-            TotalBytes: await query.SumAsync(l => (long?)l.SizeBytes, ct) ?? 0L,
+            StorePreviews: counts?.StorePreviews ?? 0,
+            TotalBytes: counts?.TotalBytes ?? 0L,
             Stops: await StopsAsync(query, ct));
 
         var rows = await query

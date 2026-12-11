@@ -7,8 +7,8 @@
  *   first line of Joy to the World.
  * - Halloween, the Midnight path (board j-halloween/03; GET /api/practice/seasons/halloween): the Mountain King's
  *   tiptoe and climb, Bach's organ turn, the skeletons' waltz, the Marionette's fall and Chopin's funeral march to
- *   finish. All six earn the Night Singer sticker: bats and quavers, and the Mountain King's first phrase (from the
- *   hymn pack, /hymns/pack.json, fetched only near the end of the path; else his opening seven notes).
+ *   finish. All six earn the Night Singer sticker: bats and quavers, and the Mountain King's first phrase (the hymn
+ *   pack's notes for it, KING_NOTES below, so the 1.4 MB /hymns/pack.json is never fetched for 13 notes).
  *
  * A side-path with its own place: each drill is heard, counted in, sung and marked by POST /api/practice/drills/grade
  * like any drill (XP, the day's allowance and the streak as ever) and never moves the main path. The next unsung drill
@@ -31,13 +31,17 @@
   "use strict";
 
   var PIANO_WAIT_MS = 8000;
-  /** The sticker waits this long at most for the Mountain King's phrase from the hymn pack, then plays his opening. */
-  var KING_WAIT_MS = 2500;
-  var PACK_URL = "/hymns/pack.json";
+  /**
+   * The Mountain King's first phrase as the hymn pack publishes it (web-site/hymns/pack.json, "In the Hall of the
+   * Mountain King", B minor): [pitchMidi, startBeat, durBeats], the first KING_PHRASE_NOTES (13) of the tune.
+   */
+  var KING_KEY = "B minor";
+  var KING_NOTES = [[59, 0, 0.5], [61, 0.5, 0.5], [62, 1, 0.5], [64, 1.5, 0.5], [66, 2, 0.5], [62, 2.5, 0.5], [66, 3, 1],
+    [65, 4, 0.5], [61, 4.5, 0.5], [65, 5, 1], [64, 6, 0.5], [60, 6.5, 0.5], [64, 7, 1]];
   var SOUNDS_KEY = "nf.web.sounds";
   var ctx = null, root = null, gen = 0, season = "christmas", moment = 0;
   var c = fresh();
-  var take = null, hear = null, hearing = false, chime = null, sheetEl = null, kingLoad = null;
+  var take = null, hear = null, hearing = false, chime = null, sheetEl = null;
 
   function fresh() {
     return { path: null, loading: false, loadError: null, chosen: null, grade: null, gradeFor: null, phase: "idle", error: null, headphones: false };
@@ -74,8 +78,6 @@
     return ctx.request(P().seasonPathUrl(season)).then(function (p) {
       if (g !== gen) return;
       c.path = p; c.loadError = null;
-      // One drill from the Night Singer: the Mountain King's phrase is fetched now, so it is ready when it is earned.
-      if (halloween() && p && p.season && p.season.next && p.season.total - p.season.sung <= 1) loadKing();
     }, function (err) {
       if (g !== gen || quiet) return;
       c.loadError = err && err.code === "PRACTICE_SEASON_OFF" ? W().away : (err && err.message) || W().failed;
@@ -483,30 +485,19 @@
       stickerSheet(result, P().JOY_LINE, "Joy to the World");
       return;
     }
-    var waited = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, KING_WAIT_MS); });
-    Promise.race([loadKing(), waited]).then(function (phrase) {
-      if (mine !== moment || !root) return;
-      var notes = phrase || P().KING_OPENING;
-      playTune(notes, P().KING_BPM, "4/4");
-      stickerSheet(result, notes, "In the Hall of the Mountain King");
-    });
+    if (mine !== moment || !root) return;
+    var notes = kingPhrase() || P().KING_OPENING;
+    playTune(notes, P().KING_BPM, "4/4");
+    stickerSheet(result, notes, "In the Hall of the Mountain King");
   }
 
-  /**
-   * The Mountain King's first phrase as the hymn pack publishes it, labelled by the solfa engine (choir.js), or null
-   * without the pack or the tune. Asked for once, near the end of the path.
-   */
-  function loadKing() {
-    if (kingLoad) return kingLoad;
-    kingLoad = (window.fetch ? fetch(PACK_URL, { credentials: "omit" }).then(function (r) { return r.ok ? r.json() : null; }) : Promise.resolve(null))
-      .then(function (pack) {
-        var king = pack && P().mountainKing(pack.hymns);
-        if (!king || !king.notes || !king.notes.length || !ctx || !ctx.choir) return null;
-        var notes = king.notes.map(function (n) { return { pitchMidi: n[0], startBeat: n[1], durBeats: n[2] }; });
-        return P().kingPhrase(ctx.choir.label(notes, king.key));
-      })
-      .catch(function () { kingLoad = null; return null; });
-    return kingLoad;
+  /** The Mountain King's first phrase, labelled by the solfa engine (choir.js), or null without the engine. */
+  function kingPhrase() {
+    if (!ctx || !ctx.choir) return null;
+    try {
+      var notes = KING_NOTES.map(function (n) { return { pitchMidi: n[0], startBeat: n[1], durBeats: n[2] }; });
+      return P().kingPhrase(ctx.choir.label(notes, KING_KEY));
+    } catch (e) { return null; }
   }
 
   /** The tune, once, on the piano: after the tap that sang it, and only with sounds on. */
@@ -554,7 +545,7 @@
   function open(rootEl, context) {
     var next = context && context.season === "halloween" ? "halloween" : "christmas";
     // Another season's path (the switch moved since the last open) starts from nothing.
-    if (next !== season) { gen++; c = fresh(); kingLoad = null; }
+    if (next !== season) { gen++; c = fresh(); }
     ctx = context; root = rootEl; season = next;
     c.chosen = null; c.grade = null; c.gradeFor = null; c.error = null;
     render();
