@@ -51,12 +51,14 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
     private readonly IBachsSubscriptions? _bachs;
 
     private readonly PricingSettings? _pricing;
+    private readonly PaystackRenewalSettings? _paystackRenewals;
 
     public GetPlansQueryHandler(
         IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null,
-        PricingSettings? pricing = null)
+        PricingSettings? pricing = null, PaystackRenewalSettings? paystackRenewals = null)
     {
         _pricing = pricing;
+        _paystackRenewals = paystackRenewals;
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
@@ -106,7 +108,8 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
             .Select(p => p.WithSongs() with
             {
                 // "Renew automatically" on the website: said per plan, the checkout decides again.
-                AutoRenew = _bachs is not null && BachsRenewals.Offered(p.Code, p.Currency, p.Interval, _bachs)
+                AutoRenew = (_bachs is not null && BachsRenewals.Offered(p.Code, p.Currency, p.Interval, _bachs)
+                             || PaystackRenewals.Offered(p.Currency, p.Interval, _paystackRenewals))
             })
             .ToList();
     }

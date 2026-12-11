@@ -181,6 +181,19 @@ public class PaymentTransaction : BaseEntity
         return tx;
     }
 
+    /// <summary>
+    /// A renewal charged on a saved card (Paystack's <c>charge_authorization</c>): no checkout page, so it starts as
+    /// Processing, settled like any checkout by the provider's webhook or the reconciliation sweep.
+    /// </summary>
+    public static PaymentTransaction ForRenewalCharge(
+        Guid userId, Guid planId, PaymentProvider provider, string reference, long amountMinor, string currency, DateTime utcNow)
+    {
+        var tx = Create(userId, planId, provider, $"renew:{reference}", reference, amountMinor, currency, utcNow,
+            CheckoutClient.Web, autoRenew: true);
+        tx.Status = PaymentStatus.Processing;
+        return tx;
+    }
+
     /// <summary>Pending → Processing once the provider accepts the initiation and returns a checkout URL.</summary>
     public void AttachCheckout(string? providerReference, string checkoutUrl, string? initiateRaw, DateTime utcNow)
     {

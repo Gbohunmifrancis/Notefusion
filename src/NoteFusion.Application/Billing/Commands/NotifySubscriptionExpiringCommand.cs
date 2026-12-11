@@ -32,11 +32,13 @@ public sealed class NotifySubscriptionExpiringCommandHandler
     private readonly IEmailSender _email;
     private readonly IPushSender _push;
     private readonly IProviderHealth _health;
+    private readonly PaystackRenewalSettings? _paystackRenewals;
 
     public NotifySubscriptionExpiringCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IEmailSender email, IPushSender push,
-        IProviderHealth? health = null)
+        IProviderHealth? health = null, PaystackRenewalSettings? paystackRenewals = null)
     {
+        _paystackRenewals = paystackRenewals;
         _db = db;
         _clock = clock;
         _email = email;
@@ -65,6 +67,9 @@ public sealed class NotifySubscriptionExpiringCommandHandler
         // Nor is it for Pro bought with "Renew automatically": Bachs charges the card again, and a failed charge is
         // Bachs' own email to the member (with the link to update the card).
         if (await BachsRenewals.RenewingAsync(_db, sub.UserId, choir: false, ct) is not null)
+            return Result.Success();
+        // Nor for a naira Pro renewing on its saved card: PaystackRenewals sends its own notice before the charge.
+        if (await PaystackRenewals.RenewingAsync(_db, _paystackRenewals, sub.UserId, choir: false, ct) is not null)
             return Result.Success();
 
         // Already over, or too far out to be worth mentioning.

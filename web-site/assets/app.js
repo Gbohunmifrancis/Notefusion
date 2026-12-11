@@ -8252,7 +8252,11 @@
         // Adding time: the date it would run to, so a member sees what the payment buys before paying.
         var until = extendedEnd(chosen);
         fine.appendChild(document.createTextNode(renewing
-          ? "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
+          ? (chosen.currency === "NGN"
+              // Naira renews on the card it was paid with (Paystack); a transfer or USSD payment cannot be charged again.
+              ? "Secure checkout. Paid by card, it renews automatically: " + money(chosen) + " now and every " + every + " until you stop it in Account. Paid by bank transfer or USSD, it is one payment for one " + every + ". "
+              : "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. ")
+            + "We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
           : isSongPack(chosen)
           ? "Secure checkout. One payment, " + chosen.songs + " songs to unlock whenever you like" + (opts.unlockJobId ? ", this one first" : "") + ". They never expire."
           : isSinglePlan(chosen) && (opts.unlockJobId || payPerSong())

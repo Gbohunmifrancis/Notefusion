@@ -66,6 +66,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private readonly IClientTimeZone? _timeZone;
     private readonly IBachsSubscriptions? _bachs;
     private readonly PricingSettings? _pricing;
+    private readonly PaystackRenewalSettings? _paystackRenewals;
 
     public InitiateCheckoutCommandHandler(
         IApplicationDbContext db,
@@ -76,9 +77,11 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         IEmailSender email,
         IClientTimeZone? timeZone = null,
         IBachsSubscriptions? bachs = null,
-        PricingSettings? pricing = null)
+        PricingSettings? pricing = null,
+        PaystackRenewalSettings? paystackRenewals = null)
     {
         _pricing = pricing;
+        _paystackRenewals = paystackRenewals;
         _db = db;
         _currentUser = currentUser;
         _gateways = gateways;
@@ -199,12 +202,16 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         // "Renew automatically": a Bachs subscription, so only where one can be opened (the website, a plan mapped to a
         // recurring product, the plan's own price: a subscription bills its catalog price, never an offer's), and never
         // a second one beside a plan of the same kind that already renews, which would charge twice for one period.
+        // A naira plan renews on the card it was paid with (PaystackRenewals), while Paystack__AutoRenew is on.
         var autoRenew = request.AutoRenew;
+        var bachsRenews = _bachs is not null && BachsRenewals.Offered(plan, _bachs);
+        var paystackRenews = PaystackRenewals.Offered(plan.Currency, plan.Interval, _paystackRenewals);
         if (autoRenew)
         {
-            if (!IsWebClient(request.Client) || offer is not null || _bachs is null || !BachsRenewals.Offered(plan, _bachs))
+            if (!IsWebClient(request.Client) || offer is not null || !(bachsRenews || paystackRenews))
                 return BillingErrors.AutoRenewNotAvailable;
-            if (await BachsRenewals.RenewingAsync(_db, userId, plan.IsChoir, ct) is not null)
+            if (await BachsRenewals.RenewingAsync(_db, userId, plan.IsChoir, ct) is not null
+                || await PaystackRenewals.RenewingAsync(_db, _paystackRenewals, userId, plan.IsChoir, ct) is not null)
                 return BillingErrors.AlreadyRenews;
         }
 
@@ -277,7 +284,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         if (gatewayResult.IsFailure)
             return BillingErrors.GatewayInitiationFailed;
         var gateway = gatewayResult.Value;
-        if (autoRenew && gateway.Provider != PaymentProvider.Bachs)
+        if (autoRenew && !(gateway.Provider == PaymentProvider.Bachs && bachsRenews
+                             || gateway.Provider == PaymentProvider.Paystack && paystackRenews))
             return BillingErrors.AutoRenewNotAvailable;
 
         var now = _clock.UtcNow;

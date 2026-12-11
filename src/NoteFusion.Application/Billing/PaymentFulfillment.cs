@@ -65,6 +65,10 @@ internal static class PaymentFulfillment
 
         var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == tx.PlanId, ct);
 
+        // A naira checkout made to renew keeps the card Paystack may charge again, and a renewal charge marks its renewal
+        // charged (PaystackRenewals), in this same unit of work.
+        await PaystackRenewals.LinkAsync(db, tx, verification.Raw, plan?.IsChoir == true, now, ct);
+
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == tx.UserId, ct);
 
         // One transcription bought: the ledger row is the whole effect. It records the money and is the credit

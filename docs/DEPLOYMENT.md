@@ -223,6 +223,28 @@ Turning it on, sandbox first (`sk_sandbox_…`, `https://sandbox-api.bachs.io`):
    it cancelling at the period's end, no refund). Check also whether the processing fee passed
    to the payer is added to renewals (a renewal is recorded at the plan's price either way).
 
+#### 1.1.2 Naira plans that renew on the card (Paystack; off until switched)
+
+Off until the variable `PAYSTACK_AUTO_RENEW` (`Paystack__AutoRenew`) is `true`; it needs Paystack set up. On, the naira
+Pro and choir plans (monthly and yearly) are offered on the website as renewing, as the dollar ones are: the plans
+dialog says "Subscribe, ₦… a month", and paid **by card**, the card is kept (Paystack's reusable `authorization_code`,
+with the payer's email and "Visa ending 4081"; never a card number) in a `PaystackRenewal` row (`paystack_renewals`,
+one per account for Pro and one for a choir). Paid by transfer or USSD it is one payment for one period, as today, and
+Account shows it as not renewing. Code: `Application/Billing/PaystackRenewals.cs`,
+`Infrastructure/Billing/Gateways/PaystackChargesClient.cs`, `PaystackRenewalWorker` (hourly).
+
+How it runs: 3 days before a monthly charge and 7 before a yearly one the member is emailed the plan, date and amount
+(the expiry email is not sent beside it); 12 hours before the membership ends the card is charged the plan's price
+(`POST /transaction/charge_authorization`, never retried) under a payment of its own (`nfr_…`, Processing), which
+Paystack's `charge.success` webhook or the reconciliation sweep fulfils like any checkout, stacking one period. A
+refused card is tried again a day later; after 3 refusals the renewal stops and the member gets the payment-failed
+email. Nothing is taken away: the time paid for runs to its end. A membership over 3 days lapsed is never charged
+back to life. Stop auto-renew, Cancel and closing the account stop it at once (there is nothing at Paystack to ask).
+Turned off, nothing is charged or emailed and no checkout renews; the rows stay, and switching back on carries on.
+
+Before turning it on: confirm on the Paystack dashboard that recurring charges are allowed for the business (live
+`charge_authorization` needs it), and that the `charge.success` webhook is on (it already is for checkouts).
+
 ### 1.2 Flutterwave (ready for dollars, off until switched)
 
 Flutterwave Standard (`FlutterwavePaymentGateway`): a hosted page on `POST /v3/payments`, checked with
