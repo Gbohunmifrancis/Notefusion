@@ -23,8 +23,20 @@ public static class PayPerSong
     public static bool On(IConfiguration configuration) => bool.TryParse(configuration["Pricing:PayPerSong"], out var on) && on;
 }
 
-/// <summary>Section <c>Pricing</c>: <c>Pricing__PayPerSong</c> turns pay per song on.</summary>
+/// <summary>
+/// Section <c>Pricing</c>: <c>Pricing__PayPerSong</c> turns pay per song on; <c>Pricing__LocalCurrencyCountries</c> (a
+/// comma list of <c>GH</c>, <c>KE</c>, <c>ZA</c>, empty by default) lets those countries pay in their own currency
+/// (<c>PlanEligibility.LocalCurrencies</c>), which wants Flutterwave live and listing the currency
+/// (<c>Flutterwave__SupportedCurrencies</c>).
+/// </summary>
 public sealed class PricingSettings
 {
     public bool PayPerSong { get; set; }
+
+    public string? LocalCurrencyCountries { get; set; }
+
+    public IReadOnlySet<string> LocalCurrencyCountryList =>
+        (LocalCurrencyCountries ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => c.Trim().ToUpperInvariant())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

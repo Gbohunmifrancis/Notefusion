@@ -28,6 +28,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
     private readonly IClientIpAddress? _ip;
     private readonly AdsSettings _ads;
     private readonly PricingSettings _pricing;
+    private readonly PaystackRenewalSettings? _paystackRenewals;
 
     public GetMySubscriptionQueryHandler(
         IApplicationDbContext db,
@@ -36,8 +37,10 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         IDeviceFingerprint device,
         IClientIpAddress? ip = null,
         AdsSettings? ads = null,
-        PricingSettings? pricing = null)
+        PricingSettings? pricing = null,
+        PaystackRenewalSettings? paystackRenewals = null)
     {
+        _paystackRenewals = paystackRenewals;
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
@@ -284,10 +287,18 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         if (provider != PaymentProvider.GooglePlay)
         {
             // Bought on the website: renewing by itself only while a Bachs subscription of this kind will charge again.
-            var renewing = await BachsRenewals.RenewingAsync(_db, userId, productId == GooglePlaySync.ChoirProduct, ct);
-            return renewing is null
-                ? new StoreBilling("web", false, null, null)
-                : new StoreBilling("web", true, renewing.HasPaymentIssue ? "retrying" : null, null, renewing.NextBilledAtUtc);
+            var choir = productId == GooglePlaySync.ChoirProduct;
+            var renewing = await BachsRenewals.RenewingAsync(_db, userId, choir, ct);
+            if (renewing is not null)
+                return new StoreBilling("web", true, renewing.HasPaymentIssue ? "retrying" : null, null, renewing.NextBilledAtUtc);
+
+            // A naira plan renewing on its saved card: charged ChargeAhead before the membership ends.
+            var card = await PaystackRenewals.RenewingAsync(_db, _paystackRenewals, userId, choir, ct);
+            if (card is null)
+                return new StoreBilling("web", false, null, null);
+            var end = await PaystackRenewals.MembershipEndAsync(_db, userId, choir, ct);
+            return new StoreBilling("web", true, card.HasPaymentIssue ? "retrying" : null, null,
+                end is { } e ? e - PaystackRenewals.ChargeAhead : null);
         }
 
         var token = await _db.GooglePlayPurchases.AsNoTracking()

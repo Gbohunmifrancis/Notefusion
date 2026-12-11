@@ -21,6 +21,7 @@ public interface IApplicationDbContext
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<AdminSeen> AdminSeen { get; }
+    DbSet<ServiceIncident> ServiceIncidents { get; }
     DbSet<MetaAdClick> MetaAdClicks { get; }
     DbSet<MetaConversion> MetaConversions { get; }
 
@@ -139,6 +140,7 @@ public interface IApplicationDbContext
     /// <summary>Google Play purchase tokens and the account each belongs to (the Android app's purchases).</summary>
     DbSet<GooglePlayPurchase> GooglePlayPurchases { get; }
     DbSet<BachsSubscription> BachsSubscriptions { get; }
+    DbSet<PaystackRenewal> PaystackRenewals { get; }
     DbSet<RewardedAdGrant> RewardedAdGrants { get; }
 
     /// <summary>Seasonal Pro offers (Money › Offers): the price, the dates and the email's words.</summary>

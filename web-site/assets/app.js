@@ -1219,6 +1219,7 @@
     if (name === "practice" && (guest || !tokens())) name = "transcribe"; // practice is for a signed-in account
     if (name === "assistant" && (guest || !tokens() || !assistantOn)) name = "transcribe"; // Notes: the accounts it is open to
     if (name !== viewNow) track("Opened view", name);
+    if (name === "practice") firstWeekDone(); // Practice found: the result's first-week card has done its work
     viewNow = name;
     try {
       // The view rides in the address, so a reload (or a shared link) opens it again.
@@ -4910,6 +4911,7 @@
     isPro() || songCut() ? hide($("r-upgrade")) : (renderUnlock(result), show($("r-upgrade")));
     renderSongBar();
     renderVerdict();
+    renderFirstWeek();
     hide($("upgrade-panel"));
     // Four parts are written on request, never assumed: the tab appears once they exist (a saved
     // sheet that already carries them, or after "Write the four parts" below).
@@ -6714,6 +6716,29 @@
     var ids = Object.keys(all); if (ids.length > 200) delete all[ids[0]];
     try { localStorage.setItem(VERDICT_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
   }
+  /** The first week's practice card (first-week.js): what brings a new singer back is singing in that week. */
+  function firstWeekDoneRaw() { try { return localStorage.getItem(window.NfFirstWeek.KEY); } catch (e) { return null; } }
+  function renderFirstWeek() {
+    var box = $("r-first-week"), fw = window.NfFirstWeek;
+    var on = !!fw && fw.offer({
+      userId: me && me.id, guest: guest, freshJob: !!(current && current.jobId && current.kind !== "library"),
+      createdAt: me && (me.createdAtUtc || me.createdAt), doneRaw: firstWeekDoneRaw(),
+    });
+    if (!on) { hide(box); return; }
+    $("first-week-title").textContent = fw.WORDS.title;
+    $("first-week-body").textContent = fw.WORDS.body;
+    $("first-week-go").textContent = fw.WORDS.action;
+    if (box.classList.contains("hidden")) track("First week card: shown");
+    show(box);
+  }
+  function firstWeekDone() {
+    if (!window.NfFirstWeek || !me || !me.id) return;
+    try { localStorage.setItem(window.NfFirstWeek.KEY, window.NfFirstWeek.done(window.NfFirstWeek.read(firstWeekDoneRaw()), me.id)); } catch (e) { /* private mode: hidden for this page */ }
+    hide($("r-first-week"));
+  }
+  $("first-week-go").addEventListener("click", function () { track("First week card: practise"); firstWeekDone(); goView("practice"); });
+  $("first-week-x").addEventListener("click", function () { track("First week card: hid"); firstWeekDone(); });
+
   var verdictPick = null, issuePick = null;
   function renderVerdict() {
     var box = $("r-verdict");
@@ -8227,7 +8252,11 @@
         // Adding time: the date it would run to, so a member sees what the payment buys before paying.
         var until = extendedEnd(chosen);
         fine.appendChild(document.createTextNode(renewing
-          ? "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
+          ? (chosen.currency === "NGN"
+              // Naira renews on the card it was paid with (Paystack); a transfer or USSD payment cannot be charged again.
+              ? "Secure checkout. Paid by card, it renews automatically: " + money(chosen) + " now and every " + every + " until you stop it in Account. Paid by bank transfer or USSD, it is one payment for one " + every + ". "
+              : "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. ")
+            + "We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
           : isSongPack(chosen)
           ? "Secure checkout. One payment, " + chosen.songs + " songs to unlock whenever you like" + (opts.unlockJobId ? ", this one first" : "") + ". They never expire."
           : isSinglePlan(chosen) && (opts.unlockJobId || payPerSong())

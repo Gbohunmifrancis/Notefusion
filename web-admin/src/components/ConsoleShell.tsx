@@ -107,6 +107,7 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
     key: "system",
     label: "System",
     items: [
+      { to: "/status", label: "Status" },
       { to: "/health", label: "System Health" },
       { to: "/security", label: "Security" },
       { to: "/flags", label: "Feature flags" },

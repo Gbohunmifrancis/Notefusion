@@ -80,6 +80,10 @@ public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSub
             await _db.SaveChangesAsync(ct);
         }
 
+        // A naira Pro renewing on its saved card stops charging with the cancellation.
+        foreach (var card in await _db.PaystackRenewals.Where(r => r.UserId == userId && !r.Choir && r.Renews).ToListAsync(ct))
+            card.Stop("member", _clock.UtcNow);
+
         if (sub.Status == SubscriptionStatus.Canceled)
             return Result.Success();
 

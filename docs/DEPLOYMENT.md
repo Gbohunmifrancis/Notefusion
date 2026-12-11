@@ -223,6 +223,28 @@ Turning it on, sandbox first (`sk_sandbox_…`, `https://sandbox-api.bachs.io`):
    it cancelling at the period's end, no refund). Check also whether the processing fee passed
    to the payer is added to renewals (a renewal is recorded at the plan's price either way).
 
+#### 1.1.2 Naira plans that renew on the card (Paystack; off until switched)
+
+Off until the variable `PAYSTACK_AUTO_RENEW` (`Paystack__AutoRenew`) is `true`; it needs Paystack set up. On, the naira
+Pro and choir plans (monthly and yearly) are offered on the website as renewing, as the dollar ones are: the plans
+dialog says "Subscribe, ₦… a month", and paid **by card**, the card is kept (Paystack's reusable `authorization_code`,
+with the payer's email and "Visa ending 4081"; never a card number) in a `PaystackRenewal` row (`paystack_renewals`,
+one per account for Pro and one for a choir). Paid by transfer or USSD it is one payment for one period, as today, and
+Account shows it as not renewing. Code: `Application/Billing/PaystackRenewals.cs`,
+`Infrastructure/Billing/Gateways/PaystackChargesClient.cs`, `PaystackRenewalWorker` (hourly).
+
+How it runs: 3 days before a monthly charge and 7 before a yearly one the member is emailed the plan, date and amount
+(the expiry email is not sent beside it); 12 hours before the membership ends the card is charged the plan's price
+(`POST /transaction/charge_authorization`, never retried) under a payment of its own (`nfr_…`, Processing), which
+Paystack's `charge.success` webhook or the reconciliation sweep fulfils like any checkout, stacking one period. A
+refused card is tried again a day later; after 3 refusals the renewal stops and the member gets the payment-failed
+email. Nothing is taken away: the time paid for runs to its end. A membership over 3 days lapsed is never charged
+back to life. Stop auto-renew, Cancel and closing the account stop it at once (there is nothing at Paystack to ask).
+Turned off, nothing is charged or emailed and no checkout renews; the rows stay, and switching back on carries on.
+
+Before turning it on: confirm on the Paystack dashboard that recurring charges are allowed for the business (live
+`charge_authorization` needs it), and that the `charge.success` webhook is on (it already is for checkouts).
+
 ### 1.2 Flutterwave (ready for dollars, off until switched)
 
 Flutterwave Standard (`FlutterwavePaymentGateway`): a hosted page on `POST /v3/payments`, checked with
@@ -323,6 +345,26 @@ countries existed. [docs/geo-billing-plan.md](geo-billing-plan.md) explains why 
 > which lets a caller pick the country — and therefore the price — they are quoted.
 
 ---
+
+### 1.5 Local currencies (Ghana, Kenya, South Africa; off until switched)
+
+Outside Nigeria everyone is charged in US dollars on Bachs' card page. In Ghana and Kenya most people pay by mobile money,
+and the analytics (11 Dec 2026) show a third of dollar checkouts closed within 20 seconds. Each of these countries can
+instead be offered its own currency, paid through Flutterwave's hosted page (mobile money, M-Pesa and local cards). The
+price sets are seeded off sale: Pro GHS 99 / KES 999 / ZAR 149 a month, GHS 799 / KES 7,900 / ZAR 1,199 a year, one song
+GHS 20 / KES 199 / ZAR 29, the choir, carol and Notes packs alike (`BillingSeeder.LocalPlans`; a price change is a new
+code). **Check these prices against the day's exchange rate before switching on.**
+
+1. Make Flutterwave live (§1.2: `FLUTTERWAVE__SECRETKEY`, `FLUTTERWAVE__WEBHOOKSECRET`) and list the currencies beside
+   dollars: `FLUTTERWAVE__SUPPORTEDCURRENCIES=USD,GHS,KES,ZAR`. Keep `BILLING__DEFAULTPROVIDER=Bachs`, so dollars still
+   go to Bachs and only these currencies reach Flutterwave. In Flutterwave's dashboard, turn on collections in GHS, KES
+   and ZAR and the mobile money methods.
+2. Set `PRICING_LOCAL_CURRENCY_COUNTRIES` to the countries to switch on, for example `GH,KE` (any of `GH`, `KE`, `ZA`),
+   and redeploy. Their set goes on sale and they see only it. Remove a country and redeploy to put it back on dollars.
+   A member keeps the time they paid for either way.
+3. The API logs "Billing is not ready" at startup if a switched-on currency has no live provider.
+
+Offers (dollar only) are not shown in a switched-on country, and nothing changes for the phone app's Google Play prices.
 
 ## 2. Google sign-in
 
@@ -809,6 +851,25 @@ To switch it on, all three, in this order:
    `GET /api/music` and drop "coming soon" by themselves.
 
 `MUSIC_ALLOW_DOWNLOAD` stays off unless the licence allows handing the files out.
+
+### 3.8 Status alerts (the console's Status page)
+
+The console's **System › Status** (`/status`) shows every server, website, background job and outside service, looked at
+once a minute by the API (`ServiceStatusWorker`). When a service is down or unhealthy on **two looks in a row**, every
+admin is emailed at once, marked highest priority (`X-Priority: 1`), with a console push and a phone push beside it. The
+email is sent again every 6 hours while it lasts (`Status__RemindAfterHours`), and once more when two looks find it working
+again. Nothing to set up: it is on by default.
+
+- **Make it reach you first.** Every status email's subject begins `[NoteFusion]` and its dot (`🔴 DOWN`, `🟠 Unhealthy`,
+  `✅ Recovered`). In Gmail, add a filter on `subject:"[NoteFusion]" (DOWN OR Unhealthy OR Still)` with **Never send it to
+  Spam**, **Always mark it as important** and a star, and turn on that label's notifications on your phone.
+- **Try it.** The page's **Send a test alert** sends the email and pushes to you alone.
+- **Settings** (`ops/env/api.map`): `STATUS_ENABLED=false` stops the minute's looks and the alerts (the page still looks
+  when opened). The SheetSage row reads `SHEETSAGE_URL`, so it is watched once that is set. `Status__WebsiteUrl`,
+  `__WebAppUrl`, `__ConsoleUrl` and `__ApiUrl` default to production's addresses.
+- **What it cannot tell you.** The looks run inside the API. If the API itself, or its database, is down, nobody is
+  emailed: the page cannot be read and nothing can be claimed. Watch the API from outside too (for example a free uptime
+  monitor on `https://api.notefusion.studio/health`).
 
 ## 4. Profile pictures (Cloudflare R2)
 

@@ -78,6 +78,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   session saved, placed or ended) has the page read again. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
+  The console's Status page (`/status`, System; `Application/Admin/Status`, `AdminStatusController` `api/admin/status`,
+  docs/DEPLOYMENT.md §3.8): `ServiceStatusWorker` (every `Status__IntervalSeconds` 60, `Status__Enabled`) looks at the API's
+  public `/health`, the database, the worker, YouTube links, backups, SheetSage (`Status__SheetSageUrl`), the website, /app and
+  the console (`ISiteProbe` over `OutboundResilience.StatusProbe`), payments applied, failed worker runs, push delivery and the
+  outside providers' breakers (`IProviderTrips`: open now down, 3 trips in 30 min unhealthy); two bad looks open a
+  `ServiceIncident` (`service_incidents`) and two good ones end it (`ServiceStatusRules`; an unknown look moves nothing),
+  each claimed before every active admin is emailed (`EmailKind.AdminStatus`, essential, `EmailBudget.AdminStatusPerDay` 60,
+  `X-Priority: 1` headers only, which Cloudflare accepts) with a console and phone push; reminded every
+  `Status__RemindAfterHours` 6. The page shows each service, its week's uptime and incidents, Check now (`?fresh=true`) and
+  Send a test alert (`POST …/test`, the caller alone, once a minute). A down API or database emails nobody.
   Web push (the web app with its tab closed): `WebPushSubscription` rows (unique endpoint, known push services only,
   `/api/push/web/key|subscriptions`), sent beside the Expo push by `NotifyTranscriptionReadyCommand` via `WebPushSender`
   (Lib.Net.Http.WebPush over `OutboundResilience.WebPush`, a breaker per push service; 404/410 deletes the row, 5 refusals
@@ -1791,11 +1801,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   in `SubscriptionExpiryWorker`'s sweep: plan, date and amount, 3 days ahead of a monthly charge and 7 of a yearly one, once
   per `NextBilledAtUtc`, `BachsSubscription.RenewalNoticeSentForUtc`; `EmailKind.SubscriptionExpiring`, essential). Stop auto-renew (Account, `POST /api/billing/auto-renew/stop`
   `{choir}`), Cancel and closing the account ask Bachs to stop at the period's end, and nothing is recorded as stopped
-  until Bachs says so (`BILLING_STOP_AUTO_RENEW_FAILED`). Terms §6 says what it is. Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
+  until Bachs says so (`BILLING_STOP_AUTO_RENEW_FAILED`). Terms §6 says what it is. Naira Pro and choir renew on the card too (`Billing/PaystackRenewals`, docs/DEPLOYMENT.md §1.1.2; off unless `Paystack__AutoRenew`, `PAYSTACK_AUTO_RENEW`): the website offers them as renewing, a card payment keeps Paystack's reusable authorization (`PaystackRenewal`, one Pro and one choir an account; a transfer or USSD payment keeps none and is one period), and `PaystackRenewalWorker` (hourly) emails before the charge and charges the plan's price 12 h before the end (`charge_authorization`, a Processing `nfr_…` payment the webhook or sweep fulfils), a refused card again a day later, stopped after 3 with the payment-failed email; Stop auto-renew, Cancel and closing stop it at once. Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
   Nigeria gets naira; everyone else the standard dollar set (Pro $9.99/$79, choir $19.99/$199, one song $1.99; one
   international price since 5 Dec 2026: the regional dollar set, codes carrying `_regional`, is retired in
   `BillingSeeder` and offered to no country, its rows kept for the payments made on them); an unknown country sees the standard
-  dollar set only (filled in at the next sign-in or token refresh). Checkout refuses a plan from another set
+  dollar set only (filled in at the next sign-in or token refresh). Ghana, Kenya and South Africa may instead pay in GHS,
+  KES or ZAR through Flutterwave (mobile money): `Pricing__LocalCurrencyCountries` (`PRICING_LOCAL_CURRENCY_COUNTRIES`, off)
+  names the countries, `PlanEligibility.LocalCurrencies` maps them, `BillingSeeder.LocalPlans` (seven a currency) is on sale
+  only for a country named, and `PricingSettings` is passed to `IsOffered` by the plan lists, public plans, offers and
+  checkout (docs/DEPLOYMENT.md §1.5). Checkout refuses a plan from another set
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99; while pay per song is on
   ₦1,500 / $1.99 as a song credit, with the five-song pack beside it for `?packs=true`) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
@@ -2292,6 +2306,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   horizontal scroll, dialogs fit `100dvh`; images sized for phones (AVIF/WebP `srcset`), fonts self-hosted
   (`assets/fonts/`), heavy libraries (OSMD, jsPDF, the piano) loaded only when needed; a changed CSS/JS file gets a new `?v=`.
 - Web /app's Home is the phone's (7 Dec 2026): the day and the greeting, one big record button, Upload · Song link · Sheet music as chips (Upload opens the picker; the others their panel, with Back to Record), the newest three sheets (`renderHomeRecent`); what is in a recording and its beats in a bar are asked after the take, file or link, in `#ask-dialog` (app.js `askBeforeSending`: the last kind picked, the rarer kinds behind More, the cost under them; closed, a take is kept with Send it again). After a transcription the sheet is the page: Recent and the tip fold away with the studio (`body.is-focus`), and the web shows no weak-result card or "hard to hear" line, no "check the notes" steps, and no Fix a note tile or tap-to-fix (owner's call, 7 Dec 2026; the phone unchanged).
+- Web /app's first-week card (`assets/first-week.js`, tested; `#r-first-week` above the verdict question): a fresh result of a
+  signed-in account under 7 days old carries "Sing it back" to Practice (singing a drill in week one is the clearest sign of
+  coming back, 4.9 times, the Advisor's drivers), until that account opens Practice or puts it away (`nf.web.firstWeek`);
+  counted "First week card: shown|practise|hid".
 - Web /app: the sign-up's code step is kept ten minutes (`nf.web.verify`) and reopened after a reload; six digits send
   themselves. The shell paints from the account as last seen (`nf.web.account`: /api/me + subscription, the token's own
   `sub` only, written only from the server's answer, dropped with the session); a Pro copy is held (`inert`) until the

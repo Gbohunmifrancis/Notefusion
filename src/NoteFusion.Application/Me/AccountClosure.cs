@@ -39,6 +39,8 @@ public static class AccountClosure
         db.WebPushSubscriptions.RemoveRange(await db.WebPushSubscriptions.Where(w => w.UserId == user.Id).ToListAsync(ct));
         if (user.Role == UserRole.Admin)
             await AdminCredentials.RevokeDevicesAsync(db, user.Id, utcNow, ct);
+        // A naira plan that renews on a saved card charges nothing more.
+        await Billing.PaystackRenewals.StopForClosedAccountAsync(db, user.Id, utcNow, ct);
 
         db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.AccountClosed, $"via={via}", null, utcNow));
         return true;

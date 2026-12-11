@@ -186,6 +186,16 @@ public interface IEmailSender
         => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
 
     /// <summary>
+    /// The console's status alerts (a service down or unhealthy, and back), in the custom layout, counted as
+    /// <see cref="NoteFusion.Core.Enums.EmailKind.AdminStatus"/> (at most <c>EmailBudget.AdminStatusPerDay</c>) and
+    /// marked as the highest priority a mail app knows (<c>X-Priority: 1</c>).
+    /// </summary>
+    Task SendAdminStatusAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
+
+    /// <summary>
     /// The account deletion page's emails (the confirmation link, the "deleted" notice): the custom layout, counted
     /// as <see cref="NoteFusion.Core.Enums.EmailKind.AccountDeletion"/>, which anyone can ask for by typing an address.
     /// </summary>

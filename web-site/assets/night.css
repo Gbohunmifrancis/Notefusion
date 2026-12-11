@@ -324,6 +324,8 @@ table.hymn, .chord-chip em, .sing-live, .mark { font-family: var(--font-mono); }
 /* How did it come out? One tap, then (only if it was off) what was off. */
 .verdict-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
 :root[data-theme="dark"] .verdict-card { background: rgba(255, 255, 255, 0.03); }
+.first-week { justify-content: space-between; }
+.first-week-words { flex: 1 1 240px; min-width: 0; }
 .verdict-q { font-weight: 600; color: var(--ink); margin: 0; flex: 1 1 220px; }
 .verdicts { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .verdict { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--wash); color: var(--ink); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }

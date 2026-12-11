@@ -67,6 +67,8 @@ import type {
   SessionRecordingDetail,
   SessionRecordingsPage,
   SessionSource,
+  ServiceStatus,
+  StatusTestAlert,
   SystemHealth,
   TranscriptionLogFilters,
   TranscriptionLogPage,
@@ -293,6 +295,14 @@ export const getAuditLog = (
 
 export const getHealth = (signal?: AbortSignal) =>
   request<SystemHealth>("/api/admin/health", signal ? { signal } : {});
+
+/** The Status page: every service's last look (a new one when `fresh`), with the week's incidents. */
+export const getServiceStatus = (fresh: boolean, signal?: AbortSignal) =>
+  request<ServiceStatus>(`/api/admin/status${fresh ? "?fresh=true" : ""}`, signal ? { signal } : {});
+
+/** The status email and pushes, to the asking admin alone. */
+export const sendStatusTestAlert = () =>
+  request<StatusTestAlert>("/api/admin/status/test", { method: "POST" });
 
 /*
  * Payments and reconciliation. The reads are global — every account's attempts in one table — which

@@ -24,6 +24,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<AdminSeen> AdminSeen => Set<AdminSeen>();
+    public DbSet<ServiceIncident> ServiceIncidents => Set<ServiceIncident>();
     public DbSet<MetaAdClick> MetaAdClicks => Set<MetaAdClick>();
     public DbSet<MetaConversion> MetaConversions => Set<MetaConversion>();
     public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
@@ -75,6 +76,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AdminPaymentAlert> AdminPaymentAlerts => Set<AdminPaymentAlert>();
     public DbSet<GooglePlayPurchase> GooglePlayPurchases => Set<GooglePlayPurchase>();
     public DbSet<BachsSubscription> BachsSubscriptions => Set<BachsSubscription>();
+    public DbSet<PaystackRenewal> PaystackRenewals => Set<PaystackRenewal>();
     public DbSet<RewardedAdGrant> RewardedAdGrants => Set<RewardedAdGrant>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<OfferEmail> OfferEmails => Set<OfferEmail>();

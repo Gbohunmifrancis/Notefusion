@@ -106,4 +106,10 @@ public enum EmailKind
 
     /// <summary>A notice to the account's own inbox that its security settings changed (security codes now also go to WhatsApp).</summary>
     SecurityNotice = 23,
+
+    /// <summary>
+    /// The console's status alerts: a service down or unhealthy, and back. Sent to every admin at the highest priority
+    /// (<c>X-Priority: 1</c>); essential, at most <c>EmailBudget.AdminStatusPerDay</c> a day.
+    /// </summary>
+    AdminStatus = 24,
 }

@@ -1,3 +1,4 @@
+using NoteFusion.Application.Billing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -66,6 +67,38 @@ public sealed class BillingSeeder : IHostedService
         ("choir_yearly_ngn",           "NoteFusion Choir (Yearly)",  25_000_000, "NGN", BillingInterval.Yearly,  ChoirSeats, 1),
         ("choir_monthly_usd",          "NoteFusion Choir (Monthly)", 1_999,      "USD", BillingInterval.Monthly, ChoirSeats, 1),
         ("choir_yearly_usd",           "NoteFusion Choir (Yearly)",  19_900,     "USD", BillingInterval.Yearly,  ChoirSeats, 1),
+
+    ];
+
+    // Local currencies (PlanEligibility.LocalCurrencies): Ghana, Kenya and South Africa pay in their own money, by mobile
+    // money or a local card through Flutterwave. A currency's set is on sale only while Pricing__LocalCurrencyCountries
+    // names its country (off by default), and off sale again when it no longer does, so readiness never asks a provider
+    // for a currency nobody is offered. Priced about the dollar set in round local figures (December 2026), not lower: the
+    // analytics showed the same 1.4% paying at naira and dollar prices, and the dollar checkouts there were closed on the
+    // card page.
+    private static readonly (string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? Seats, int Songs)[] LocalPlans =
+    [
+        ("pro_monthly_ghs",            "NoteFusion Pro (Monthly)",   9_900,      "GHS", BillingInterval.Monthly, null, 1),
+        ("pro_yearly_ghs",             "NoteFusion Pro (Yearly)",    79_900,     "GHS", BillingInterval.Yearly, null, 1),
+        ("one_song_ghs",               "One song",                   2_000,      "GHS", BillingInterval.Single, null, 1),
+        ("notes_100_ghs",              "100 Notes credits",          4_900,      "GHS", BillingInterval.NotesPack, null, 1),
+        ("carols_2026_ghs",            "Christmas carol pack",       4_900,      "GHS", BillingInterval.CarolPack, null, 1),
+        ("choir_monthly_ghs",          "NoteFusion Choir (Monthly)", 19_900,     "GHS", BillingInterval.Monthly, ChoirSeats, 1),
+        ("choir_yearly_ghs",           "NoteFusion Choir (Yearly)",  199_900,    "GHS", BillingInterval.Yearly,  ChoirSeats, 1),
+        ("pro_monthly_kes",            "NoteFusion Pro (Monthly)",   99_900,     "KES", BillingInterval.Monthly, null, 1),
+        ("pro_yearly_kes",             "NoteFusion Pro (Yearly)",    790_000,    "KES", BillingInterval.Yearly, null, 1),
+        ("one_song_kes",               "One song",                   19_900,     "KES", BillingInterval.Single, null, 1),
+        ("notes_100_kes",              "100 Notes credits",          49_900,      "KES", BillingInterval.NotesPack, null, 1),
+        ("carols_2026_kes",            "Christmas carol pack",       49_900,     "KES", BillingInterval.CarolPack, null, 1),
+        ("choir_monthly_kes",          "NoteFusion Choir (Monthly)", 199_900,    "KES", BillingInterval.Monthly, ChoirSeats, 1),
+        ("choir_yearly_kes",           "NoteFusion Choir (Yearly)",  1_990_000,  "KES", BillingInterval.Yearly,  ChoirSeats, 1),
+        ("pro_monthly_zar",            "NoteFusion Pro (Monthly)",   14_900,     "ZAR", BillingInterval.Monthly, null, 1),
+        ("pro_yearly_zar",             "NoteFusion Pro (Yearly)",    119_900,    "ZAR", BillingInterval.Yearly, null, 1),
+        ("one_song_zar",               "One song",                   2_900,      "ZAR", BillingInterval.Single, null, 1),
+        ("notes_100_zar",              "100 Notes credits",          7_900,      "ZAR", BillingInterval.NotesPack, null, 1),
+        ("carols_2026_zar",            "Christmas carol pack",       7_900,      "ZAR", BillingInterval.CarolPack, null, 1),
+        ("choir_monthly_zar",          "NoteFusion Choir (Monthly)", 29_900,     "ZAR", BillingInterval.Monthly, ChoirSeats, 1),
+        ("choir_yearly_zar",           "NoteFusion Choir (Yearly)",  299_900,    "ZAR", BillingInterval.Yearly,  ChoirSeats, 1),
     ];
 
     // The song purchases that follow pay per song's switch (Pricing__PayPerSong), read once at startup like every setting:
@@ -133,17 +166,27 @@ public sealed class BillingSeeder : IHostedService
 
         // Runs after DatabaseSeeder has applied migrations (hosted services start in registration
         // order), so the schema is in place — same assumption the admin seeder makes.
-        var payPerSong = scope.ServiceProvider.GetService<PricingSettings>()?.PayPerSong ?? false;
+        var pricing = scope.ServiceProvider.GetService<PricingSettings>();
+        var payPerSong = pricing?.PayPerSong ?? false;
         var (onSale, offSale) = payPerSong ? (PayPerSongOnly, BeforePayPerSong) : (BeforePayPerSong, PayPerSongOnly);
+        var localOn = PlanEligibility.LocalCurrencies
+            .Where(c => pricing?.LocalCurrencyCountryList.Contains(c.Key) ?? false)
+            .Select(c => c.Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        offSale = [.. offSale, .. LocalPlans.Where(p => !localOn.Contains(p.Currency))];
 
         var seeded = 0;
-        foreach (var (code, name, amountMinor, currency, interval, seats, songs) in Plans.Concat(onSale))
+        foreach (var (code, name, amountMinor, currency, interval, seats, songs) in Plans.Concat(onSale).Concat(LocalPlans))
         {
             var id = DeterministicId(code);
             if (await db.Plans.AnyAsync(p => p.Id == id, cancellationToken))
                 continue;
 
-            db.Plans.Add(Plan.Create(id, code, name, amountMinor, currency, interval, seats, songs));
+            var plan = Plan.Create(id, code, name, amountMinor, currency, interval, seats, songs);
+            // A local set seeded while its country is not switched on starts off sale (the query below reads saved rows).
+            if (LocalPlans.Any(p => p.Code == code) && !localOn.Contains(currency))
+                plan.Retire();
+            db.Plans.Add(plan);
             seeded++;
         }
 
@@ -159,7 +202,7 @@ public sealed class BillingSeeder : IHostedService
         // The song purchases pay per song's switch does not name come off sale, and those it names go back on (a switch
         // turned off and on again).
         var offCodes = offSale.Select(p => p.Code).ToList();
-        var onCodes = onSale.Select(p => p.Code).ToList();
+        var onCodes = onSale.Concat(LocalPlans.Where(p => localOn.Contains(p.Currency))).Select(p => p.Code).ToList();
         var switched = await db.Plans
             .Where(p => (p.IsActive && offCodes.Contains(p.Code)) || (!p.IsActive && onCodes.Contains(p.Code)))
             .ToListAsync(cancellationToken);
@@ -175,7 +218,7 @@ public sealed class BillingSeeder : IHostedService
         {
             await db.SaveChangesAsync(cancellationToken);
             _logger.LogInformation(
-                "Seeded {Seeded} billing plan(s), retired {Retired}, {Switched} song purchase(s) on or off sale with pay per song.",
+                "Seeded {Seeded} billing plan(s), retired {Retired}, {Switched} on or off sale with pay per song and local currencies.",
                 seeded, retired.Count, switched.Count);
         }
 

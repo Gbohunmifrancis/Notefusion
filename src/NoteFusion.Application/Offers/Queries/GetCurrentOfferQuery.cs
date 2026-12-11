@@ -1,3 +1,4 @@
+using NoteFusion.Application.Common;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing;
@@ -40,10 +41,13 @@ public sealed class GetCurrentOfferQueryHandler : IRequestHandler<GetCurrentOffe
     private readonly ICountryResolver _country;
     private readonly IClientTimeZone _timeZone;
     private readonly IDateTimeProvider _clock;
+    private readonly PricingSettings? _pricing;
 
     public GetCurrentOfferQueryHandler(
-        IApplicationDbContext db, ICurrentUser caller, ICountryResolver country, IClientTimeZone timeZone, IDateTimeProvider clock)
+        IApplicationDbContext db, ICurrentUser caller, ICountryResolver country, IClientTimeZone timeZone, IDateTimeProvider clock,
+        PricingSettings? pricing = null)
     {
+        _pricing = pricing;
         _db = db;
         _caller = caller;
         _country = country;
@@ -74,7 +78,7 @@ public sealed class GetCurrentOfferQueryHandler : IRequestHandler<GetCurrentOffe
 
         var plans = await OfferEmailComposer.OfferablePlansAsync(_db, ct);
         List<Plan> PlansIn(Offer offer)
-            => plans.Where(p => OfferPlans.Includes(offer, p) && PlanEligibility.IsOffered(p.Code, p.Currency, buyer.PriceAs)).ToList();
+            => plans.Where(p => OfferPlans.Includes(offer, p) && PlanEligibility.IsOffered(p.Code, p.Currency, buyer.PriceAs, _pricing)).ToList();
 
         LiveOfferDto? Live(Offer offer)
         {

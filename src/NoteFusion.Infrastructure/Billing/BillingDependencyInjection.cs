@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Billing;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Enums;
@@ -27,6 +28,10 @@ public static class BillingDependencyInjection
         services.AddSingleton(settings);
 
         var paystack = configuration.GetSection("Paystack").Get<PaymentProviderOptions>() ?? new PaymentProviderOptions();
+        services.AddSingleton(new PaystackRenewalSettings
+        {
+            AutoRenew = paystack.IsConfigured && configuration.GetValue<bool>("Paystack:AutoRenew")
+        });
 
         // Paystack — the reference adapter. Only wire the live HTTP client when it's configured;
         // otherwise it joins the stubbed providers so an unconfigured deployment can't half-charge.
@@ -49,9 +54,19 @@ public static class BillingDependencyInjection
                 .AddOutboundResilience(OutboundResilience.Payment(PaymentProvider.Paystack));
 
             services.AddSingleton<IPaymentWebhookValidator>(new PaystackWebhookValidator(paystack));
+
+            // The saved-card renewals' charges (PaystackRenewals): a client of their own, never retried.
+            services.AddHttpClient<IPaystackCharges, PaystackChargesClient>("paystack-charges", client =>
+                {
+                    client.BaseAddress = new Uri(paystack.BaseUrl.TrimEnd('/'));
+                    client.DefaultRequestHeaders.Authorization =
+                        new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", paystack.SecretKey);
+                })
+                .AddOutboundResilience(OutboundResilience.Payment(PaymentProvider.Paystack));
         }
         else
         {
+            services.AddSingleton<IPaystackCharges, NoPaystackCharges>();
             services.AddSingleton<IPaymentGateway>(
                 new StubPaymentGateway(PaymentProvider.Paystack, paystack.Currencies));
             services.AddSingleton<IPaymentWebhookValidator>(new StubWebhookValidator(PaymentProvider.Paystack));
@@ -137,6 +152,7 @@ public static class BillingDependencyInjection
         services.AddHostedService<PaymentWebhookWorker>();
         services.AddHostedService<PaymentReconciliationWorker>();
         services.AddHostedService<SubscriptionExpiryWorker>();
+        services.AddHostedService<PaystackRenewalWorker>();
         services.AddHostedService<AdminPaymentAlertWorker>();
         services.AddHostedService<PaymentAlertWorker>();
         services.AddHostedService<StalePaymentCleanupWorker>();

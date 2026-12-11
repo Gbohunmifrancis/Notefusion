@@ -1,3 +1,5 @@
+using NoteFusion.Application.Common;
+
 namespace NoteFusion.Application.Billing;
 
 /// <summary>
@@ -21,12 +23,27 @@ public static class PlanEligibility
     /// <summary>The part of a plan code that marks it as one of the retired regional dollar plans.</summary>
     public const string RegionalCodeMarker = "_regional";
 
-    /// <summary>The price tiers. An account is offered naira or the standard dollar set; the regional set is retired and offered to no one.</summary>
+    /// <summary>
+    /// The countries that may pay in their own currency, and that currency, once <c>Pricing__LocalCurrencyCountries</c>
+    /// names them: mobile money and local cards through Flutterwave, priced about the dollar set.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> LocalCurrencies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["GH"] = "GHS",
+        ["KE"] = "KES",
+        ["ZA"] = "ZAR",
+    };
+
+    /// <summary>
+    /// The price tiers. An account is offered naira, the standard dollar set or, where the owner has switched its country
+    /// on, its own currency's set; the regional set is retired and offered to no one.
+    /// </summary>
     public enum Tier
     {
         Naira,
         StandardDollar,
-        RegionalDollar
+        RegionalDollar,
+        LocalCurrency
     }
 
     /// <summary>The tier a plan belongs to, from its currency and code.</summary>
@@ -34,6 +51,9 @@ public static class PlanEligibility
     {
         if (string.Equals(currency, NairaCurrency, StringComparison.OrdinalIgnoreCase))
             return Tier.Naira;
+
+        if (LocalCurrencies.Values.Contains(currency, StringComparer.OrdinalIgnoreCase))
+            return Tier.LocalCurrency;
 
         return code.Contains(RegionalCodeMarker, StringComparison.OrdinalIgnoreCase)
             ? Tier.RegionalDollar
@@ -44,7 +64,10 @@ public static class PlanEligibility
     /// True when a plan (its <paramref name="code"/> and <paramref name="currency"/>) may be sold to an account
     /// whose country is <paramref name="country"/> (ISO 3166-1 alpha-2, or null when unknown).
     /// </summary>
-    public static bool IsOffered(string code, string currency, string? country)
+    /// <param name="pricing">
+    /// The switch for local currencies; without it (or with the country not switched on) the country buys as before.
+    /// </param>
+    public static bool IsOffered(string code, string currency, string? country, PricingSettings? pricing = null)
     {
         var tier = TierOf(code, currency);
 
@@ -57,7 +80,17 @@ public static class PlanEligibility
         // Exactly one tier per known country, in every direction: a Nigerian account is not offered dollars and
         // an international one is not offered naira. Barring only one direction would leave the cheaper tier open
         // to whoever thought to ask for it by id. The regional tier is no country's, so it is never offered.
+        if (LocalCurrencyOf(country, pricing) is { } local)
+            return tier == Tier.LocalCurrency && string.Equals(currency, local, StringComparison.OrdinalIgnoreCase);
         return tier == TierFor(country);
+    }
+
+    /// <summary>The currency a country pays in when the owner has switched it on, else null (it buys as before).</summary>
+    public static string? LocalCurrencyOf(string? country, PricingSettings? pricing)
+    {
+        if (string.IsNullOrWhiteSpace(country) || pricing is null || !pricing.LocalCurrencyCountryList.Contains(country.Trim()))
+            return null;
+        return LocalCurrencies.TryGetValue(country.Trim(), out var currency) ? currency : null;
     }
 
     /// <summary>The one tier an account in a known <paramref name="country"/> buys from.</summary>

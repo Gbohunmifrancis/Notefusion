@@ -15,6 +15,16 @@ public interface IProviderHealth
     bool IsUnavailable(string provider);
 }
 
+/// <summary>
+/// When each outside provider's breaker last opened, for the console's Status page: one trip is a blip, several in a
+/// short while are a provider in trouble. Kept in memory since the API started.
+/// </summary>
+public interface IProviderTrips
+{
+    /// <summary>The times <paramref name="provider"/>'s breaker opened at or after <paramref name="since"/>, oldest first.</summary>
+    IReadOnlyList<DateTimeOffset> TripsSince(string provider, DateTimeOffset since);
+}
+
 public static class ProviderHealth
 {
     /// <summary>For callers built without one (tests, a provider never wired up): nothing is ever down.</summary>
@@ -44,6 +54,8 @@ public static class OutboundProviders
     public const string Gemini = "gemini";
     public const string GitHub = "github";
     public const string Website = "website";
+    /// <summary>The console's Status page looking at our own sites and services from outside, a breaker per host.</summary>
+    public const string StatusProbe = "status-probe";
     /// <summary>Sentry's REST API, read only: the console's Sessions page.</summary>
     public const string SentryApi = "sentry-api";
     /// <summary>Google's keys for AdMob's rewarded-ad callbacks (gstatic.com).</summary>

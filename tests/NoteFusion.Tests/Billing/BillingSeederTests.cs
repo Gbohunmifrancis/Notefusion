@@ -34,7 +34,9 @@ public class BillingSeederTests
 
         await Seed(h);
 
-        var plans = await h.Db.Plans.OrderBy(p => p.Code).ToListAsync();
+        // The local-currency sets are seeded too, off sale until their countries are switched on (tested below).
+        var plans = await h.Db.Plans.Where(p => p.Currency == "USD" || p.Currency == "NGN").OrderBy(p => p.Code).ToListAsync();
+        Assert.Equal(21, await h.Db.Plans.CountAsync(p => p.Currency != "USD" && p.Currency != "NGN" && !p.IsActive));
         Assert.Equal(
             ["carols_2026_ngn", "carols_2026_usd",
              "choir_monthly_ngn", "choir_monthly_usd",
@@ -78,7 +80,7 @@ public class BillingSeederTests
         await Seed(h);
         await Seed(h);
 
-        Assert.Equal(14, await h.Db.Plans.CountAsync());
+        Assert.Equal(35, await h.Db.Plans.CountAsync()); // 14, and seven in each of three local currencies
     }
 
     // ---------------------------------------------------------------- what gets retired
@@ -283,6 +285,46 @@ public class BillingSeederTests
         }
     }
 
+    [Theory]
+    [InlineData("GH", "GHS")]
+    [InlineData("KE", "KES")]
+    [InlineData("ZA", "ZAR")]
+    public async Task A_country_switched_to_its_own_currency_is_offered_that_set_alone(string country, string currency)
+    {
+        using var h = new TestHarness(Now);
+        var pricing = new NoteFusion.Application.Common.PricingSettings { LocalCurrencyCountries = "GH, KE,ZA" };
+        await Seed(h, pricing);
+
+        var offered = (await h.Db.Plans.Where(p => p.IsActive).ToListAsync())
+            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country, pricing))
+            .ToList();
+
+        Assert.Equal(7, offered.Count);
+        Assert.All(offered, p => Assert.Equal(currency, p.Currency));
+        Assert.Single(offered, p => p.Interval == BillingInterval.Single);
+        Assert.Single(offered, p => p.Interval == BillingInterval.NotesPack);
+        Assert.Single(offered, p => p.Interval == BillingInterval.CarolPack);
+        // Switched off, the same country buys the standard dollar set as before.
+        Assert.All((await h.Db.Plans.Where(p => p.IsActive).ToListAsync())
+                .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country)),
+            p => Assert.Equal("USD", p.Currency));
+    }
+
+    [Fact]
+    public async Task A_local_set_is_off_sale_until_its_country_is_switched_on_and_off_again_after()
+    {
+        using var h = new TestHarness(Now);
+        await Seed(h);
+        Assert.False(await h.Db.Plans.AnyAsync(p => p.IsActive && p.Currency != "USD" && p.Currency != "NGN"));
+
+        await Seed(h, new NoteFusion.Application.Common.PricingSettings { LocalCurrencyCountries = "KE" });
+        Assert.Equal(new[] { "KES" }, await h.Db.Plans.Where(p => p.IsActive && p.Currency != "USD" && p.Currency != "NGN")
+            .Select(p => p.Currency).Distinct().ToListAsync());
+
+        await Seed(h);
+        Assert.False(await h.Db.Plans.AnyAsync(p => p.IsActive && p.Currency != "USD" && p.Currency != "NGN"));
+    }
+
     [Fact]
     public async Task The_pro_and_one_song_prices_are_the_ones_agreed()
     {
@@ -308,7 +350,7 @@ public class BillingSeederTests
         Assert.Equal((500_000L, "NGN"), (plans["carols_2026_ngn"].AmountMinor, plans["carols_2026_ngn"].Currency));
         Assert.Equal((499L, "USD"), (plans["carols_2026_usd"].AmountMinor, plans["carols_2026_usd"].Currency));
         var packs = plans.Values.Where(p => p.Code.StartsWith("carols_")).ToList();
-        Assert.Equal(2, packs.Count);
+        Assert.Equal(5, packs.Count); // naira, dollars and the three local currencies
         Assert.All(packs, p => Assert.Equal((BillingInterval.CarolPack, "Christmas carol pack", (int?)null), (p.Interval, p.Name, p.ChoirSeats)));
     }
 
@@ -323,7 +365,7 @@ public class BillingSeederTests
         Assert.Equal((499L, "USD"), (plans["notes_100_usd"].AmountMinor, plans["notes_100_usd"].Currency));                            // $4.99
         Assert.Equal((450_000L, "NGN"), (plans["notes_100_ngn"].AmountMinor, plans["notes_100_ngn"].Currency));                        // ₦4,500, in kobo
         var packs = plans.Values.Where(p => p.Code.StartsWith("notes_")).ToList();
-        Assert.Equal(2, packs.Count);
+        Assert.Equal(5, packs.Count);
         Assert.All(packs, p => Assert.Equal((BillingInterval.NotesPack, "100 Notes credits"), (p.Interval, p.Name)));
     }
 
@@ -339,7 +381,7 @@ public class BillingSeederTests
         Assert.Equal(1_999, plans["choir_monthly_usd"].AmountMinor);            // $19.99
         Assert.Equal(19_900, plans["choir_yearly_usd"].AmountMinor);            // $199
         var choirPlans = plans.Values.Where(p => p.Code.StartsWith("choir_")).ToList();
-        Assert.Equal(4, choirPlans.Count);
+        Assert.Equal(10, choirPlans.Count);
         Assert.All(choirPlans, p => Assert.Equal(25, p.ChoirSeats));
         Assert.All(plans.Values.Where(p => !p.Code.StartsWith("choir_")), p => Assert.Null(p.ChoirSeats));
     }
@@ -350,10 +392,12 @@ public class BillingSeederTests
     /// Runs the real hosted service against the harness database. The seeder resolves its context from a
     /// scope, so it needs a container — a minimal one holding the same context instance the test asserts on.
     /// </summary>
-    private static async Task Seed(TestHarness h)
+    private static async Task Seed(TestHarness h, NoteFusion.Application.Common.PricingSettings? pricing = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(h.Db);
+        if (pricing is not null)
+            services.AddSingleton(pricing);
         services.AddSingleton<IDateTimeProvider>(h.Clock);
 
         // Not disposed: the container would dispose the context it was handed, and the test still has
