@@ -89,6 +89,7 @@ Music__AllowDownload                   MUSIC_ALLOW_DOWNLOAD
 Assistant__Enabled                     ASSISTANT_ENABLED
 Assistant__AdminsOnly                  ASSISTANT_ADMINS_ONLY
 Pricing__PayPerSong                    PRICING_PAY_PER_SONG
+Pricing__LocalCurrencyCountries        PRICING_LOCAL_CURRENCY_COUNTRIES
 MetaConversions__DatasetId             META_DATASET_ID
 MetaConversions__AccessToken           META_CAPI_TOKEN
 MetaConversions__TestEventCode         META_TEST_EVENT_CODE
@@ -124,3 +125,5 @@ WhatsApp__VerifyToken                  WHATSAPP_VERIFY_TOKEN
 WhatsApp__ReadyTemplate                WHATSAPP_READY_TEMPLATE
 WhatsApp__ReminderTemplate             WHATSAPP_REMINDER_TEMPLATE
 WhatsApp__CodeTemplate                 WHATSAPP_CODE_TEMPLATE
+Status__SheetSageUrl                   SHEETSAGE_URL
+Status__Enabled                        STATUS_ENABLED

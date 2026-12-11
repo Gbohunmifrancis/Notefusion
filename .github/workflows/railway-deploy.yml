@@ -196,6 +196,7 @@ jobs:
           ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || secrets.ASSISTANT_ENABLED }}
           ASSISTANT_ADMINS_ONLY: ${{ vars.ASSISTANT_ADMINS_ONLY || secrets.ASSISTANT_ADMINS_ONLY }}
           PRICING_PAY_PER_SONG: ${{ vars.PRICING_PAY_PER_SONG || secrets.PRICING_PAY_PER_SONG }}
+          PRICING_LOCAL_CURRENCY_COUNTRIES: ${{ vars.PRICING_LOCAL_CURRENCY_COUNTRIES || secrets.PRICING_LOCAL_CURRENCY_COUNTRIES }}
           META_DATASET_ID: ${{ vars.META_DATASET_ID || secrets.META_DATASET_ID }}
           META_CAPI_TOKEN: ${{ vars.META_CAPI_TOKEN || secrets.META_CAPI_TOKEN }}
           META_TEST_EVENT_CODE: ${{ vars.META_TEST_EVENT_CODE || secrets.META_TEST_EVENT_CODE }}
@@ -231,6 +232,8 @@ jobs:
           WHATSAPP_READY_TEMPLATE: ${{ vars.WHATSAPP_READY_TEMPLATE || secrets.WHATSAPP_READY_TEMPLATE }}
           WHATSAPP_REMINDER_TEMPLATE: ${{ vars.WHATSAPP_REMINDER_TEMPLATE || secrets.WHATSAPP_REMINDER_TEMPLATE }}
           WHATSAPP_CODE_TEMPLATE: ${{ vars.WHATSAPP_CODE_TEMPLATE || secrets.WHATSAPP_CODE_TEMPLATE }}
+          SHEETSAGE_URL: ${{ vars.SHEETSAGE_URL || secrets.SHEETSAGE_URL }}
+          STATUS_ENABLED: ${{ vars.STATUS_ENABLED || secrets.STATUS_ENABLED }}
         run: python3 ops/env/sync.py ops/env/api.map "$RW_APP" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       # The worker first: the API it serves must never be newer than the worker it talks to for long.

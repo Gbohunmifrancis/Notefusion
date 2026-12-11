@@ -1,3 +1,4 @@
+using NoteFusion.Application.Common;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing.Dtos;
@@ -21,8 +22,11 @@ public sealed class GetPublicPricingQueryHandler : IRequestHandler<GetPublicPric
     /// <summary>Any country of the standard dollar set; the one an unresolved visitor is priced as.</summary>
     private const string StandardPriceCountry = "US";
 
-    public GetPublicPricingQueryHandler(IApplicationDbContext db, ICountryResolver country)
+    private readonly PricingSettings? _pricing;
+
+    public GetPublicPricingQueryHandler(IApplicationDbContext db, ICountryResolver country, PricingSettings? pricing = null)
     {
+        _pricing = pricing;
         _db = db;
         _country = country;
     }
@@ -43,7 +47,7 @@ public sealed class GetPublicPricingQueryHandler : IRequestHandler<GetPublicPric
             .OrderBy(p => p.AmountMinor)
             .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats, null, false, p.Songs))
             .ToListAsync(ct);
-        var offered = all.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, priceAs)).Select(p => p.WithSongs()).ToList();
+        var offered = all.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, priceAs, _pricing)).Select(p => p.WithSongs()).ToList();
 
         // The choir plans and the one-song purchase are not in Plans: the public page renders each plan there
         // as Pro Monthly or Pro Yearly. The one-song price rides apart, for the free card's wording, and the

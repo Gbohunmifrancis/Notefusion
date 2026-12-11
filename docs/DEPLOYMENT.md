@@ -324,6 +324,26 @@ countries existed. [docs/geo-billing-plan.md](geo-billing-plan.md) explains why 
 
 ---
 
+### 1.5 Local currencies (Ghana, Kenya, South Africa; off until switched)
+
+Outside Nigeria everyone is charged in US dollars on Bachs' card page. In Ghana and Kenya most people pay by mobile money,
+and the analytics (11 Dec 2026) show a third of dollar checkouts closed within 20 seconds. Each of these countries can
+instead be offered its own currency, paid through Flutterwave's hosted page (mobile money, M-Pesa and local cards). The
+price sets are seeded off sale: Pro GHS 99 / KES 999 / ZAR 149 a month, GHS 799 / KES 7,900 / ZAR 1,199 a year, one song
+GHS 20 / KES 199 / ZAR 29, the choir, carol and Notes packs alike (`BillingSeeder.LocalPlans`; a price change is a new
+code). **Check these prices against the day's exchange rate before switching on.**
+
+1. Make Flutterwave live (§1.2: `FLUTTERWAVE__SECRETKEY`, `FLUTTERWAVE__WEBHOOKSECRET`) and list the currencies beside
+   dollars: `FLUTTERWAVE__SUPPORTEDCURRENCIES=USD,GHS,KES,ZAR`. Keep `BILLING__DEFAULTPROVIDER=Bachs`, so dollars still
+   go to Bachs and only these currencies reach Flutterwave. In Flutterwave's dashboard, turn on collections in GHS, KES
+   and ZAR and the mobile money methods.
+2. Set `PRICING_LOCAL_CURRENCY_COUNTRIES` to the countries to switch on, for example `GH,KE` (any of `GH`, `KE`, `ZA`),
+   and redeploy. Their set goes on sale and they see only it. Remove a country and redeploy to put it back on dollars.
+   A member keeps the time they paid for either way.
+3. The API logs "Billing is not ready" at startup if a switched-on currency has no live provider.
+
+Offers (dollar only) are not shown in a switched-on country, and nothing changes for the phone app's Google Play prices.
+
 ## 2. Google sign-in
 
 The API only needs the OAuth **Client ID** (it validates Google ID tokens against it as

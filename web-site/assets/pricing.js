@@ -423,7 +423,9 @@
     }
 
     var isNigeria = country === "NG";
-    var expectedCurrency = isNigeria ? "NGN" : "USD";
+    // Outside Nigeria the server sends the account's one set: dollars, or its own currency where that is switched on.
+    var expectedCurrency = isNigeria ? "NGN" : (payload.plans.some(function (p) { return p && p.currency === "USD"; }) ? "USD"
+      : ((payload.plans.find(function (p) { return p && p.currency && p.currency !== "NGN"; }) || {}).currency || "USD"));
     var plans = payload.plans.filter(function (plan) {
       return (
         plan &&

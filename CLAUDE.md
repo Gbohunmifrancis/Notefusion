@@ -1805,7 +1805,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Nigeria gets naira; everyone else the standard dollar set (Pro $9.99/$79, choir $19.99/$199, one song $1.99; one
   international price since 5 Dec 2026: the regional dollar set, codes carrying `_regional`, is retired in
   `BillingSeeder` and offered to no country, its rows kept for the payments made on them); an unknown country sees the standard
-  dollar set only (filled in at the next sign-in or token refresh). Checkout refuses a plan from another set
+  dollar set only (filled in at the next sign-in or token refresh). Ghana, Kenya and South Africa may instead pay in GHS,
+  KES or ZAR through Flutterwave (mobile money): `Pricing__LocalCurrencyCountries` (`PRICING_LOCAL_CURRENCY_COUNTRIES`, off)
+  names the countries, `PlanEligibility.LocalCurrencies` maps them, `BillingSeeder.LocalPlans` (seven a currency) is on sale
+  only for a country named, and `PricingSettings` is passed to `IsOffered` by the plan lists, public plans, offers and
+  checkout (docs/DEPLOYMENT.md §1.5). Checkout refuses a plan from another set
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99; while pay per song is on
   ₦1,500 / $1.99 as a song credit, with the five-song pack beside it for `?packs=true`) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or

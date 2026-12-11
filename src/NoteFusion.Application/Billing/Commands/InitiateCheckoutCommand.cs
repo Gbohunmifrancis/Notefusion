@@ -65,6 +65,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private readonly IEmailSender _email;
     private readonly IClientTimeZone? _timeZone;
     private readonly IBachsSubscriptions? _bachs;
+    private readonly PricingSettings? _pricing;
 
     public InitiateCheckoutCommandHandler(
         IApplicationDbContext db,
@@ -74,8 +75,10 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         BillingSettings settings,
         IEmailSender email,
         IClientTimeZone? timeZone = null,
-        IBachsSubscriptions? bachs = null)
+        IBachsSubscriptions? bachs = null,
+        PricingSettings? pricing = null)
     {
+        _pricing = pricing;
         _db = db;
         _currentUser = currentUser;
         _gateways = gateways;
@@ -103,7 +106,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         // PlanId, so any signed-in caller can post the id of a plan they were never shown. This is the check
         // that actually holds — before the transaction row, so a refused attempt leaves no audit trail to
         // reconcile later.
-        if (!PlanEligibility.IsOffered(plan.Code, plan.Currency, user.Country))
+        if (!PlanEligibility.IsOffered(plan.Code, plan.Currency, user.Country, _pricing))
             return BillingErrors.PlanNotAvailableInRegion;
 
         // One transcription is worth nothing to a member, whose plan already includes every one. Hidden from

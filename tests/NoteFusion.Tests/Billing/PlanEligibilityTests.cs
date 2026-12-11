@@ -29,6 +29,21 @@ public class PlanEligibilityTests
     // ---------------------------------------------------------------- the rule itself
 
     [Theory]
+    [InlineData("GH", "pro_monthly_ghs", "GHS", "GH", true)]    // switched on: its own currency
+    [InlineData("GH", "pro_monthly_usd", "USD", "GH", false)]   // and not dollars as well
+    [InlineData("GH", "pro_monthly_ghs", "GHS", "", false)]     // switched off: never offered
+    [InlineData("KE", "pro_monthly_ghs", "GHS", "GH,KE", false)] // never another country's currency
+    [InlineData("NG", "pro_monthly_ghs", "GHS", "GH", false)]
+    [InlineData("US", "pro_monthly_ghs", "GHS", "GH", false)]
+    [InlineData(null, "pro_monthly_ghs", "GHS", "GH", false)]
+    [InlineData("IN", "pro_monthly_usd", "USD", "GH,IN", true)] // a country with no local set listed buys as before
+    public void A_local_currency_is_offered_only_to_its_country_and_only_once_switched_on(
+        string? country, string code, string currency, string switched, bool offered)
+        => Assert.Equal(offered, PlanEligibility.IsOffered(code, currency, country,
+            new NoteFusion.Application.Common.PricingSettings { LocalCurrencyCountries = switched }));
+
+
+    [Theory]
     [InlineData("NG", "pro_monthly_ngn", "NGN", true)]   // the naira tier, to the market it was priced for
     [InlineData("NG", "pro_monthly_usd", "USD", false)]  // barred both ways: a lifetime sale undercuts the recurring tier
     [InlineData("NG", "pro_monthly_usd_regional", "USD", false)]

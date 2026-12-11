@@ -1,3 +1,4 @@
+using NoteFusion.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Admin.PaymentAlerts;
 using NoteFusion.Application.Common.Interfaces;
@@ -15,7 +16,7 @@ namespace NoteFusion.Application.Billing;
 /// <param name="Pack">A pack of songs (a single plan buying more than one), sold only while pay per song is on.</param>
 public sealed record AccountPrices(string? ProMonthly, string? Song, string? Pack)
 {
-    public static async Task<AccountPrices> ReadAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
+    public static async Task<AccountPrices> ReadAsync(IApplicationDbContext db, Guid userId, CancellationToken ct, PricingSettings? pricing = null)
     {
         var country = await db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
         var plans = (await db.Plans.AsNoTracking()
@@ -23,7 +24,7 @@ public sealed record AccountPrices(string? ProMonthly, string? Song, string? Pac
                             && (p.Interval == BillingInterval.Monthly || p.Interval == BillingInterval.Single))
                 .Select(p => new { p.Code, p.Currency, p.AmountMinor, p.Interval, p.Songs })
                 .ToListAsync(ct))
-            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
+            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country, pricing))
             .ToList();
         string? Cheapest(BillingInterval interval, Func<int, bool> songs) => plans
             .Where(p => p.Interval == interval && songs(p.Songs))

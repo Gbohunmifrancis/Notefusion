@@ -50,9 +50,13 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
     private readonly IDateTimeProvider _clock;
     private readonly IBachsSubscriptions? _bachs;
 
+    private readonly PricingSettings? _pricing;
+
     public GetPlansQueryHandler(
-        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null)
+        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null,
+        PricingSettings? pricing = null)
     {
+        _pricing = pricing;
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
@@ -98,7 +102,7 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
         // calls, and duplicating it as EF-translatable SQL is how the two ends drift apart. The plans table
         // holds a handful of rows.
         return plans
-            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
+            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country, _pricing))
             .Select(p => p.WithSongs() with
             {
                 // "Renew automatically" on the website: said per plan, the checkout decides again.
