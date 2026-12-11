@@ -1,0 +1,59 @@
+name: Deploy SheetSage2 to Cloudflare
+
+# A song's second reading on a host of its own (docs/RAILWAY.md, "A song's second reading"): SheetSage2's container
+# (server/sheetsage/Dockerfile, service.py) behind a Worker that checks the key (ops/cloudflare/sheetsage). By hand only:
+# the worker uses it only once NF_SHEETSAGE=1 and NF_SHEETSAGE_URL name it. The image is about 5 GB (torch on CPU and
+# 2.8 GB of weights, fetched at pinned revisions and checked file by file), built here with Docker and pushed by wrangler.
+#
+# Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (as deploy-web.yml; the token also needs Containers edit) and
+# the secret SHEETSAGE_KEY, the same text the worker gets as NF_SHEETSAGE_KEY. The account needs Workers Paid.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-sheetsage
+  cancel-in-progress: false
+
+jobs:
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+
+  cloudflare:
+    name: SheetSage2 container deploy
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: ops/cloudflare/sheetsage
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check secrets
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ] || [ -z "${{ secrets.SHEETSAGE_KEY }}" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and SHEETSAGE_KEY in the repository secrets (see .github/workflows/deploy-sheetsage.yml)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      # The runner's own disk holds the image while it is built.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.151.3 deploy
+
+      - name: Set the key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SHEETSAGE_KEY: ${{ secrets.SHEETSAGE_KEY }}
+        run: printf '%s' "$SHEETSAGE_KEY" | npx --yes wrangler@4.151.3 secret put SHEETSAGE_KEY

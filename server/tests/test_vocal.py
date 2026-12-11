@@ -1111,3 +1111,66 @@ def test_write_in_root_settles_them_the_same_way():
     steady = [1.0] * len(midis)
     assert vocal.write_in_root(midis, durations, steady, 0)[1][6] == 66
     assert vocal.write_in_root(midis, durations, steady, 0, lone=True)[1][6] in (65, 67)
+
+
+# ── The learned cut model (NF_SONG_CUT_MODEL) ─────────────────────────────────
+
+
+def _dipped_span(n: int = 200, at: int = 100) -> vocal.Contour:
+    """One held pitch whose level dips 12% once, at frame ``at`` (a re-strike the rules call too shallow)."""
+    rms = np.ones(n)
+    rms[at - 5 : at + 6] = 1.0 - 0.12 * np.hanning(11)
+    return vocal.Contour(times=np.arange(n) * HOP_SEC, midi=np.full(n, 60.0), voiced_prob=np.ones(n), rms=rms,
+                         rms_fast=rms)
+
+
+@pytest.fixture
+def cut_model(monkeypatch):
+    def use(model):
+        monkeypatch.setattr(vocal, "_CUT_MODEL_READ", True)
+        monkeypatch.setattr(vocal, "_CUT_MODEL", model)
+    return use
+
+
+def test_cut_model_off_adds_no_cut(cut_model):
+    cut_model(None)
+    c = _dipped_span()
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+
+
+def test_cut_model_cuts_a_song_span_where_it_says_re_strike(cut_model):
+    # A model that only looks at how deep the dip is: the 0.88 dip is a re-strike, the flat level's 1.0 is not.
+    weights = np.zeros(len(vocal.CUT_FEATURES))
+    weights[vocal.CUT_FEATURES.index("ratio")] = -50.0
+    cut_model({"mean": np.zeros(weights.size), "scale": np.ones(weights.size), "weights": weights, "bias": 46.0,
+               "threshold": 0.5})
+    c = _dipped_span()
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+    assert vocal._split_on_valleys(c, 0, 200, song=False) == [(0, 200)]  # a voice alone keeps the rules alone
+
+
+def test_cut_features_are_finite_and_named():
+    c = _dipped_span()
+    valleys = vocal._valleys(c.rms_fast)
+    k, ratio = next(v for v in valleys if v[0] == 100)
+    x = vocal._cut_features(c, 0, 200, k, ratio, vocal._typical_valley(valleys), valleys)
+    assert x.shape == (len(vocal.CUT_FEATURES),) and np.all(np.isfinite(x))
+
+
+def test_shipped_cut_model_matches_the_features():
+    import json
+    from pathlib import Path
+
+    path = Path(vocal.__file__).resolve().parent.parent / "data" / "cut_model.json"
+    m = json.loads(path.read_text(encoding="utf-8"))
+    assert m["features"] == list(vocal.CUT_FEATURES)
+    assert len(m["weights"]) == len(m["mean"]) == len(m["scale"]) == len(vocal.CUT_FEATURES)
+    assert 0.0 < m["threshold"] < 1.0
+
+
+def test_shipped_cut_model_loads_when_switched_on(monkeypatch):
+    monkeypatch.setenv("NF_SONG_CUT_MODEL", "1")
+    monkeypatch.setattr(vocal, "_CUT_MODEL_READ", False)
+    monkeypatch.setattr(vocal, "_CUT_MODEL", None)
+    m = vocal._cut_model()
+    assert m is not None and m["weights"].shape == (len(vocal.CUT_FEATURES),)

@@ -88,9 +88,11 @@ RUN python -m venv /opt/homr \
 # variable that switches it on at run time (Railway hands a service's variables to its build): 1.1 GB of its own
 # virtual environment (torch on CPU, never imported by the worker) and 2.8 GB of weights, fetched at pinned
 # revisions and checked file by file, its code included.  Without it this layer is empty.
+# With NF_SHEETSAGE_URL set it runs on a host of its own (sheetsage/Dockerfile) and none of it is built here.
 ARG NF_SHEETSAGE=0
+ARG NF_SHEETSAGE_URL=""
 COPY sheetsage /opt/sheetsage-recipe
-RUN if [ "$NF_SHEETSAGE" = "1" ]; then \
+RUN if [ "$NF_SHEETSAGE" = "1" ] && [ -z "$NF_SHEETSAGE_URL" ]; then \
         python -m venv /opt/sheetsage \
         && /opt/sheetsage/bin/pip install --index-url https://download.pytorch.org/whl/cpu \
             torch==2.8.0 torchaudio==2.8.0 \

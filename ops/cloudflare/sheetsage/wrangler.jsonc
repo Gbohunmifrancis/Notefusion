@@ -1,0 +1,30 @@
+// SheetSage2, a song's second reading, on a host of its own: a Cloudflare Container (server/sheetsage/Dockerfile,
+// service.py) behind this Worker, which checks the worker's key and passes the request on. The transcription worker
+// uses it when NF_SHEETSAGE=1 and NF_SHEETSAGE_URL is this Worker's address (docs/RAILWAY.md, "A song's second
+// reading"). Deployed by hand or by .github/workflows/deploy-sheetsage.yml; the key is the Worker secret SHEETSAGE_KEY
+// (`npx wrangler secret put SHEETSAGE_KEY`), the same text as the worker's NF_SHEETSAGE_KEY. Needs Workers Paid.
+{
+  "name": "notefusion-sheetsage",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "SheetSage",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "../../../server/sheetsage/Dockerfile",
+          "build_context": "../../../server/sheetsage"
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "SHEETSAGE", "class_name": "SheetSage" }]
+  },
+  "exports": {
+    "SheetSage": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

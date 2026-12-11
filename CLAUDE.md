@@ -545,7 +545,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   of 660, 193 of the 199 the segmenter's and 6 two notes folded onto one grid slot, notes.f1 0.755 -> 0.765, precision
   0.848 -> 0.851, recall 0.689 -> 0.703, `afro_baseline.json` re-recorded; measured on the Afrobeats set only, the studio
   songs not run; most of what stays merged, a "ye ye" whose dips are no deeper than the note's other dips or are none, has
-  no cue in level, flux or voicing),
+  no cue in level, flux or voicing; a learned cut model over 14 such measurements, `NF_SONG_CUT_MODEL=1`,
+  `app/data/cut_model.json`, `python -m tests.accuracy.cut_model`, is built and off: it ranks dips held out at AUC 0.79
+  but keeps only 15 more of CSD dev's 744 repeats and moves no sheet, docs/ENGINE_ACCURACY_IDEAS.md),
   and its notes more than `GHOST_BELOW_SEMITONES` (15) under the line's median dropped before the scale fit (`vocal.drop_ghosts`:
   pyin on a sixth of the voice, or the band; no sung line in the song sets goes an octave under its median),
   and a run of at most 3 notes jumping more than `FOLD_FROM_SEMITONES` (10.5) away from the notes either side, both the
@@ -615,7 +617,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `INPUT_GUARD`; started once the separation is done (`queue._SecondReading`: beside it one song took 15 minutes), one
   at a time, a finished sheet held `NF_SHEETSAGE_WAIT_SECONDS` (120) at most and not at all for one still in line, a
   runaway decode stopped by `token_cap`, Whisper leaving it `NF_SHEETSAGE_THREADS` (4) cores, `oom_score_adj` 1000;
-  songs over `NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. Never a voice alone (an 18 s hum decoded to its token
+  songs over `NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. Or on a host of its own (`NF_SHEETSAGE_URL` + `NF_SHEETSAGE_KEY`, off while empty): a Cloudflare Container
+  (`server/sheetsage/Dockerfile`, `service.py`) behind a keyed Worker (`ops/cloudflare/sheetsage`, `deploy-sheetsage.yml`, by
+  hand), sent the decoded WAV over HTTPS and answering the same `.lab` files after keepalive spaces (`sheetsage._read_remote`;
+  stopped, late or unreachable, the sheet is ours); the worker then holds no Whisper cores back for it (docs/RAILWAY.md). Never a voice alone (an 18 s hum decoded to its token
   limit), a choir, chords or every-note mode, an instrument's line, a page, a visitor's preview, or a sheet asked for
   with a tempo or a keyboard transpose; a sheet asked for with parts (a written song) is heard, and its parts are
   written again under the line it ends with (`queue._parts_under`, `harmonise_sheet`). About 4 GB and 60 to 130 s of 4 cores a song, some 70 s of it fixed (a

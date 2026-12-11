@@ -89,3 +89,34 @@ test halves — or a note-boundary model (GAME, candidate 5) as a second witness
 tracker or the separator, is where the next point of recall is.
 
 Not tried here: beat_this (installing torch was not allowed in this session), the RoFormer separator, the doh reranker.
+
+## The learned cut model, built and measured (11 Dec 2026)
+
+Built as proposed above: `vocal._cut_features` measures 14 things at each level dip of a song span (depth, depth against
+the span's typical dip, attack flux, voicing dip and against its sides, time to the dips either side, spacing regularity,
+pitch step across the dip, unvoiced share, pitch wobble, how fast the level comes back, loudness, dip density), and
+`vocal._model_cuts` adds the cuts a logistic regression over them calls re-strikes (`app/data/cut_model.json`,
+`NF_SONG_CUT_MODEL=1`; **off**). Fitted by `python -m tests.accuracy.cut_model` on the `repeats --dump` traces: a dip is a
+re-strike when a reference note starts within -60/+100 ms of it, not one when none starts within -150/+200 ms.
+
+On the dips the rules leave uncut it ranks well and holds out: AUC 0.768 on the three dev halves, **0.793 on the three
+test halves**. At the threshold 0.7, held out: CSD +48 right cuts / 9 wrong, Afrobeats +26 / 3, hymn songs +20 / 21 (the
+synthetic singer's dips are a coin toss).
+
+End to end it does not move the sheets, on the very halves it was fitted on (switch off → on):
+
+| dev half | notes.f1 | precision | recall | syllables wrong | in the right bar |
+|---|---|---|---|---|---|
+| CSD (fitted on CSD dev) | 0.786 → 0.785 | 0.838 → 0.829 | 0.749 → 0.755 | 24.1% → 23.8% | 0.746 → 0.753 |
+| Afrobeats (fitted on all three) | 0.786 → 0.791 | – | – | 28.7% → 28.0% | 0.652 → 0.656 |
+| hymn songs (fitted on all three) | 0.801 → 0.800 | 0.795 → 0.791 | 0.811 → 0.813 | 23.1% → 23.5% | 0.799 → 0.802 |
+
+Why: on CSD dev it keeps 15 more repeats of 744 (merged 349 → 334; the ripple guard's share 178 → 169), not the 49 its
+dip-level count promised. Most dips it labels right sit where a note of another pitch begins, which the segmenter's
+pitch tests split already; the repeats it is meant for are the dips that look exactly like the span's ripple, and the 14
+measurements do not tell those apart well enough at a threshold that keeps wrong cuts down. So it stays off: test halves
+were not run end to end, as the dev halves gave nothing to confirm. The cue it lacks is one the contour does not hold —
+the consonant between two syllables (a "ye ye"'s y), which the separated stem's spectrum shows and pyin's f0 and RMS do
+not. A next attempt would add spectral features at the dip (spectral flux in 2–8 kHz, a zero-crossing rise) or the
+note-boundary model as a second witness, and be labelled on repeats only (two reference notes on one pitch), not on
+every onset.

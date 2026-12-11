@@ -1352,8 +1352,11 @@ class _SecondReading:
 
     @property
     def threads(self) -> int:
-        """The CPUs it is working on, which the words' Whisper then leaves alone; none when it is not listening."""
-        return settings.sheetsage_threads if self._listening is not None else 0
+        """The CPUs it is working on, which the words' Whisper then leaves alone; none when it is not listening, or
+        listens on a host of its own (``sheetsage.remote``)."""
+        from app.pipeline import sheetsage
+
+        return settings.sheetsage_threads if self._listening is not None and not sheetsage.remote() else 0
 
     def reading(self):
         if self._listening is None:
