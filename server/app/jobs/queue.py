@@ -54,6 +54,7 @@ from app.jobs.journal import JobJournal
 from app.jobs.progress import ProgressReporter
 from app.pipeline.transcriber import (KeyAlternative, LowConfidenceError, StageClock, TranscribedNote,
                                       TranscriptionResult, transcribe)
+from app.pipeline import vocal
 from app.pipeline.tuning import bound as tuned
 
 logger = logging.getLogger(__name__)
@@ -1403,6 +1404,7 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
             return None
         if key and ours is None:
             return None  # a key was given, and only our own reading writes notes in a given key
+        their = sheetsage_sheet.split_at_words(their, _word_starts(job))
         result = sheetsage_sheet.sheet(their, ours, audio_preview=audio_preview, keep_key=bool(key))
     except Exception as exc:  # noqa: BLE001 - the sheet stays our own
         logger.warning("Job %s: the second reading's sheet failed: %r", job.id[:8], exc)
@@ -1519,11 +1521,22 @@ def _seconds_of(path: Path) -> float:
     return float(soundfile.info(str(path)).duration)
 
 
+def _word_starts(job: Job) -> list[float]:
+    """When each of a written song's words starts (seconds), so a note held across two of them on one pitch is
+    written twice (``vocal.known_word_starts``); none for any other job, or an instrument's line."""
+    if not job.known_words or job.instruments:
+        return []
+    from app.pipeline import lyrics
+
+    return [word.start for line in lyrics.from_known(job.known_words) for word in line.words]
+
+
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:
     """``transcribe``, with the time each of its stages took (``StageClock``) added to the job's timings."""
     clock = StageClock(progress)
     try:
-        return transcribe(path, progress=clock, **options)
+        with vocal.known_word_starts(_word_starts(job)):
+            return transcribe(path, progress=clock, **options)
     finally:
         for name, ms in clock.ms().items():
             job.timings[name] = job.timings.get(name, 0.0) + ms / 1000.0

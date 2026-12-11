@@ -2004,7 +2004,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   one solo voice; Claude drafts the words when none are given and plans it (`MusicWriter`, `music-writer.md`; the plan
   built in code, `MusicPlanner`), `MusicWorker` (`MusicSteps`, each paid step claimed first, two at once) has ElevenLabs
   Music compose it (`ElevenLabsMusicClient` over `OutboundResilience.ElevenLabs`), and `SubmitWrittenSongCommand` reads it
-  as a song is read (the words sent as `known_words`, ElevenLabs' `words_timestamps`, which it returns only when asked: `with_timestamps`), so it is filed as a sheet with solfa, staff, SATB parts and the band
+  as a song is read (the words sent as `known_words`, ElevenLabs' `words_timestamps`, which it returns only when asked: `with_timestamps`; each word's start also cuts a note held across it on one pitch, ours by `vocal.known_word_starts` and the second reading's by `sheetsage_sheet.split_at_words`, so "ye ye" is two notes, not one stretched), so it is filed as a sheet with solfa, staff, SATB parts and the band
   kept as its backing. A groove: a percussion-only loop in a feel (`MusicPresets.GrooveFeels`, or custom words) fitted to a
   sheet's tempo in whole bars by the worker (`POST /v1/groove/fit`, `app/pipeline/groove.py`, 422 `groove_off_tempo`) and
   played under it (`POST|GET /api/library/{id}/groove`, one a sheet). A song's recording goes when its owner deletes its

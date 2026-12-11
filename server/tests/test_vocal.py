@@ -1174,3 +1174,57 @@ def test_shipped_cut_model_loads_when_switched_on(monkeypatch):
     monkeypatch.setattr(vocal, "_CUT_MODEL", None)
     m = vocal._cut_model()
     assert m is not None and m["weights"].shape == (len(vocal.CUT_FEATURES),)
+
+
+# ── A written song's known word starts ─────────────────────────────────────────
+
+
+def _flat_span(n: int = 200) -> vocal.Contour:
+    """One held pitch at an even level: nothing in the sound says it was sung twice."""
+    return vocal.Contour(times=np.arange(n) * HOP_SEC, midi=np.full(n, 60.0), voiced_prob=np.ones(n), rms=np.ones(n),
+                         rms_fast=np.ones(n))
+
+
+def test_a_held_note_is_cut_where_a_known_word_starts():
+    c = _flat_span()
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # no word starts known: one note
+    with vocal.known_word_starts([c.times[0], c.times[100]]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+        assert vocal._split_on_valleys(c, 0, 200, song=False) == [(0, 100), (100, 200)]
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # and none once the block is left
+
+
+def test_a_known_word_start_snaps_to_the_dip_beside_it():
+    c = _dipped_span()  # dips at frame 100
+    with vocal.known_word_starts([c.times[100] - 0.03]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+
+
+def test_a_known_word_start_at_the_edge_or_off_pitch_cuts_nothing():
+    c = _flat_span()
+    with vocal.known_word_starts([c.times[2], c.times[198]]):  # within MIN_NOTE_SEC of the ends
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    midi = np.full(200, 60.0)
+    midi[100:] = 62.0  # a span that changes pitch is not cut into a part off its pitch
+    c = vocal.Contour(times=np.arange(200) * HOP_SEC, midi=midi, voiced_prob=np.ones(200), rms=np.ones(200),
+                      rms_fast=np.ones(200))
+    with vocal.known_word_starts([c.times[150]]):
+        parts = vocal._split_on_valleys(c, 0, 200, song=False)
+        assert parts == [(0, 200)]
+
+
+def test_clean_keeps_a_word_cut_apart():
+    # 5e re-joins what notates to the same pitch, but never across a cut 5d made on purpose.
+    c = vocal.smooth(_flat_span(300))
+    with vocal.known_word_starts([c.times[150]]):
+        notes = vocal.clean(c, [(0, 300)], song=True)
+    assert len(notes) == 2 and notes[0][1] == notes[1][0]
+
+
+def test_a_known_word_start_too_near_the_end_is_the_next_notes_own():
+    c = _flat_span()
+    room = int(vocal.ATTACK_ROOM_SEC / HOP_SEC)
+    with vocal.known_word_starts([c.times[200 - room + 1]]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    with vocal.known_word_starts([c.times[200 - room - 1]]):
+        assert len(vocal._split_on_valleys(c, 0, 200, song=True)) == 2
