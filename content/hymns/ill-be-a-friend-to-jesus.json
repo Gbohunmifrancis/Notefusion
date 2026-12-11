@@ -1,0 +1,69 @@
+{
+  "title": "I'll Be a Friend to Jesus",
+  "tune": "i",
+  "text": [
+    {
+      "name": "Johnson Oatman Jr.",
+      "born": 1856,
+      "died": 1922,
+      "role": "Words (1918)"
+    }
+  ],
+  "textPublished": 1918,
+  "description": "I'll Be a Friend to Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Johnson Oatman Jr., first published in 1918. The tune, I, is by John Wesley Dennis (1918). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "They tried my Lord (they tried my Lord) and Mast-er, With no one to (with no one to) de-fend; With-in the halls (with-in the halls) of Pi-late He stood with-out (he stood with-out) a friend. I’ll be a friend (I’ll be a friend) to Je-sus, My life for Him (my life for Him) I’ll spend; I’ll be a friend (I’ll be a friend) to Je-sus, Un-til my years (un-til my years) shall end.",
+  "verses": [
+    {
+      "lines": [
+        "They tried my Lord (they tried my Lord) and Master,",
+        "With no one to (with no one to) defend;",
+        "Within the halls (within the halls) of Pilate",
+        "He stood without (he stood without) a friend."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "I’ll be a friend (I’ll be a friend) to Jesus,",
+        "My life for Him (my life for Him) I’ll spend;",
+        "I’ll be a friend (I’ll be a friend) to Jesus,",
+        "Until my years (until my years) shall end."
+      ]
+    },
+    {
+      "lines": [
+        "The world may turn (the world may turn) against Him,",
+        "I’ll love Him to (I’ll love Him to) the end;",
+        "And while on earth (and while on earth) I’m living,",
+        "My Lord shall have (my Lord shall have) a friend."
+      ]
+    },
+    {
+      "lines": [
+        "I’ll do what He (I’ll do what He) may bid me,",
+        "I’ll go where He (I’ll go where He) may send;",
+        "I’ll try each fly (I’ll try each fly) \\-ing moment,",
+        "To prove that I’m (to prove that I’m) His friend."
+      ]
+    },
+    {
+      "lines": [
+        "To all who need (to all who need) a Savior,",
+        "My friend I rec (my friend I rec) \\-ommend;",
+        "Because He brought (because He brought) salvation,",
+        "Is why I am (is why I am) His friend."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IllBeAFriendToJesus"
+}

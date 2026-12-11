@@ -1,0 +1,64 @@
+{
+  "title": "O Jesus, Gracious Savior",
+  "tune": "aurelia",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "O Jesus, Gracious Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, first published in 1871. The tune, AURELIA, is by Samuel Sebastian Wesley (1864). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Je-sus, gra-cious Sav-ior, Up-on the Fa-ther's throne, Whose won-drous love and fa-vor Have made our cause Thine own; Thy peo-ple to Thee ev-er For grace and help re-pair, For Thou they know will nev-er Re-fuse their griefs to share.",
+  "verses": [
+    {
+      "lines": [
+        "O Jesus, gracious Savior,",
+        "Upon the Father's throne,",
+        "Whose wondrous love and favor",
+        "Have made our cause Thine own;",
+        "Thy people to Thee ever",
+        "For grace and help repair,",
+        "For Thou they know will never",
+        "Refuse their griefs to share."
+      ]
+    },
+    {
+      "lines": [
+        "O Lord, through tribulation",
+        "Our pilgrim journey lies,",
+        "Through scorn and sore temptation,",
+        "And watchful enemies;",
+        "Midst never ceasing dangers",
+        "We through the desert roam;",
+        "As pilgrims here and strangers,",
+        "We seek the rest to come."
+      ]
+    },
+    {
+      "lines": [
+        "O Lord, Thou too once hasted",
+        "This weary desert through",
+        "Once fully tried and tasted",
+        "Its bitterness and woe;",
+        "And hence Thy heart is tender,",
+        "In truest sympathy,",
+        "Though now the heavens render",
+        "All praise O Lord to Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OJesusGraciousSavior"
+}

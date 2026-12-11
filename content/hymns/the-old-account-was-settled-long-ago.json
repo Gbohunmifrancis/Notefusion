@@ -1,0 +1,78 @@
+{
+  "title": "The Old Account Was Settled Long Ago",
+  "tune": "the-old-account-was-settled",
+  "text": [
+    {
+      "name": "Frank Monford Graham",
+      "born": 1859,
+      "died": 1931,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "The Old Account Was Settled Long Ago in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frank Monford Graham, first published in 1902. The tune, THE OLD ACCOUNT WAS SETTLED, is by Frank Monford Graham (1902). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There was a time on earth, When in the book of Heav’n An old ac-count was stand-ing For sins yet un-for-giv’n; My name was at the top, And ma-ny things be-low, I went un-to the Keep-er, And set-tled long a-go. Long a-go, long a-go, Yes, the old ac-count was set-tled long a-go; And the re-cord’s clear to-day, For He washed my sins a-way, When the old ac-count was set-tled long a-go.",
+  "verses": [
+    {
+      "lines": [
+        "There was a time on earth, When in the book of Heav’n",
+        "An old account was standing For sins yet unforgiv’n;",
+        "My name was at the top, And many things below,",
+        "I went unto the Keeper, And settled long ago."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Long ago, long ago,",
+        "Yes, the old account was settled long ago;",
+        "And the record’s clear today,",
+        "For He washed my sins away,",
+        "When the old account was settled long ago."
+      ]
+    },
+    {
+      "lines": [
+        "The old account was large, And growing ev'ry day,",
+        "For I was always sinning, And never tried to pay;",
+        "But when I looked ahead, And saw such pain and woe,",
+        "I said that I would settle, I settled long ago."
+      ]
+    },
+    {
+      "lines": [
+        "When at the judgment bar I stand before my King,",
+        "And He the book will open, He cannot find a thing;",
+        "Then my heart will be glad, While tears of joy will flow,",
+        "Because I had it settled, And settled long ago"
+      ]
+    },
+    {
+      "lines": [
+        "When in that happy home, My Savior’s home above,",
+        "I’ll sing redemption’s story, And praise Him for His love;",
+        "I’ll not forget that book, With pages white as snow,",
+        "Because I came and settled, And settled long ago."
+      ]
+    },
+    {
+      "lines": [
+        "O sinner, trust the Lord, Repent of all your sin,",
+        "For thus He hath provided For you to enter in;",
+        "And then if you should live A hundred years below,",
+        "Up there you’ll not regret it, You settled long ago."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheOldAccountWasSettled"
+}

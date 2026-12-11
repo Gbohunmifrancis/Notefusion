@@ -1,0 +1,68 @@
+{
+  "title": "Jesus Is Tenderly Calling You Home",
+  "tune": "calling-today",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1883)"
+    }
+  ],
+  "textPublished": 1883,
+  "description": "Jesus Is Tenderly Calling You Home in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, first published in 1883. The tune, JESUS IS TENDERLY CALLING YOU HOME, is by George Coles Stebbins (1883). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Je-sus is ten-der-ly call-ing you home Call-ing to-day, call-ing to-day, Why from the sun-shine of love will you roam, Far-ther and far-ther a-way? Call-ing to-day, Call-ing to-day, Je-sus is call-ing is ten-der-ly call-ing to-day.",
+  "verses": [
+    {
+      "lines": [
+        "Jesus is tenderly calling you home",
+        "Calling today, calling today,",
+        "Why from the sunshine of love will you roam,",
+        "Farther and farther away?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Calling today,",
+        "Calling today,",
+        "Jesus is calling is tenderly calling today."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is calling the weary to rest,",
+        "Calling today, calling today,",
+        "Bring Him your burden and you shall be blest;",
+        "He will not turn you away."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is waiting, O come to Him now,",
+        "Waiting today, waiting today,",
+        "Come with your sins, at His feet lowly bow;",
+        "Come, and no longer delay."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is pleading, O list to His voice,",
+        "Hear Him today, hear Him today,",
+        "They who believe on His name shall rejoice;",
+        "Quickly arise and away."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JesusIsTenderlyCallingYouHome"
+}

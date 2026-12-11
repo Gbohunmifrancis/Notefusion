@@ -1,0 +1,24 @@
+{
+  "name": "JUST OVER IN THE GLORY LAND",
+  "music": [
+    {
+      "name": "Emmett Sidney Dean",
+      "born": 1876,
+      "died": 1951,
+      "role": "Music (1906)"
+    }
+  ],
+  "musicPublished": 1906,
+  "key": "Ab major",
+  "time": "4/4",
+  "tempo": 105,
+  "pickup": 1,
+  "lineBars": 2,
+  "melody": "Eb4:.75 F4:.25 | Ab4:1 Ab4:1 Ab4:1 Eb4:.75 F4:.25 | Ab4:1 F4:1 Eb4:1 Eb4:1 | F4:.5 Ab4:.5 Bb4:.5 Ab4:.5 C5:1 Bb4:1 | Bb4:3 Eb4:.75 F4:.25 | Ab4:1 Ab4:1 Ab4:1 Eb4:.75 F4:.25 | Ab4:1 F4:1 Eb4:1 Eb4:1 | F4:.5 Ab4:.5 Bb4:.5 Ab4:.5 C5:1 Bb4:1 | Ab4:3 Eb4:1 | C5:2~ C5:.75 Bb4:.25 Ab4:.75 Bb4:.25 | C5:1 Bb4:1 Ab4:1 Ab4:1 | Ab4:2~ Ab4:.75 G4:.25 Ab4:.75 Bb4:.25 | Ab4:1 F4:1 Eb4:1 Eb4:1 | F4:.5 Ab4:.5 Bb4:.5 Ab4:.5 C5:1 Bb4:1 | Bb4:3 Eb4:1 | C5:2~ C5:.75 Bb4:.25 Ab4:.75 Bb4:.25 | C5:1 Bb4:1 Ab4:1 Ab4:1 | Ab4:2~ Ab4:.75 G4:.25 Ab4:.75 Bb4:.25 | Ab4:1 F4:1 Eb4:1 Eb4:1 | F4:.5 Ab4:.5 Bb4:.5 Ab4:.5 C5:1 Bb4:1 | Ab4:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/j/JustOverInTheGloryLand.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. The score gives no year for the tune; it was in print by 1957, the year of the book the score names. The tune's year (1906) was looked up: music: https://hymnary.org/tune/in_the_gloryland_dean (Tune Information: \"Composer: Emmett S. Dean (1906)\"). Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

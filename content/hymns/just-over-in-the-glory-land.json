@@ -1,0 +1,71 @@
+{
+  "title": "Just Over in the Glory Land",
+  "tune": "just-over-in-the-glory-land",
+  "text": [
+    {
+      "name": "J. W. Acuff",
+      "born": 1864,
+      "died": 1937,
+      "role": "Words (1906)"
+    }
+  ],
+  "textPublished": 1906,
+  "description": "Just Over in the Glory Land in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by J. W. Acuff, first published in 1906. The tune, JUST OVER IN THE GLORY LAND, is by Emmett Sidney Dean (1906). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I’ve a home pre-pared where the saints a-bide, Just o-ver in the glo-ry land; And I long to be by my Sav-ior’s side, Just o-ver in the glo-ry land. Just o-ver in the glo-ry land, I’ll join the hap-py an-gel band, Just o-ver in the glo-ry land; Just o-ver in the glo-ry land, There with the might-y host I’ll stand, Just o-ver in the glo-ry land.",
+  "verses": [
+    {
+      "lines": [
+        "I’ve a home prepared where the saints abide,",
+        "Just over in the glory land;",
+        "And I long to be by my Savior’s side,",
+        "Just over in the glory land."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Just over in the glory land,",
+        "I’ll join the happy angel band,",
+        "Just over in the glory land;",
+        "Just over in the glory land,",
+        "There with the mighty host I’ll stand,",
+        "Just over in the glory land."
+      ]
+    },
+    {
+      "lines": [
+        "I am on my way to those mansions fair,",
+        "Just over in the glory land;",
+        "There to sing God’s praise and His glory share;",
+        "Just over in the glory land."
+      ]
+    },
+    {
+      "lines": [
+        "What a joyful thought that my Lord I’ll see,",
+        "Just over in the glory land;",
+        "And with kindred saved, there forever be,",
+        "Just over in the glory land."
+      ]
+    },
+    {
+      "lines": [
+        "With the blood washed throng I will shout and sing,",
+        "Just over in the glory land;",
+        "Glad hosannas to Christ, the Lord and King,",
+        "Just over in the glory land."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JustOverInTheGloryLand"
+}

@@ -1,0 +1,69 @@
+{
+  "title": "Sweet Peace the Gift of God's Love",
+  "tune": "sweet-peace",
+  "text": [
+    {
+      "name": "Peter Philip Bilhorn",
+      "born": 1865,
+      "died": 1936,
+      "role": "Words (1887)"
+    }
+  ],
+  "textPublished": 1887,
+  "description": "Sweet Peace the Gift of God's Love in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Peter Philip Bilhorn, first published in 1887. The tune, SWEET PEACE, THE GIFT OF GOD, is by Peter Philip Billhorn (1887). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There comes to my heart one sweet strain, A glad and a joy-ous re-frain, I sing it a-gain and a-gain,_ Sweet peace, the gift of God’s love. Peace, peace, sweet peace, Won-der-ful gift from a-bove, Oh, won-der-ful, won-der-ful peace, Sweet peace, the gift of God’s love.",
+  "verses": [
+    {
+      "lines": [
+        "There comes to my heart one sweet strain,",
+        "A glad and a joyous refrain,",
+        "I sing it again and again,",
+        "Sweet peace, the gift of God’s love."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Peace, peace, sweet peace,",
+        "Wonderful gift from above,",
+        "Oh, wonderful, wonderful peace,",
+        "Sweet peace, the gift of God’s love."
+      ]
+    },
+    {
+      "lines": [
+        "Through Christ on the cross peace was made,",
+        "My debt by His death was all paid,",
+        "No other foundation is laid.",
+        "For peace, the gift of God’s love."
+      ]
+    },
+    {
+      "lines": [
+        "When Jesus as Lord I had crowned,",
+        "My heart with this peace did abound,",
+        "In Him the rich blessing I found,",
+        "Sweet peace, the gift of God’s love."
+      ]
+    },
+    {
+      "lines": [
+        "In Jesus for peace I abide,",
+        "And as I keep close to His side,",
+        "There’s nothing but peace doth betide.",
+        "Sweet peace, the gift of God’s love."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SweetPeaceTheGiftOfGodsLove"
+}

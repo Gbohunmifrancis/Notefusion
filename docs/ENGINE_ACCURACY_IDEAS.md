@@ -57,3 +57,35 @@ Not recommended: S-KEY weights or madmom models (non-commercial), HTDemucs (wors
 4. **Order:** beat_this → RMVPE/FCPE → RoFormer (after the ceiling run) → doh reranker → GAME. Each is independent, so arms can run in parallel. Re-baseline (`song_baseline.json`, `afro_baseline.json`) only on the PR that flips a default.
 
 Not verified here: the CPU real-time factor of the RoFormer int8 graph, GAME's accuracy, and ROSVOT's and key lime's weight licences. Each needs a scratch-venv check before an image change.
+
+## Measured, 11 Dec 2026 (Children's Song Dataset, dev half: 23 real studio takes under the rendered band, through MDX)
+
+`python -m tests.accuracy.report --songs --set csd --split dev --stem mdx --jobs 2`, one arm at a time, everything else
+as the code stands. Only the pitch tracker on the separated vocal was changed (a scratch backend in `f0.py`, not kept).
+
+| arm | notes.f1 | precision | recall | syllables wrong | semitone ghosts / song | bars all right |
+|---|---|---|---|---|---|---|
+| today (`NF_SONG_F0_BACKEND=hybrid`: SwiftF0 + pYIN) | 0.786 | 0.838 | 0.749 | 24.1% | 1.43 | 0.13 |
+| RMVPE as the hybrid's octave check | 0.786 | 0.839 | 0.749 | 24.2% | 1.39 | 0.13 |
+| FCPE as the hybrid's octave check | 0.786 | 0.838 | 0.749 | 24.2% | 1.43 | 0.17 |
+| RMVPE alone (its pitch and confidence) | 0.734 | 0.764 | 0.720 | 28.9% | 3.87 | 0.17 |
+| FCPE alone | 0.776 | 0.834 | 0.738 | 25.2% | 1.13 | 0.26 |
+
+So the pitch tracker is not what the song path loses notes to: as the octave check the two models change nothing
+(octave errors were already 1.6%), and alone they move the pitch across semitone boundaries more than pYIN, which the
+segmenter splits on (RMVPE) or loses notes with (FCPE). Candidate 2 is closed.
+
+Where the notes go: `python -m tests.accuracy.repeats --set csd --split dev --stem mdx` — of 744 repeats (two
+reference notes running on one pitch), **349 (46.9%) are written as one note**, about half of every note missed. The
+segmenter merged 320 of them; the test that refused the cut was the ripple guard (`TREMOLO_REL`) for 178, no attack 53,
+no level dip 53, dip too shallow 17. The refused dips look like the span's own ripple: depth equal to the span's typical
+dip (median ratio/typical 1.00), weak attacks (flux median 2.0, `RESTRIKE_CLEAR_FLUX` is 12), voicing barely dipping
+(median 0.87 of its sides), dips about 0.19 s apart — a run of re-struck notes whose median dip *is* a re-strike, the
+chant case on a slower song. Loosening the guard is not the answer: `TREMOLO_REL` 0.95 gives notes.f1 0.783, 1.05 gives
+0.791 (syllables wrong 23.1%), within the noise of 23 songs and known to cost the hymn songs. What would separate a
+re-strike from vibrato is a learned cut/no-cut decision on each valley (depth against typical, flux, voicing, the pitch
+contour's shape across the dip, distance to the beat grid), trained on the dev halves' reference repeats and judged on the
+test halves — or a note-boundary model (GAME, candidate 5) as a second witness at exactly these dips. That, not the pitch
+tracker or the separator, is where the next point of recall is.
+
+Not tried here: beat_this (installing torch was not allowed in this session), the RoFormer separator, the doh reranker.

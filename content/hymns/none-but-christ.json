@@ -1,0 +1,69 @@
+{
+  "title": "None but Christ",
+  "tune": "none-but-christ",
+  "text": [
+    {
+      "name": "Emma F. S. Bevan",
+      "born": 1827,
+      "died": 1909,
+      "role": "Words (1880)"
+    }
+  ],
+  "textPublished": 1880,
+  "description": "None but Christ in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Emma F. S. Bevan, first published in 1880. The tune, NONE BUT CHRIST, is by James McGrahanan (1879). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O_ Christ, in Thee my_ soul hath found, And_ found in Thee a_-lone, The_ peace, the joy I_ sought so long, The_ bliss till now_ un_-known. Now none but Christ_ can_ sat-is-fy, None_ oth-er name_ for_ me! There’s love, and life, and last__-ing joy, Lord Je_-sus,_ found in Thee.",
+  "verses": [
+    {
+      "lines": [
+        "O Christ, in Thee my soul hath found,",
+        "And found in Thee alone,",
+        "The peace, the joy I sought so long,",
+        "The bliss till now unknown."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Now none but Christ can satisfy,",
+        "None other name for me!",
+        "There’s love, and life, and lasting joy,",
+        "Lord Jesus, found in Thee."
+      ]
+    },
+    {
+      "lines": [
+        "I sighed for rest and happiness,",
+        "I yearned for them, not Thee;",
+        "But, while I passed my Savior by,",
+        "His love laid hold on me."
+      ]
+    },
+    {
+      "lines": [
+        "I tried the broken cisterns, Lord,",
+        "But, ah, the waters failed;",
+        "Even as I stooped to drink they fled,",
+        "And mocked me as I wailed."
+      ]
+    },
+    {
+      "lines": [
+        "The pleasures lost I sadly mourned,",
+        "But never wept for Thee,",
+        "Till grace the sightless eyes received,",
+        "Thy loveliness to see."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NoneButChrist"
+}

@@ -1,0 +1,76 @@
+{
+  "title": "O Lord! Our Hearts Are Waiting",
+  "tune": "angels-story",
+  "text": [
+    {
+      "name": "G. W. Frazer",
+      "born": 1830,
+      "died": 1896,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "O Lord! Our Hearts Are Waiting in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by G. W. Frazer, first published in 1881. The tune, ANGELS STORY, is by Arthur Henry Mann (1881). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Lord! our hearts are wait-ing, That Loud tri-umph-ant cry, Which wakes the saints now sleep-ing, And to Thee brings them nigh. When we, with them as-cend-ing, Shall meet Thee in the air, To gaze up-on Thy glo-ry, And all Thy like-ness bear.",
+  "verses": [
+    {
+      "lines": [
+        "O Lord! our hearts are waiting,",
+        "That Loud triumphant cry,",
+        "Which wakes the saints now sleeping,",
+        "And to Thee brings them nigh.",
+        "When we, with them ascending,",
+        "Shall meet Thee in the air,",
+        "To gaze upon Thy glory,",
+        "And all Thy likeness bear."
+      ]
+    },
+    {
+      "lines": [
+        "Oh hour! for which in patience",
+        "Thou'rt waiting through the night,",
+        "Whilst we Thy saints are gathered,",
+        "And brought into the light;",
+        "Then, then, the church completed,",
+        "God makes no more delay;",
+        "O Lord, with shouts of triumph,",
+        "We pass into the day."
+      ]
+    },
+    {
+      "lines": [
+        "Oh hour of richest blessing!",
+        "When brought to Thee so nigh,",
+        "To be Thy joy forever,",
+        "We share Thy throne on high;",
+        "To rest in all that brightness,",
+        "And ever there abide;",
+        "To find Thy heart delighting",
+        "In us, Thy heav'nly bride."
+      ]
+    },
+    {
+      "lines": [
+        "O blessèd, coming Savior!",
+        "Speak, then, the joyous word,",
+        "To which our hearts responding,",
+        "\"Forever with the Lord.\"",
+        "And then with Thee, blest Savior",
+        "We evermore shall be,",
+        "In deepest, fullest blessing,",
+        "Forever one with Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OLordOurHeartsAreWaiting"
+}

@@ -12,10 +12,22 @@
     "words": 1818,
     "source": "https://hymnary.org/text/angels_in_bright_attire (Publication Date: 1818)"
   },
+  "BeulahLand": {
+    "music": 1878,
+    "source": "music: https://hymnary.org/tune/ive_reached_the_land_of_corn_and_sweney (Tune Information: \"Composer: John R. Sweney (1878)\"; earliest hymnal Gospel Hymns No. 3, 1878)"
+  },
+  "BlessedBeGodOurGod": {
+    "words": 1883,
+    "source": "words: https://hymnary.org/text/blessed_be_god_our_god_who_gave_for (earliest hymnal: Hymns for the Church on Earth, 1883, \"H. Bonar\", page scan)"
+  },
   "BlessedBeTheName": {
     "words": 1888,
     "music": 1887,
     "source": "https://hymnary.org/text/all_praise_to_him_who_reigns_above_in_ma (earliest page scan 1888); https://hymnary.org/tune/blessed_name_hudson?extended=true (BLESSED NAME, Arranger: R. E. Hudson (1887))"
+  },
+  "BlessedLordOurSoulsAreLonging": {
+    "words": 1871,
+    "source": "words: https://hymnary.org/text/blessed_lord_our_souls_are_longing (earliest hymnal: Gospel Hymns, 1871, author Mary Bowley Peters)"
   },
   "BrethrenLetUsJoinToBless": {
     "words": 1790,
@@ -41,6 +53,10 @@
     "words": 1855,
     "source": "https://hymnary.org/text/crowns_of_glory_ever_bright (earliest page scan CMWS1855)"
   },
+  "DayByDay": {
+    "words": 1925,
+    "source": "words: https://hymnary.org/text/day_by_day_and_with_each_passing_moment (earliest hymnal with this English text: The New Hymnal, 1925, \"A. L. S.; Lina Sandell\", page scan)"
+  },
   "FatherWeCommendOurSpirits": {
     "words": 1866,
     "music": 1818,
@@ -54,6 +70,10 @@
     "words": 1809,
     "source": "https://hymnary.org/text/glory_glory_everlasting_be_to_him (Author: Thomas Kelly (1809))"
   },
+  "GodIsLoveHisWordHasSaidIt": {
+    "words": 1868,
+    "source": "words: https://hymnary.org/text/god_is_love_his_word_has_said_it (text attributed to Thomas Kelly; earliest hymnal: Psalms, Hymns, and Scripture Chants for Christians, 1868)"
+  },
   "GodOurFatherWeAdoreThee": {
     "words": 1903,
     "source": "https://hymnary.org/text/god_our_father_we_adore_thee (earliest page scan HoGT1903, Hymns of Grace and Truth 1903)"
@@ -66,6 +86,11 @@
   "HarkTenThousandVoicesCrying": {
     "words": 1835,
     "source": "https://hymnary.org/text/hark_ten_thousand_voices_crying (Author: John Nelson Darby (1835))"
+  },
+  "HaveYouAnyRoomForJesus": {
+    "words": 1878,
+    "music": 1878,
+    "source": "words+music: https://hymnary.org/tune/have_you_any_room_for_jesus_williams (earliest hymnal with tune and text: Gospel Hymns No. 3, 1878, #63, \"Have you any room for Jesus\", composer C. C. Williams)"
   },
   "HeIsAbleToDeliverThee": {
     "words": 1887,
@@ -81,6 +106,10 @@
     "words": 1905,
     "music": 1905,
     "source": "https://hymnary.org/text/in_loving_kindness_jesus_came (Author: Chas. H. Gabriel (1905); Publication Date: 1905); https://hymnary.org/tune/in_loving_kindness_jesus_came_gabriel (Composer: Chas. H. Gabriel (1905))"
+  },
+  "IHearThyWelcomeVoice": {
+    "words": 1872,
+    "source": "words: https://hymnary.org/text/i_hear_thy_welcome_voice (Text Information: \"Author: Lewis Hartsough (1872)\")"
   },
   "ISawOneHangingOnATree": {
     "words": 1779,
@@ -110,6 +139,14 @@
     "words": 1921,
     "source": "https://hymnary.org/text/jesus_christ_thou_king_of_glory (page scan CS1921, Celestial Songs (1921))"
   },
+  "JesusHowMuchThyNameUnfolds": {
+    "words": 1870,
+    "source": "words: https://hymnary.org/text/jesus_how_much_thy_name_unfolds (earliest hymnal: Faith Hymns, 1870, author Mary Bowley Peters)"
+  },
+  "JesusIsTenderlyCallingYouHome": {
+    "music": 1883,
+    "source": "music: https://hymnary.org/tune/calling_today_stebbins (Tune Information: \"Composer: George C. Stebbins (1883)\")"
+  },
   "JesusOurSavior": {
     "words": 1872,
     "source": "https://hymnary.org/hymn/VHTB1872/d230 (Vestry Hymn and Tune Book, Publication Date: 1872)"
@@ -117,6 +154,10 @@
   "JesusThyBloodAndRighteousness": {
     "words": 1740,
     "source": "https://hymnary.org/hymn/LH1941/371 (Translator: John Wesley (1740)); text https://hymnary.org/text/jesus_thy_blood_and_righteousness"
+  },
+  "JustOverInTheGloryLand": {
+    "music": 1906,
+    "source": "music: https://hymnary.org/tune/in_the_gloryland_dean (Tune Information: \"Composer: Emmett S. Dean (1906)\")"
   },
   "LordJesusAreWeOneWithThee": {
     "words": 1837,
@@ -129,6 +170,14 @@
   "MajesticSweetnessSitsEnthroned": {
     "words": 1847,
     "source": "https://hymnary.org/hymn/CHPS1847/d534 (Publication Date: 1847)"
+  },
+  "MayTheMindOfChristMySavior": {
+    "words": 1925,
+    "source": "words: https://hymnary.org/text/may_the_mind_of_christ_my_savior (Text Information: \"Author: Kate Barclay Wilkinson (1925)\")"
+  },
+  "MightyArmyOfTheYoung": {
+    "music": 1890,
+    "source": "music: https://hymnary.org/tune/mighty_army_of_the_young (earliest hymnal: The Revival, 1890, composer A. F. Myers; Tune Information says 1891)"
   },
   "MomentByMoment": {
     "words": 1893,
@@ -147,13 +196,53 @@
     "words": 1914,
     "source": "https://hymnary.org/text/i_have_heard_of_a_land_on_the_far_away_s (Author: James C. Moore (1914))"
   },
+  "NoBloodNoAltarNow": {
+    "words": 1861,
+    "source": "words: https://hymnary.org/text/no_blood_no_altar_now (earliest hymnal: Hymns of Faith and Hope, 2nd series, 1861, page scan; text attributed to Horatius Bonar)"
+  },
+  "NoNightThere": {
+    "music": 1899,
+    "source": "music: https://hymnary.org/tune/no_night_there_danks (Tune Information: \"Composer: H. P. Danks (1899)\"; earliest hymnal Sacred Songs No. 2, 1899)"
+  },
+  "NoneButChrist": {
+    "words": 1880,
+    "source": "words: https://hymnary.org/text/o_christ_in_thee_my_soul_hath_found (earliest hymnal: Sacred Songs and Solos, 1880, \"B. E.\", page scan)"
+  },
   "NothingButChrist": {
     "words": 1920,
     "source": "https://hymnary.org/hymn/MLHB1920/243 (Publication Date: 1920)"
   },
+  "OGodOfMatchlessGrace": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/o_god_of_matchless_grace (earliest hymnal: Little Flock revised 1881; attributed to Hannah K. Burlingham)"
+  },
+  "OJesusGraciousSavior": {
+    "words": 1871,
+    "source": "words: https://hymnary.org/text/o_jesus_gracious_savior (earliest hymnal: Gospel Hymns, 1871, author James G. Deck)"
+  },
   "OLambOfGodStillKeepMe": {
     "words": 1842,
     "source": "https://hymnary.org/text/o_lamb_of_god_still_keep_me (Author: James G. Deck (1842))"
+  },
+  "OLordHowBlestOurJourney": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/o_lord_how_blest_our_jouney (earliest hymnal: Little Flock revised 1881; attributed to Mary Bowley Peters)"
+  },
+  "OLordOurHeartsAreWaiting": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/o_lord_our_hearts_are_waiting (earliest hymnal: Little Flock revised 1881; attributed to G. W. Frazer)"
+  },
+  "OLordWeKnowItMattersNought": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/o_lord_we_know_it_matters_not (earliest hymnal: Little Flock revised 1881; attributed to Mary Bowley Peters)"
+  },
+  "OLordWhenWeThePathRetrace": {
+    "words": 1858,
+    "source": "words: https://hymnary.org/text/o_lord_when_we_the_path_retrace (earliest hymnal: The Sabbath Hymn Book, Baptist ed., 1858, author James G. Deck)"
+  },
+  "OPatientSpotlessOne": {
+    "words": 1869,
+    "source": "words: https://hymnary.org/text/o_patient_spotless_one (earliest hymnal with this English text: Hymns for Social Worship ... Canadian Baptist Churches, 1869, author Christian A. Bernstein)"
   },
   "OTeachMeMore": {
     "words": 1880,
@@ -172,14 +261,26 @@
     "music": 1782,
     "source": "https://hymnary.org/hymn/SHSS1817/S.CXXVI (A Selection of Hymns and Spiritual Songs, Publication Date: 1817); https://hymnary.org/tune/lenox_edson (LENOX, Composer: Lewis Edson (1782))"
   },
+  "OnlyASinner": {
+    "music": 1905,
+    "source": "music: https://hymnary.org/tune/naught_have_i_gotten_but_what_i_towner (Tune Information: \"Composer: D. B. Towner (1905)\")"
+  },
   "OpenMyEyes": {
     "words": 1895,
     "music": 1895,
     "source": "https://hymnary.org/text/open_my_eyes_that_i_may_see (Author: Clara H. Scott (1895); Publication Date: 1895); https://hymnary.org/tune/open_my_eyes_that_i_may_see_scott (Composer: Clara H. Scott (1895))"
   },
+  "OurGreatHighPriestIsSitting": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/our_great_high_priest_is_sitting (earliest hymnal: Little Flock revised 1881; attributed to A. P. Cecil, 1841-1889)"
+  },
   "RiseMySoulThyGodDirectsThee": {
     "words": 1860,
     "source": "https://hymnary.org/hymn/BHB1860/d204 (The Bible Hymn Book, Author: John Nelson Darby, Publication Date: 1860)"
+  },
+  "RiseUpShepherdAndFollow": {
+    "words": 1923,
+    "source": "words: https://hymnary.org/text/theres_a_star_in_the_east_on_christmas (traditional spiritual; earliest hymnal: Rodeheaver's Negro Spirituals, 1923)"
   },
   "SaviorThroughTheDesertLeadUs": {
     "words": 1849,
@@ -193,13 +294,34 @@
     "words": 1884,
     "source": "https://hymnary.org/text/i_have_a_song_i_love_to_sing_since_i_hav (Author: E. O. Excell (1884))"
   },
+  "SonOfGodTwasLoveThatMadeThee": {
+    "words": 1871,
+    "source": "words: https://hymnary.org/text/son_of_god_twas_love_that_made_thee_die (earliest hymnal: Gospel Hymns, 1871, \"Son of God, 'twas love that made thee die\"); music: https://hymnary.org/tune/have_you_any_room_for_jesus_williams (tune ROOM FOR JESUS by C. C. Williams; earliest hymnal: Gospel Hymns No. 3, 1878)",
+    "music": 1878
+  },
   "SovreignGraceOerSinAbounding": {
     "words": 1871,
     "source": "https://hymnary.org/hymn/BHB1871/page/300 (The Baptist Hymn Book 1871, #552, Author: John Kent)"
   },
+  "SpiritOfGodDescendUponMyHeart": {
+    "words": 1854,
+    "source": "words: https://hymnary.org/text/spirit_of_god_descend_upon_my_heart (Text Information: \"Author: George Croly (1854)\")"
+  },
   "StillSweeterEveryDay": {
     "words": 1899,
     "source": "https://hymnary.org/text/the_half_cannot_be_fancied_this (Author: W. C. Martin (1899))"
+  },
+  "Sunlight": {
+    "music": 1897,
+    "source": "music: https://hymnary.org/tune/sunlight_weeden (Tune Information: \"Composer: W. S. Weeden (1897)\"; earliest hymnal scan 1899)"
+  },
+  "SweetPeaceTheGiftOfGodsLove": {
+    "music": 1887,
+    "source": "music: https://hymnary.org/tune/there_comes_to_my_heart_one_bilhorn (Tune Information: \"Composer: P. P. Bilhorn (1887)\")"
+  },
+  "TakeTheWorldButGiveMeJesus": {
+    "music": 1879,
+    "source": "music: https://hymnary.org/tune/take_the_world_but_give_me_jesus_sweney (Tune Information: \"Composer: John R. Sweney (1879)\")"
   },
   "TellItAgain": {
     "words": 1876,
@@ -208,6 +330,10 @@
   "TellItToJesus": {
     "words": 1878,
     "source": "https://hymnary.org/text/are_you_weary_are_you_heavyhearted (Jeremiah Eames Rankin (1876); Publication Date: 1878; later year taken)"
+  },
+  "TheHoliestWeEnter": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/hymn/HSS1881/114 (Little Flock revised 1881, #114, \"The holiest we enter\")"
   },
   "TheLordHimselfShallCome": {
     "words": 1903,
@@ -225,6 +351,14 @@
     "words": 1903,
     "source": "https://hymnary.org/text/this_do_remember_me_o_blessed_living_lor (only page scan HoGT1903)"
   },
+  "ThisIsMyFathersWorld": {
+    "words": 1901,
+    "source": "words: https://hymnary.org/text/this_is_my_fathers_world_and_to_my (Text Information: \"Author: Maltbie D. Babcock (1901)\"; earliest hymnal on hymnary: Alleluia, 1916)"
+  },
+  "ThouHastStoodHereLordJesus": {
+    "words": 1871,
+    "source": "words: https://hymnary.org/text/thou_hast_stood_here_lord_jesus (earliest hymnal: Gospel Hymns, 1871, author James G. Deck)"
+  },
   "TillHeCome": {
     "words": 1862,
     "source": "https://hymnary.org/text/till_he_come_o_let_the_words (Author: Edward Henry Bickersteth (1862); first published in The Blessed Dead, 1862)"
@@ -237,6 +371,10 @@
     "words": 1850,
     "source": "https://hymnary.org/text/to_calvary_lord_in_spirit_now (earliest page scan DHSP1850)"
   },
+  "TrustingJesus": {
+    "music": 1876,
+    "source": "music: https://hymnary.org/tune/simply_trusting_every_day_sankey (Tune Information: \"Composer: Ira David Sankey (1876)\")"
+  },
   "UntoHimWhoHathLovedUs": {
     "words": 1886,
     "source": "https://hymnary.org/text/with_harps_and_with_viols_there_stand (Author: Arthur T. Pierson (1886))"
@@ -244,6 +382,11 @@
   "WeAreByChristRedeemed": {
     "words": 1871,
     "source": "https://hymnary.org/hymn/GH1871/d605 (Author: Mary Bowley Peters; Publication Date: 1871)"
+  },
+  "WeShallSeeTheKing": {
+    "words": 1917,
+    "music": 1917,
+    "source": "words+music: https://hymnary.org/text/theres_a_blessed_time_thats_coming_comin (earliest hymnal: Heavenly Echoes No. 4, dated 1917, #28, \"J. B. V.\"; words and music both by John B. Vaughan)"
   },
   "WeSingThePraiseOfHimWhoDied": {
     "words": 1815,
@@ -253,9 +396,17 @@
     "words": 1920,
     "source": "https://hymnary.org/hymn/MLHB1920/page/185 (Messages of Love Hymn Book 1920, Author: G. V. Wigram)"
   },
+  "WellPraiseTheeGloriousLord": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/well_praise_thee_glorious_lord (earliest hymnal: Little Flock revised 1881; attributed to J. N. Darby)"
+  },
   "WhatGraceOLordAndBeautyShone": {
     "words": 1839,
     "source": "https://hymnary.org/text/what_grace_o_lord_and_beauty_shone (Denny, Selection of Hymns, 1839; Author: Edward Denny (1839))"
+  },
+  "WhatRichEternalBurstsOfPraise": {
+    "words": 1881,
+    "source": "words: https://hymnary.org/text/what_rich_eternal_bursts_of_praise (earliest hymnal: A Few Hymns and Some Spiritual Songs (Little Flock), revised 1881, #162)"
   },
   "WhomHaveWeLordButThee": {
     "words": 1920,
@@ -265,5 +416,21 @@
     "words": 1870,
     "music": 1869,
     "source": "https://hymnary.org/text/whosoever_heareth_shout_shout_the_sound (Author: P. P. Bliss (1870)); https://hymnary.org/tune/whosoever_bliss (Composer: P. P. Bliss (1869))"
+  },
+  "WillThereBeAnyStars": {
+    "music": 1897,
+    "source": "music: https://hymnary.org/tune/i_am_thinking_today_of_that_beaut_sweney (Tune Information: \"Composer: John R. Sweney (1897)\"; earliest hymnal scan 1899)"
+  },
+  "WonderfulLove": {
+    "words": 1885,
+    "source": "words: https://hymnary.org/text/o_have_you_not_heard_of_that_wonderful_l (earliest hymnals: The Gospel in Song, 1885, \"Anon.\", and Hymns and Spiritual Songs for Bible Schools, 1885)"
+  },
+  "WonderfulWonderfulJesus": {
+    "music": 1921,
+    "source": "music: https://hymnary.org/tune/new_orleans_sellers (Tune Information: \"Composer: Ernest O. Sellers (1921)\"; earliest hymnal Hosanna in the Highest, 1921)"
+  },
+  "WordOfTheEverLivingGod": {
+    "words": 1853,
+    "source": "words: https://hymnary.org/text/word_of_the_ever_living_god (earliest hymnal: Hymns for the Church of Christ, 3rd thousand, 1853, page scan; credited to Barton in 1854 and after)"
   }
 }

@@ -1,0 +1,66 @@
+{
+  "title": "We Shall See the King",
+  "tune": "we-shall-see-the-king",
+  "text": [
+    {
+      "name": "John B. Vaughan",
+      "born": 1862,
+      "died": 1918,
+      "role": "Words (1917)"
+    }
+  ],
+  "textPublished": 1917,
+  "description": "We Shall See the King in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John B. Vaughan, first published in 1917. The tune, WE SHALL SEE THE KING, is by John B. Vaughan (1917). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There’s a bless-èd time that’s com-ing, com-ing soon, It may be eve-ning, morn-ing or at noon, The wed-ding of the bride, U-nit-ed with the Groom, We shall see the King when He comes. We shall see the King, We shall see the King, We shall see the King when He comes; He is com-ing in pow'r, We’ll hail the bless-èd hour, We shall see the King when he comes.",
+  "verses": [
+    {
+      "lines": [
+        "There’s a blessèd time that’s coming, coming soon,",
+        "It may be evening, morning or at noon,",
+        "The wedding of the bride,",
+        "United with the Groom,",
+        "We shall see the King when He comes."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "We shall see the King,",
+        "We shall see the King,",
+        "We shall see the King when He comes;",
+        "He is coming in pow'r,",
+        "We’ll hail the blessèd hour,",
+        "We shall see the King when he comes."
+      ]
+    },
+    {
+      "lines": [
+        "Are you ready should the Savior call today?",
+        "Would Jesus say, \"Well done\" or \"Go away?",
+        "My home is for the pure,",
+        "The vile can never stay,\"",
+        "We shall see the King when He comes."
+      ]
+    },
+    {
+      "lines": [
+        "Oh, my brother, are you ready for the call?",
+        "To crown your Savior king and Lord of all?",
+        "The kingdoms of this world",
+        "Shall soon before Him fall,",
+        "We shall see the King when He comes."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WeShallSeeTheKing"
+}

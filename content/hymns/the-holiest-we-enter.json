@@ -1,0 +1,64 @@
+{
+  "title": "The Holiest We Enter",
+  "tune": "missionary-hymn",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "The Holiest We Enter in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1881. The tune, MISSIONARY HYMN, is by Lowell Mason (1823). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The ho-li-est we en-ter In per-fect peace with God,_ Through whom we found our cen-ter In Je-sus and His blood: Though great may be our dull-ness In thought and word_ and deed,_ We glo-ry in the full-ness Of Him that meets our need.",
+  "verses": [
+    {
+      "lines": [
+        "The holiest we enter",
+        "In perfect peace with God,",
+        "Through whom we found our center",
+        "In Jesus and His blood:",
+        "Though great may be our dullness",
+        "In thought and word and deed,",
+        "We glory in the fullness",
+        "Of Him that meets our need."
+      ]
+    },
+    {
+      "lines": [
+        "Much incense is ascending",
+        "Before th'eternal throne;",
+        "God graciously is bending",
+        "To hear each feeble groan;",
+        "To all our prayers and praises",
+        "Christ adds His sweet perfume,",
+        "And love the censer raises,",
+        "These odors to consume."
+      ]
+    },
+    {
+      "lines": [
+        "O God, we come with singing,",
+        "Because the great High Priest",
+        "Our names to Thee is bringing,",
+        "Nor e'er forgets the least:",
+        "For us He wears the mitre,",
+        "Where holiness shines bright,",
+        "For us His robes are whiter",
+        "Than heav'n's unsullied light."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheHoliestWeEnter"
+}

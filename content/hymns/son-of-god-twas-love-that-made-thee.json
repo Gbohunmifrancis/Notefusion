@@ -1,0 +1,75 @@
+{
+  "title": "Son of God, 'Twas Love That Made Thee",
+  "tune": "room-for-jesus-freehymns",
+  "text": [
+    {
+      "name": "Anonymous",
+      "traditional": true,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "Son of God, 'Twas Love That Made Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are anonymous, in print by 1871. The tune, ROOM FOR JESUS, is by Charlie C. Williams (1878). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Son of God, 'twas love that made Thee, Die, our ru-ined souls to save;_ 'Twas our sins' vast load that laid Thee,_ Lord of life, with-in the grave; But Thy glor-ious res-ur-rec-tion Showed Thee con-q'ror o'er the tomb; So the saints by Thy pro-tec-tion Through Thy work shall o-ver-come.",
+  "verses": [
+    {
+      "lines": [
+        "Son of God, 'twas love that made Thee,",
+        "Die, our ruined souls to save;",
+        "'Twas our sins' vast load that laid Thee,",
+        "Lord of life, within the grave;",
+        "But Thy glorious resurrection",
+        "Showed Thee conq'ror o'er the tomb;",
+        "So the saints by Thy protection",
+        "Through Thy work shall overcome."
+      ]
+    },
+    {
+      "lines": [
+        "Thou to heav'n hast now ascended,",
+        "ent'ring there by Thine own blood;",
+        "All Thy work of suff'ring ended,",
+        "Fully wrought the will of God.",
+        "For Thy Church Thou still art caring,",
+        "For us pleading in Thy love;",
+        "And our place of rest preparing",
+        "In the Father's house above."
+      ]
+    },
+    {
+      "lines": [
+        "Now the Holy Ghost doth gather",
+        "Unto God Thy people here;",
+        "We, as sons, cry, \"Abba, Father!\"=",
+        "His great love excluding fear:",
+        "What a debt of love we owe Thee,",
+        "Love that we can ne'er express,",
+        "Since we, through the Spirit, know Thee,",
+        "Christ the Lord, our righteousness."
+      ]
+    },
+    {
+      "lines": [
+        "Son of God, with joy we praise Thee",
+        "On the Father's throne above;",
+        "All Thy wondrous work displays Thee,",
+        "Full of grace and full of love!",
+        "Lord, accept our adoration--",
+        "For our sins Thou once wast slain;",
+        "Through Thy blood we have salvation;",
+        "Soon shall share Thine endless reign!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SonOfGodTwasLoveThatMadeThee"
+}

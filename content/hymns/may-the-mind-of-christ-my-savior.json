@@ -1,0 +1,76 @@
+{
+  "title": "May the Mind of Christ, My Savior",
+  "tune": "st-leonards",
+  "text": [
+    {
+      "name": "Kate B. Wilkinson",
+      "born": 1859,
+      "died": 1928,
+      "role": "Words (1925)"
+    }
+  ],
+  "textPublished": 1925,
+  "description": "May the Mind of Christ, My Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Kate B. Wilkinson, first published in 1925. The tune, ST LEONARDS, is by Arthur Cyril Barham-Gould (1925). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "May the mind of Christ, my Sav-ior, Live in me from day to day, By His love and pow'r con-trol-ling All_ I do_ and say.",
+  "verses": [
+    {
+      "lines": [
+        "May the mind of Christ, my Savior,",
+        "Live in me from day to day,",
+        "By His love and pow'r controlling",
+        "All I do and say."
+      ]
+    },
+    {
+      "lines": [
+        "May the Word of God dwell richly",
+        "In my heart from hour to hour,",
+        "So that all may see I triumph",
+        "Only through His pow'r."
+      ]
+    },
+    {
+      "lines": [
+        "May the peace of God my Father",
+        "Rule my life in ev'rything,",
+        "That I may be calm to comfort",
+        "Sick and sorrowing."
+      ]
+    },
+    {
+      "lines": [
+        "May the love of Jesus fill me",
+        "As the waters fill the sea;",
+        "Him exalting, self abasing,",
+        "This is victory."
+      ]
+    },
+    {
+      "lines": [
+        "May I run the race before me,",
+        "Strong and brave to face the foe,",
+        "Looking only unto Jesus",
+        "As I onward go."
+      ]
+    },
+    {
+      "lines": [
+        "May His beauty rest upon me,",
+        "As I seek the lost to win,",
+        "And may they forget the channel,",
+        "Seeing only Him."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:MayTheMindOfChristMySavior"
+}

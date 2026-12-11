@@ -1,0 +1,76 @@
+{
+  "title": "O Lord, How Blest Our Journey",
+  "tune": "morning-light",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "O Lord, How Blest Our Journey in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1881. The tune, WEBB, is by George James Webb (1830). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Lord, how blest our jour-ney, Though here on earth we roam, Who find in Ab-ba's fa-vor Our spir-it's pres-ent home! For where Thou now art sit-ting By faith we've found re-pose,_ Free to look up to heav-en, Since our blest Head a-rose.",
+  "verses": [
+    {
+      "lines": [
+        "O Lord, how blest our journey,",
+        "Though here on earth we roam,",
+        "Who find in Abba's favor",
+        "Our spirit's present home!",
+        "For where Thou now art sitting",
+        "By faith we've found repose,",
+        "Free to look up to heaven,",
+        "Since our blest Head arose."
+      ]
+    },
+    {
+      "lines": [
+        "In spirit there already;",
+        "Soon we ourselves shall be",
+        "In soul and body perfect,",
+        "All glorified, with Thee:",
+        "Thy Father's love sustains us",
+        "Along the thorny way,",
+        "Thy Father's house, the dwelling",
+        "Made ready for that day."
+      ]
+    },
+    {
+      "lines": [
+        "The Comforter, now present,",
+        "Assures us of Thy love;",
+        "He is the blessed earnest",
+        "Of glory there above:",
+        "The river of Thy pleasure",
+        "Is what sustains us now,",
+        "˜Till Thy new name's imprinted",
+        "On ev'ry sinless brow."
+      ]
+    },
+    {
+      "lines": [
+        "Lord, we await Thy glory;",
+        "We have no home but there,",
+        "Where all the bloodbought fam'ly",
+        "With us Thy joy shall share.",
+        "No place can fully please us",
+        "Where Thou, O Lord, art not;",
+        "In Thee, and with Thee, ever",
+        "Is found, by grace, our lot."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain by its dates: everyone who wrote the words and the tune died before 1955 and both were published before 1929. The score's header (the Cyber Hymnal's transcription) states no terms of its own; the repository it comes from carries no licence file.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OLordHowBlestOurJourney"
+}

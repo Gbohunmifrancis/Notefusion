@@ -1,0 +1,65 @@
+{
+  "title": "Jesus Is Risen",
+  "tune": "epiphany",
+  "text": [
+    {
+      "name": "Theodore C. Pease",
+      "born": 1853,
+      "died": 1893,
+      "role": "Words (1891)"
+    }
+  ],
+  "textPublished": 1891,
+  "description": "Jesus Is Risen in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Theodore C. Pease, first published in 1891. The tune, EPIPHANY, is by Joseph Francis Thrupp (1853). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "\"Je-sus is ris-en!\" Lift up your glad voic_-es! Night's drea-ry sha-dows are van-ished a-way; Hark, at the tid_-ings the wide earth re-joic-es! \"Je-sus is ris-en, is ris-en to-day!\"",
+  "verses": [
+    {
+      "lines": [
+        "\"Jesus is risen!\" Lift up your glad voices!",
+        "Night's dreary shadows are vanished away;",
+        "Hark, at the tidings the wide earth rejoices!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "\"Jesus is risen, is risen today!\""
+      ]
+    },
+    {
+      "lines": [
+        "Death’s iron bondage His strong hands have broken;",
+        "\"Come,\" speaks the angel, \"behold where He lay!\"",
+        "Faithful the promise His own lips have spoken;"
+      ]
+    },
+    {
+      "lines": [
+        "Fair by His open grave blossoms the garden;",
+        "Life follows death, bloom is born of decay,",
+        "Song after sorrow, and peace after pardon:"
+      ]
+    },
+    {
+      "lines": [
+        "Light dawns in darkness, and comfort in sadness,",
+        "Death shall no longer our spirits dismay;",
+        "Tears turn to praises, and griefs change to gladness,"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Easter"
+  ],
+  "importedFrom": "freehymns:JesusIsRisen"
+}
