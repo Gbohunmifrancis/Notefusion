@@ -71,7 +71,7 @@ public sealed class BillingSeeder : IHostedService
     ];
 
     // Local currencies (PlanEligibility.LocalCurrencies): Ghana, Kenya and South Africa pay in their own money, by mobile
-    // money or a local card through Flutterwave. A currency's set is on sale only while Pricing__LocalCurrencyCountries
+    // money or a local card through Paystack (or Flutterwave). A currency's set is on sale only while Pricing__LocalCurrencyCountries
     // names its country (off by default), and off sale again when it no longer does, so readiness never asks a provider
     // for a currency nobody is offered. Priced about the dollar set in round local figures (December 2026), not lower: the
     // analytics showed the same 1.4% paying at naira and dollar prices, and the dollar checkouts there were closed on the
@@ -167,6 +167,11 @@ public sealed class BillingSeeder : IHostedService
         // Runs after DatabaseSeeder has applied migrations (hosted services start in registration
         // order), so the schema is in place — same assumption the admin seeder makes.
         var pricing = scope.ServiceProvider.GetService<PricingSettings>();
+        if (scope.ServiceProvider.GetService<LocalCurrencyRouting.Dropped>() is { Countries.Count: > 0 } dropped)
+            _logger.LogWarning(
+                "Pricing__LocalCurrencyCountries names {Countries}, but no live provider lists their currency "
+                + "(Paystack__SupportedCurrencies, or a live Flutterwave): they keep the dollar plans.",
+                string.Join(", ", dropped.Countries));
         var payPerSong = pricing?.PayPerSong ?? false;
         var (onSale, offSale) = payPerSong ? (PayPerSongOnly, BeforePayPerSong) : (BeforePayPerSong, PayPerSongOnly);
         var localOn = PlanEligibility.LocalCurrencies

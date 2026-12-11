@@ -197,8 +197,11 @@ public static class DependencyInjection
         services.AddSingleton(configuration.GetSection("Ads").Get<NoteFusion.Application.Ads.AdsSettings>()
                               ?? new NoteFusion.Application.Ads.AdsSettings());
         // Pay per song (Pricing__PayPerSong): off until the clients can show a free part.
-        services.AddSingleton(configuration.GetSection("Pricing").Get<NoteFusion.Application.Common.PricingSettings>()
-                              ?? new NoteFusion.Application.Common.PricingSettings());
+        // A local-currency country (Pricing__LocalCurrencyCountries) only while a live provider can collect its currency.
+        services.AddSingleton(Billing.LocalCurrencyRouting.Collectable(
+            configuration.GetSection("Pricing").Get<NoteFusion.Application.Common.PricingSettings>()
+            ?? new NoteFusion.Application.Common.PricingSettings(), configuration, out var droppedCountries));
+        services.AddSingleton(new Billing.LocalCurrencyRouting.Dropped(droppedCountries));
         // The rewarded ad's unlock: AdMob's signed callback, checked against Google's keys.
         Ads.AdMobDependencyInjection.AddAdMobRewards(services);
 

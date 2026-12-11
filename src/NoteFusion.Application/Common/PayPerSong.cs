@@ -26,8 +26,9 @@ public static class PayPerSong
 /// <summary>
 /// Section <c>Pricing</c>: <c>Pricing__PayPerSong</c> turns pay per song on; <c>Pricing__LocalCurrencyCountries</c> (a
 /// comma list of <c>GH</c>, <c>KE</c>, <c>ZA</c>, empty by default) lets those countries pay in their own currency
-/// (<c>PlanEligibility.LocalCurrencies</c>), which wants Flutterwave live and listing the currency
-/// (<c>Flutterwave__SupportedCurrencies</c>).
+/// (<c>PlanEligibility.LocalCurrencies</c>), only while a live provider lists the currency: Paystack
+/// (<c>Paystack__SupportedCurrencies</c>) or, once live, Flutterwave; a country whose currency none lists is dropped at
+/// startup (<c>LocalCurrencyRouting</c>) and keeps the dollar plans.
 /// </summary>
 public sealed class PricingSettings
 {

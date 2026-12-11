@@ -1806,8 +1806,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   international price since 5 Dec 2026: the regional dollar set, codes carrying `_regional`, is retired in
   `BillingSeeder` and offered to no country, its rows kept for the payments made on them); an unknown country sees the standard
   dollar set only (filled in at the next sign-in or token refresh). Ghana, Kenya and South Africa may instead pay in GHS,
-  KES or ZAR through Flutterwave (mobile money): `Pricing__LocalCurrencyCountries` (`PRICING_LOCAL_CURRENCY_COUNTRIES`, off)
-  names the countries, `PlanEligibility.LocalCurrencies` maps them, `BillingSeeder.LocalPlans` (seven a currency) is on sale
+  KES or ZAR through Paystack (the currency listed in `Paystack__SupportedCurrencies`, which the Paystack account must be
+  enabled for; Flutterwave once live): `Pricing__LocalCurrencyCountries` (`PRICING_LOCAL_CURRENCY_COUNTRIES`, off)
+  names the countries, kept at startup only while a live provider lists the currency (`LocalCurrencyRouting`, else the
+  dollar set), `PlanEligibility.LocalCurrencies` maps them, `BillingSeeder.LocalPlans` (seven a currency) is on sale
   only for a country named, and `PricingSettings` is passed to `IsOffered` by the plan lists, public plans, offers and
   checkout (docs/DEPLOYMENT.md §1.5). Checkout refuses a plan from another set
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99; while pay per song is on
