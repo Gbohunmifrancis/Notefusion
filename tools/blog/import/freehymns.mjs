@@ -15,7 +15,8 @@
 // hymn that passes everything is written; the rest are listed, with why, in freehymns-report.json.
 //
 // What is added to those gates here, because the score is a transcription of someone else's, not an editor's own:
-//   - the file's own terms must read plain "Public Domain" (a copyright note, an arrangement credit or an
+//   - the file's own terms must read plain "Public Domain" or say nothing at all, the dates then deciding alone (a
+//     copyright note, an arrangement credit or an
 //     "alt."/"Alterations"/"Revisions" note on the words keeps it out);
 //   - nobody is taken as dead before 1955 from a guess: a death year comes from the score's own "(1856–1932)", from what
 //     our other pages already say of the same person, or from freehymns-dates.json (dates looked up by hand, each with the
@@ -59,6 +60,22 @@ export function readCheckedDates(file = DATES_PATH) {
 export const SOURCE_NAME = "freehymns (the Cyber Hymnal's scores)";
 export const SOURCE_REPO = "https://github.com/freehymns/hymns";
 export const SOURCE_LICENCE = "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.";
+/** For a score whose header states no terms: public domain by the dates alone. */
+export const SOURCE_LICENCE_BY_DATES = "Public domain by its dates: everyone who wrote the words and the tune died before 1955 and both were published before 1929. The score's header (the Cyber Hymnal's transcription) states no terms of its own; the repository it comes from carries no licence file.";
+/**
+ * Publication years looked up for scores that give none: {"<words file stem>": {"words": 1876, "music": 1872,
+ * "source": "the pages and the words the years came from"}}; "words" is the translation's year for a translated hymn.
+ */
+export const YEARS_PATH = path.join(HERE, "freehymns-years.json");
+export function readCheckedYears(file = YEARS_PATH) {
+  if (!fs.existsSync(file)) return {};
+  const data = readJson(file);
+  for (const [stem, y] of Object.entries(data)) {
+    if (typeof y.source !== "string" || !y.source.trim()) throw new Error(`freehymns-years.json: ${stem} needs a "source"`);
+    for (const f of ["words", "music"]) if (y[f] != null && !(Number.isInteger(y[f]) && y[f] > 1000 && y[f] < 2100)) throw new Error(`freehymns-years.json: ${stem}: "${f}" is a year`);
+  }
+  return data;
+}
 export const SOURCE_CREDIT = "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.";
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -147,10 +164,12 @@ export function knownPeople(dirs = [HYMNS_DIR, TUNES_DIR]) {
 
 /** "Ina D. Ogdon, 1913" / "Name (1856–1932)" / "Name" / "Traditional Gaelic tune" → {name, born?, died?, year?, traditional?} or null when it is not one plain person. */
 export function personOf(raw) {
-  const s = String(raw || "").trim().replace(/\.$/, "");
+  // A courtesy title is not part of the name ("Miss C. A. Wellesley", "Rev. John Ellerton").
+  const s = String(raw || "").trim().replace(/\.$/, "").replace(/^(miss|mrs|mr|rev|dr)\.?\s+(?=[A-Z])/i, "")
+    .replace(/,\s*(Jr|Sr)\.?(?=,|\s|$)/, " $1.");
   if (!s) return null;
   if (/^(unknown|anonymous|traditional\b.*|.*\b(melody|tune|hymn|carol|chant)|(old|early|\d+(st|nd|rd|th) century)\b.*)$/i.test(s) && !/\d{4}/.test(s)) return { name: /^(unknown|anonymous)$/i.test(s) ? "Anonymous" : s[0].toUpperCase() + s.slice(1), traditional: true };
-  if (/[;&]|\band\b|\balt\b|\barr\b|\bad\b|\bof\b|\bfrom\b|\bby\b|\bto\b|\bafter\b|\bad\.|\?|\bcirca\b|\bc\.|\bd\.|\bfl\b|\bversified\b/i.test(s.replace(/\(\s*\d{4}\s*[–-]\s*\d{4}\s*\)/, ""))) return null;
+  if (/[;&]|\band\b|\balt\b|\barr\b|\bad\b|\bof\b|\bfrom\b|\bby\b|\bto\b|\bafter\b|\bad\.|\?|\bcirca\b|\bc\.\s*\d|\bd\.\s*\d|\bfl\b|\bversified\b/i.test(s.replace(/\(\s*\d{4}\s*[–-]\s*\d{4}\s*\)/, ""))) return null;
   let m = /^([^,(\d]+?)\s*\(\s*(\d{4})\s*[–-]\s*(\d{4})\s*\)$/.exec(s);
   if (m) return { name: m[1].trim(), born: +m[2], died: +m[3] };
   m = /^([^,(\d]+?)\s*[,(]\s*(\d{4})\s*\)?$/.exec(s);
@@ -206,12 +225,14 @@ function outsideScale(notes, keyText) {
 /**
  * Converts one (words, score) pair. Returns {skip: "why"} or {hymn, tune, notes: [...], undated: [...], melodyParsed}.
  */
-export function convertPair({ base, words, score, known, today }) {
+export function convertPair({ base, words, score, known, today, years = {} }) {
   const undated = new Set();
   const w = parseWords(words);
   const s = parseScore(score);
   const terms = (s.head.Z || []).map((z) => /^Terms:\s*(.*)$/i.exec(z)?.[1]).find((x) => x != null) ?? "";
-  if (!/^public\s+domain\s*,?\s*$/i.test(terms)) return { skip: `the score's terms are not plain “Public Domain” (“${terms}”)` };
+  // No terms at all is not a claim of anything: the dates decide alone. Any other wording (a copyright, an arrangement) keeps it out.
+  const termsStated = terms.trim() !== "";
+  if (termsStated && !/^public\s+domain\s*,?\s*$/i.test(terms)) return { skip: `the score's terms are not plain “Public Domain” (“${terms}”)` };
   if (/\b(alt|adapt|rev)\.|Alterations|Revisions|Versification|Translatior/i.test(w.footer.Author || "") || ["Alterations", "Revisions", "Versification"].some((k) => k in w.footer)) return { skip: "the words carry an alteration, revision or versification note" };
   if (!w.title) return { skip: "no title" };
   if (!s.lyricLines) return { skip: s.bad };
@@ -257,9 +278,11 @@ export function convertPair({ base, words, score, known, today }) {
   if (translatorRaw && !translator) return { skip: `the translator is not one plain name (“${translatorRaw}”)` };
   if (!composer) return { skip: `the composer is not one plain name (“${composerRaw}”)` };
   const bookYear = sourcesYear((s.head.Z || []).filter((z) => /^Sources?:/i.test(z)).join(" "));
-  const authorYear = author.year || null;
-  const translationYear = translator ? translator.year || null : null;
-  const musicYear = composer.year || bookYear;
+  // A year the score leaves out may come from freehymns-years.json (looked up, with its source).
+  const looked = years[base] || {};
+  const authorYear = author.year || (translator ? null : looked.words) || null;
+  const translationYear = translator ? translator.year || looked.words || null : null;
+  const musicYear = composer.year || looked.music || bookYear;
   // The words in print by: their own year, else (a writer with life dates only) the book the score names.
   const wordsIn = translator ? translationYear : authorYear || bookYear;
   const wordsYear = authorYear;
@@ -310,7 +333,7 @@ export function convertPair({ base, words, score, known, today }) {
   if (finalPc !== tonic && !fifthOk) return { skip: "the tune does not end on its key note" };
   const topics = w.footer.Topic ? [w.footer.Topic] : [];
   const occasion = OCCASION_NAMES.find((o) => o.toLowerCase() === (w.footer.Topic || "").toLowerCase());
-  return { r, verses, occasion, topic: w.footer.Topic || null, tuneName, wordsIn, bookYear, composer, author, translator, musicYear };
+  return { r, verses, occasion, topic: w.footer.Topic || null, tuneName, wordsIn, bookYear, composer, author, translator, musicYear, termsStated, looked };
 }
 
 // ── The run ─────────────────────────────────────────────────────────────────
@@ -321,7 +344,7 @@ const firstLineKeys = (verses) => {
 /** A spelling-proof key ("Ev'ry"/"Every", "Ris'n"/"Risen", "Savior"/"Saviour"): the letters without vowels, so an elision does not hide a copy. */
 const skeleton = (t) => "§" + normalizeTitle(t).replace(/[aeiouy ]/g, "");
 
-export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir = HYMNS_DIR, tunesDir = TUNES_DIR, reportPath = REPORT_PATH, log = console.log, checkedDates = readCheckedDates() }) {
+export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir = HYMNS_DIR, tunesDir = TUNES_DIR, reportPath = REPORT_PATH, log = console.log, checkedDates = readCheckedDates(), checkedYears = readCheckedYears() }) {
   const musicFiles = new Map(walk(path.join(src, "music")).filter((f) => f.endsWith(".abc")).map((f) => [path.basename(f, ".abc").toLowerCase(), f]));
   const wordFiles = walk(path.join(src, "en")).filter((f) => f.endsWith(".txt")).sort();
   const hymnsOnSite = fs.readdirSync(hymnsDir).filter((f) => f.endsWith(".json")).map((f) => readJson(path.join(hymnsDir, f)));
@@ -367,7 +390,7 @@ export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir
     if (dup) { report.alreadyOnSite.push({ words: base, title }); continue; }
     const like = v1 && similar(v1.lines.map(plainLine));
     if (like) { report.alreadyOnSite.push({ words: base, title, sameWordsAs: like }); continue; }
-    const c = convertPair({ base, words, score: fs.readFileSync(mf, "utf8"), known, today });
+    const c = convertPair({ base, words, score: fs.readFileSync(mf, "utf8"), known, today, years: checkedYears });
     if (c.skip) {
       report.skipped.push({ words: base, title, reason: c.skip });
       for (const n of c.undated || []) report.undatedPeople[n] = (report.undatedPeople[n] || 0) + 1;
@@ -393,8 +416,8 @@ export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir
         ...r.tune,
         source: SOURCE_NAME,
         sourceUrl: SOURCE_REPO,
-        licence: SOURCE_LICENCE,
-        reviewNotes: `Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (${path.relative(src, mf)}); check the notes against a hymn book you trust, then set "reviewed": true.${!c.composer.year && c.bookYear ? ` The score gives no year for the tune; it was in print by ${c.bookYear}, the year of the book the score names.` : ""}${r.notes.length ? " " + r.notes.join(" ") : ""}`,
+        licence: c.termsStated ? SOURCE_LICENCE : SOURCE_LICENCE_BY_DATES,
+        reviewNotes: `Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (${path.relative(src, mf)}); check the notes against a hymn book you trust, then set "reviewed": true.${!c.composer.year && c.bookYear ? ` The score gives no year for the tune; it was in print by ${c.bookYear}, the year of the book the score names.` : ""}${c.looked.music && !c.composer.year ? ` The tune's year (${c.looked.music}) was looked up: ${c.looked.source}.` : ""}${r.notes.length ? " " + r.notes.join(" ") : ""}`,
         confidence: "imported, unchecked: every automatic check passed",
       };
       outTunes.push({ slug: tuneSlug, data: tune });
@@ -407,13 +430,13 @@ export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir
       ...(c.occasion ? { occasions: [c.occasion] } : {}),
       source: SOURCE_NAME,
       sourceUrl: SOURCE_REPO,
-      licence: SOURCE_LICENCE,
+      licence: c.termsStated ? SOURCE_LICENCE : SOURCE_LICENCE_BY_DATES,
       credits: SOURCE_CREDIT,
       importedFrom: `freehymns:${base}`,
     };
     delete hymn.category; delete hymn.topics; delete hymn.metre;
     // Words with no year of their own are in print by the year of the book the score names.
-    if (!c.translator && !c.author.year) { hymn.textPublishedBy = true; hymn.about = hymn.about.map((x) => x.replace(/, first published in (\d{4})\./, ", in print by $1.")); }
+    if (!c.translator && !c.author.year && !c.looked.words) { hymn.textPublishedBy = true; hymn.about = hymn.about.map((x) => x.replace(/, first published in (\d{4})\./, ", in print by $1.")); }
     hymn.description = describe(hymn.title, c.verses.length);
     hymn.about = [hymn.about[0].replace(/This version of the melody and the words comes from the Open Hymnal Project\.$/, "This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores.")];
     hymn.description = hymn.description.replace(/ in Tonic Solfa/, " in Tonic Solfa");
