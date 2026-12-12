@@ -99,7 +99,8 @@ public sealed class NotifyAdminsOfPaymentIssuesCommandHandler
         // count because it is the only condition here that breaks every payment at once rather than one.
         var webhookBacklog = await _db.WebhookEvents
             .AsNoTracking()
-            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff, ct);
+            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff
+                && !NoteFusion.Core.Entities.Billing.WebhookEvent.EndedUnpaid.Contains(e.EventType), ct);
 
         // An invariant alarm, not a feature watcher: the one debit this system writes is Google Play's refund of a
         // one-song order (HandleGooglePlayNotificationCommand), so any other means money left by a route nobody here

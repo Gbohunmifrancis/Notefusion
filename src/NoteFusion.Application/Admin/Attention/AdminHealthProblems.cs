@@ -51,7 +51,8 @@ public static class AdminHealthProblems
 
         var cutoff = now - WebhookBacklog;
         var waiting = await db.WebhookEvents.AsNoTracking()
-            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff, ct);
+            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff
+                && !NoteFusion.Core.Entities.Billing.WebhookEvent.EndedUnpaid.Contains(e.EventType), ct);
         if (waiting > 0)
             problems.Add(new HealthProblemDto("webhook-backlog", "Payments aren't being applied",
                 $"{waiting} payment notice{(waiting == 1 ? "" : "s")} waiting over {WebhookBacklog.TotalMinutes:0} minutes: whoever paid has no Pro yet."));

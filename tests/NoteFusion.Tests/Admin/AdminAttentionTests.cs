@@ -275,7 +275,8 @@ public class AdminAttentionTests
         transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
         h.Db.WebhookEvents.AddRange(
             WebhookEvent.Receive(PaymentProvider.Paystack, "evt-1", "charge.success", "r1", "{}", Now.AddMinutes(-20)),
-            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-2", "charge.success", "r2", "{}", Now.AddMinutes(-1)));   // still on its way
+            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-2", "charge.success", "r2", "{}", Now.AddMinutes(-1)),    // still on its way
+            WebhookEvent.Receive(PaymentProvider.Bachs, "evt-3", "checkout.expired", "r3", "{}", Now.AddMinutes(-20))); // no money moved
         h.Db.SaveChanges();
         var tracker = new WorkerHeartbeatTracker(h.Clock);
         tracker.RecordHeartbeat("Outreach", 10, "Failed", "Resend refused the key.");

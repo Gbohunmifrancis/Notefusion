@@ -171,7 +171,8 @@ public sealed class ServiceChecks
     {
         var cutoff = now - AdminHealthProblems.WebhookBacklog;
         var waiting = await _db.WebhookEvents.AsNoTracking()
-            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff, ct);
+            .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff
+                && !NoteFusion.Core.Entities.Billing.WebhookEvent.EndedUnpaid.Contains(e.EventType), ct);
         return waiting > 0
             ? new ServiceCheck("payments", "Payments applied", ServiceGroups.Background, ServiceState.Down,
                 $"{waiting} payment notice{(waiting == 1 ? "" : "s")} waiting over {AdminHealthProblems.WebhookBacklog.TotalMinutes:0} minutes: whoever paid has no Pro yet.")

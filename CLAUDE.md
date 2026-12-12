@@ -110,7 +110,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `attention`/`inbox`/`support` notices and every 2 min; a folded group shows its total, a folded sidebar a dot on the icon, the tab
   "(n)"; the header's bell (`components/NotificationBell`) lists the same (the newest 5 payments in the payment push's words,
   `AttentionPaymentDto`) and, first and only while it is so, what is down (`AdminHealthProblems`, also System Health's badge:
-  the transcriber failing two looks in a row, payment notices unapplied over 5 min, backups down, a worker's failed run in
+  the transcriber failing two looks in a row, payment notices unapplied over 5 min (a checkout's expiry, `WebhookEvent.EndedUnpaid`, left out), backups down, a worker's failed run in
   the last 2 h; read once a minute for every console, `AdminHealthMemory`) and nothing else, its Mark read clearing the news as opening those pages does. Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
   `lib/consolePush` subscribes afresh on a stale key and re-registers a browser the server dropped
   (`GET /api/admin/push/subscriptions/status`), so "on" is never a guess.
