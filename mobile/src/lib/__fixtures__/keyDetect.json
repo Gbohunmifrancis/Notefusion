@@ -1,0 +1,755 @@
+{
+ "sampleRate": 16000,
+ "chunk": 4000,
+ "cases": [
+  {
+   "name": "C major I-IV-V-I",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       48,
+       64,
+       67,
+       72
+      ],
+      [
+       53,
+       65,
+       69,
+       72
+      ],
+      [
+       55,
+       62,
+       67,
+       71
+      ],
+      [
+       48,
+       64,
+       67,
+       72
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9750708486636791,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9750708486636791,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": {
+      "root": 0,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "G major 30 cents sharp",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       43,
+       59,
+       62,
+       67
+      ],
+      [
+       48,
+       60,
+       64,
+       67
+      ],
+      [
+       50,
+       57,
+       62,
+       66
+      ],
+      [
+       43,
+       59,
+       62,
+       67
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 30,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 7,
+      "mode": "major",
+      "confidence": 0.9551057320553087,
+      "key": "G major",
+      "doh": "G"
+     },
+     "candidate": {
+      "tonic": 7,
+      "mode": "major",
+      "confidence": 0.9551057320553087,
+      "key": "G major",
+      "doh": "G"
+     },
+     "chord": {
+      "root": 7,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "A minor i-iv-V-i",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       45,
+       60,
+       64,
+       69
+      ],
+      [
+       50,
+       62,
+       65,
+       69
+      ],
+      [
+       52,
+       59,
+       64,
+       68
+      ],
+      [
+       45,
+       60,
+       64,
+       69
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 9,
+      "mode": "minor",
+      "confidence": 0.9075730395144673,
+      "key": "A minor",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 9,
+      "mode": "minor",
+      "confidence": 0.9075730395144673,
+      "key": "A minor",
+      "doh": "C"
+     },
+     "chord": {
+      "root": 9,
+      "quality": "min"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Eb major",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       51,
+       67,
+       70,
+       75
+      ],
+      [
+       56,
+       68,
+       72,
+       75
+      ],
+      [
+       58,
+       65,
+       70,
+       74
+      ],
+      [
+       51,
+       67,
+       70,
+       75
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 3,
+      "mode": "major",
+      "confidence": 0.8802471174988808,
+      "key": "D# major",
+      "doh": "Eb"
+     },
+     "candidate": {
+      "tonic": 3,
+      "mode": "major",
+      "confidence": 0.8802471174988808,
+      "key": "D# major",
+      "doh": "Eb"
+     },
+     "chord": {
+      "root": 3,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "F major 35 cents flat",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       41,
+       57,
+       60,
+       65
+      ],
+      [
+       46,
+       58,
+       62,
+       65
+      ],
+      [
+       48,
+       55,
+       60,
+       64
+      ],
+      [
+       41,
+       57,
+       60,
+       65
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": -35,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 5,
+      "mode": "major",
+      "confidence": 0.9749781732340255,
+      "key": "F major",
+      "doh": "F"
+     },
+     "candidate": {
+      "tonic": 5,
+      "mode": "major",
+      "confidence": 0.9749781732340255,
+      "key": "F major",
+      "doh": "F"
+     },
+     "chord": {
+      "root": 5,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "E minor i-iv-V-i",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       40,
+       55,
+       59,
+       64
+      ],
+      [
+       45,
+       57,
+       60,
+       64
+      ],
+      [
+       47,
+       54,
+       59,
+       63
+      ],
+      [
+       40,
+       55,
+       59,
+       64
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 4,
+      "mode": "minor",
+      "confidence": 0.9081211871852203,
+      "key": "E minor",
+      "doh": "G"
+     },
+     "candidate": {
+      "tonic": 4,
+      "mode": "minor",
+      "confidence": 0.9081211871852203,
+      "key": "E minor",
+      "doh": "G"
+     },
+     "chord": null
+    }
+   ]
+  },
+  {
+   "name": "D minor Afrobeats loop with room clicks",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       50,
+       57,
+       62,
+       65
+      ],
+      [
+       46,
+       58,
+       62,
+       65
+      ],
+      [
+       41,
+       57,
+       60,
+       65
+      ],
+      [
+       48,
+       55,
+       60,
+       64
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": true
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 5,
+      "mode": "major",
+      "confidence": 0.7692574192869189,
+      "key": "F major",
+      "doh": "F"
+     },
+     "candidate": {
+      "tonic": 5,
+      "mode": "major",
+      "confidence": 0.7692574192869189,
+      "key": "F major",
+      "doh": "F"
+     },
+     "chord": null
+    }
+   ]
+  },
+  {
+   "name": "silence",
+   "options": {},
+   "steps": [
+    {
+     "kind": "silence",
+     "seconds": 2
+    }
+   ],
+   "after": [
+    {
+     "hearing": false,
+     "stable": null,
+     "candidate": null,
+     "chord": null
+    }
+   ]
+  },
+  {
+   "name": "hearing drops in a gap and comes back",
+   "options": {},
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       48,
+       64,
+       67,
+       72
+      ],
+      [
+       53,
+       65,
+       69,
+       72
+      ],
+      [
+       55,
+       62,
+       67,
+       71
+      ],
+      [
+       48,
+       64,
+       67,
+       72
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    },
+    {
+     "kind": "silence",
+     "seconds": 1.5
+    },
+    {
+     "kind": "chord",
+     "midis": [
+      48,
+      64,
+      67,
+      72
+     ],
+     "seconds": 0.5,
+     "cents": 0
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9750708486636791,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9750708486636791,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": {
+      "root": 0,
+      "quality": "maj"
+     }
+    },
+    {
+     "hearing": false,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.974521145306238,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.974521145306238,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": null
+    },
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9739895465375724,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9739895465375724,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": {
+      "root": 0,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a new key only after it keeps winning",
+   "options": {
+    "halfLifeSec": 2
+   },
+   "steps": [
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       48,
+       64,
+       67,
+       72
+      ],
+      [
+       53,
+       65,
+       69,
+       72
+      ],
+      [
+       55,
+       62,
+       67,
+       71
+      ],
+      [
+       48,
+       64,
+       67,
+       72
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    },
+    {
+     "kind": "chord",
+     "midis": [
+      54,
+      66,
+      70,
+      73
+     ],
+     "seconds": 0.3,
+     "cents": 0
+    },
+    {
+     "kind": "progression",
+     "chords": [
+      [
+       54,
+       66,
+       70,
+       73
+      ],
+      [
+       59,
+       66,
+       71,
+       75
+      ],
+      [
+       61,
+       65,
+       68,
+       73
+      ],
+      [
+       54,
+       66,
+       70,
+       73
+      ]
+     ],
+     "repeats": 3,
+     "seconds": 1,
+     "cents": 0,
+     "clicks": false
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9819112898179599,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.9819112898179599,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": {
+      "root": 0,
+      "quality": "maj"
+     }
+    },
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.975029133155262,
+      "key": "C major",
+      "doh": "C"
+     },
+     "candidate": {
+      "tonic": 0,
+      "mode": "major",
+      "confidence": 0.975029133155262,
+      "key": "C major",
+      "doh": "C"
+     },
+     "chord": null
+    },
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 6,
+      "mode": "major",
+      "confidence": 0.9797315471029969,
+      "key": "F# major",
+      "doh": "F#"
+     },
+     "candidate": {
+      "tonic": 6,
+      "mode": "major",
+      "confidence": 0.9797315471029969,
+      "key": "F# major",
+      "doh": "F#"
+     },
+     "chord": {
+      "root": 6,
+      "quality": "maj"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a live D minor chord",
+   "options": {},
+   "steps": [
+    {
+     "kind": "chord",
+     "midis": [
+      50,
+      57,
+      62,
+      65
+     ],
+     "seconds": 1.5,
+     "cents": 0
+    }
+   ],
+   "after": [
+    {
+     "hearing": true,
+     "stable": {
+      "tonic": 2,
+      "mode": "minor",
+      "confidence": 0.9416653028303349,
+      "key": "D minor",
+      "doh": "F"
+     },
+     "candidate": {
+      "tonic": 2,
+      "mode": "minor",
+      "confidence": 0.9416653028303349,
+      "key": "D minor",
+      "doh": "F"
+     },
+     "chord": {
+      "root": 2,
+      "quality": "min"
+     }
+    }
+   ]
+  }
+ ]
+}

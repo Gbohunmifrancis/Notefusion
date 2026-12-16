@@ -5,34 +5,44 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * The Quick Settings tile. A tap opens the app at notefusion://listen; the Listen screen starts the
- * microphone service while it is in front, which is what lets a microphone foreground service start
- * on Android 14+ (a while-in-use permission cannot start one from the background).
+ * The Find the key Quick Settings tile: a tap starts listening for the key with the app closed (`KeyListenActivity`, in
+ * front for the moment the microphone service starts, as Android 14+ asks); tapped again it stops, and the shade stays
+ * open. Active while listening, its line the key found so far ("Doh is G"), or the last one.
  */
 class ListenTileService : TileService() {
   override fun onStartListening() {
     super.onStartListening()
     val tile = qsTile ?: return
-    tile.state = if (ShortcutState.isListening(this)) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    val listening = ShortcutState.isListening(this)
+    tile.state = if (listening) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      tile.subtitle = ShortcutState.lastKey(this)?.let { getString(R.string.nf_tile_subtitle, it.second) }
+      tile.subtitle = if (listening) {
+        ShortcutState.liveKey(this)?.let { getString(R.string.nf_tile_live, it.second) } ?: getString(R.string.nf_tile_listening)
+      } else {
+        ShortcutState.lastKey(this)?.let { getString(R.string.nf_tile_subtitle, it.second) }
+      }
     }
     tile.updateTile()
   }
 
   override fun onClick() {
     super.onClick()
-    // Never open the app over the keyguard: unlock first.
+    if (KeyListenerService.isRunning()) {
+      KeyListenerService.stop()
+      onStartListening()
+      return
+    }
+    // Never start the microphone over the keyguard: unlock first.
     if (isLocked) unlockAndRun { open() } else open()
   }
 
   private fun open() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       // API 34+ throws UnsupportedOperationException for the Intent overload.
-      startActivityAndCollapse(ListenLink.pendingIntent(this, "tile", 1))
+      startActivityAndCollapse(KeyListenActivity.pendingIntent(this, "tile", 1))
     } else {
       @Suppress("DEPRECATION")
-      startActivityAndCollapse(ListenLink.intent(this, "tile"))
+      startActivityAndCollapse(KeyListenActivity.intent(this, "tile"))
     }
   }
 }

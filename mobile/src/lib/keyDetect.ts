@@ -11,6 +11,11 @@
  * No imports, and erasable TypeScript syntax only (no parameter properties, no enums): the tests run
  * on Node's own type stripping. Doh is *not* derived here — the hook uses `solfa.ts` for that, so the
  * la-based minor rule lives in one place.
+ *
+ * MIRRORED by the native modules/notefusion-listen/android/.../KeyDetector.kt, which finds the key with no JS running
+ * (the widget, the Find the key tile, the Listen notification). Change both together and regenerate the shared vectors
+ * both tests check (`__fixtures__/keyDetect.json`, recipes in `keyDetect.vectors.ts`):
+ * `KEY_FIXTURES_WRITE=1 node --test src/lib/keyDetect.test.ts`.
  */
 
 export type KeyMode = "major" | "minor";

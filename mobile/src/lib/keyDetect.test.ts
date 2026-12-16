@@ -4,6 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KeyDetector, chordOf, type KeyEstimate } from "./keyDetect.ts";
+import { readFileSync, writeFileSync } from "node:fs";
+import { CASES, CHUNK, clipsOf, SAMPLE_RATE } from "./keyDetect.vectors.ts";
+import { DOH_NAMES, KEY_CHOICES } from "./solfa.ts";
 
 const SR = 16000;
 
@@ -142,4 +145,63 @@ test("D minor Afrobeats i-VI-III-VII loop with percussive room clicks -> doh F",
   }
   assert.ok(status.stable);
   assert.equal(dohOf(status.stable), 5);
+});
+
+// ── The shared vectors (mirrored by the native KeyDetector.kt's JUnit test) ─────────────────────────────────────────
+
+const FIXTURE = new URL("./__fixtures__/keyDetect.json", import.meta.url);
+
+function describeKey(k: KeyEstimate | null) {
+  if (!k) return null;
+  return {
+    tonic: k.tonic,
+    mode: k.mode,
+    confidence: k.confidence,
+    // The words useKeyListener writes (and KeyNames in KeyDetector.kt): "G major", doh "G".
+    key: KEY_CHOICES[k.mode === "major" ? k.tonic : 12 + k.tonic],
+    doh: DOH_NAMES[dohOf(k)],
+  };
+}
+
+function trace() {
+  return CASES.map((c) => {
+    const d = new KeyDetector(SAMPLE_RATE, c.options);
+    const after = c.steps.map((step) => {
+      let s = d.status();
+      for (const clip of clipsOf(step)) {
+        for (let i = 0; i < clip.length; i += CHUNK) s = d.push(clip.subarray(i, i + CHUNK));
+      }
+      return { hearing: s.hearing, stable: describeKey(s.stable), candidate: describeKey(s.candidate), chord: s.chord };
+    });
+    return { name: c.name, options: c.options, steps: c.steps, after };
+  });
+}
+
+test("matches the shared vectors the native KeyDetector.kt is held to", () => {
+  const now = trace();
+  if (process.env.KEY_FIXTURES_WRITE === "1") {
+    writeFileSync(FIXTURE, JSON.stringify({ sampleRate: SAMPLE_RATE, chunk: CHUNK, cases: now }, null, 1) + "\n");
+  }
+  const saved = JSON.parse(readFileSync(FIXTURE, "utf8")) as { cases: ReturnType<typeof trace> };
+  assert.equal(saved.cases.length, now.length);
+  saved.cases.forEach((want, i) => {
+    const got = now[i];
+    assert.deepEqual(got.steps, want.steps, `${want.name}: recipe`);
+    want.after.forEach((w, j) => {
+      const g = got.after[j];
+      const where = `${want.name}, step ${j + 1}`;
+      assert.equal(g.hearing, w.hearing, where);
+      assert.deepEqual(g.chord, w.chord, where);
+      for (const field of ["stable", "candidate"] as const) {
+        const a = g[field];
+        const b = w[field];
+        if (!a || !b) {
+          assert.equal(a, b, `${where}: ${field}`);
+          continue;
+        }
+        assert.deepEqual({ ...a, confidence: 0 }, { ...b, confidence: 0 }, `${where}: ${field}`);
+        assert.ok(Math.abs(a.confidence - b.confidence) < 1e-9, `${where}: ${field} confidence`);
+      }
+    });
+  });
 });
