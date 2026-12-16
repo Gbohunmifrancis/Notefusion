@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Choirs;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Practice;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Shared.Results;
@@ -370,7 +371,8 @@ public static class ReferralRewards
 /// The caller's invite code, link and rewards so far, for the referrals screen. <c>RewardedCount</c> is the free weeks
 /// earned (its name from when each invite paid one; older apps print it as weeks). <c>CountedCount</c> are the invited
 /// people counted as real users, <c>WaitingCount</c> those still inside their first weeks, <c>PeoplePerWeek</c> how many
-/// make a week, and <c>Paused</c> says an admin froze the code.
+/// make a week, and <c>Paused</c> says an admin froze the code. <c>Invites</c> are the newest
+/// <see cref="GetMyReferralStatusQuery.Listed"/> people invited, each by first name with where they stand.
 /// </summary>
 public sealed record ReferralStatusDto(
     string Code,
@@ -383,10 +385,22 @@ public sealed record ReferralStatusDto(
     int CountedCount = 0,
     int WaitingCount = 0,
     int PeoplePerWeek = ReferralRewards.PeoplePerWeek,
-    bool Paused = false);
+    bool Paused = false,
+    IReadOnlyList<ReferralInviteDto>? Invites = null);
+
+/// <summary>
+/// One person the caller invited, as the caller sees them: the first name only (never an address or a device), when they
+/// joined, <c>State</c> counted | waiting | wontCount and the plain sentence why (<see cref="ReferralChecks.ForOwner"/>),
+/// and for one waiting the day it can count from.
+/// </summary>
+public sealed record ReferralInviteDto(string FirstName, DateTime JoinedAtUtc, string State, string Reason, DateTime? CountsFromUtc);
 
 /// <summary>The caller's referral status. Minting the code is the one write: accounts made before referrals existed have none until they first ask.</summary>
-public sealed record GetMyReferralStatusQuery : IRequest<Result<ReferralStatusDto>>;
+public sealed record GetMyReferralStatusQuery : IRequest<Result<ReferralStatusDto>>
+{
+    /// <summary>The invites listed, newest first.</summary>
+    public const int Listed = 50;
+}
 
 public sealed class GetMyReferralStatusQueryHandler(
     IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
@@ -423,6 +437,29 @@ public sealed class GetMyReferralStatusQueryHandler(
                     select m.UserId)
                 .CountAsync(ct);
 
+        // Each invite by first name, newest first; only those still inside their sixty days are checked (the rest are
+        // counted or past it), so a long list costs no more than its waiting few.
+        var now = clock.UtcNow;
+        var zone = PracticeTime.Resolve(user.TimeZone);
+        var rows = await db.Users.AsNoTracking()
+            .Where(u => u.ReferredByUserId == userId)
+            .OrderByDescending(u => u.CreatedAt)
+            .Take(GetMyReferralStatusQuery.Listed)
+            .Select(u => new { u.Id, u.FullName, u.CreatedAt, u.ReferralCountedAtUtc, u.ReferralPaidOnOldRule })
+            .ToListAsync(ct);
+        var invites = new List<ReferralInviteDto>(rows.Count);
+        foreach (var r in rows)
+        {
+            var isCounted = r.ReferralCountedAtUtc is not null;
+            IReadOnlyList<string> reasons = isCounted
+                ? []
+                : r.CreatedAt <= giveUpBefore
+                    ? [ReferralChecks.TooLate]
+                    : await ReferralChecks.EvaluateAsync(db, r.Id, now, ct) ?? [];
+            var view = ReferralChecks.ForOwner(r.CreatedAt, isCounted, r.ReferralPaidOnOldRule, reasons, now, zone);
+            invites.Add(new ReferralInviteDto(ReferralChecks.FirstNameForOwner(r.FullName), r.CreatedAt, view.State, view.Reason, view.CountsFromUtc));
+        }
+
         return new ReferralStatusDto(
             code,
             ReferralRewards.InviteUrl(code),
@@ -434,7 +471,8 @@ public sealed class GetMyReferralStatusQueryHandler(
             counted,
             waiting,
             ReferralRewards.PeoplePerWeek,
-            user.ReferralFrozenAtUtc is not null);
+            user.ReferralFrozenAtUtc is not null,
+            invites);
     }
 }
 

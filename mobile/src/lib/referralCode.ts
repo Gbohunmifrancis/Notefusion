@@ -104,3 +104,42 @@ export function referralStatusLines(s: ReferralStatusCounts): string[] {
   );
   return lines;
 }
+
+/** One invite as the server sends it (`ReferralInvite` in api/types; kept here so `node --test` needs no imports). */
+export interface ReferralInviteIn {
+  firstName: string;
+  joinedAtUtc: string;
+  state: string;
+  reason: string | null;
+}
+
+export interface ReferralInviteRow {
+  name: string;
+  /** "Joined 14 Dec", in this phone's time; empty when the date cannot be read. */
+  joined: string;
+  state: string;
+  /** Counted · Waiting · Won't count. */
+  label: string;
+  /** The server's own sentence (`ReferralChecks.ForOwner`), shown as it comes. */
+  reason: string;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const STATE_LABELS: Record<string, string> = { counted: "Counted", waiting: "Waiting", wontCount: "Won't count" };
+
+/**
+ * The invites one by one, from `GET /api/referrals/me`'s `invites` (newest first, first names only). A mirror of
+ * web-site/assets/referral.js `inviteRows` (same tests).
+ */
+export function referralInviteRows(s: { invites?: ReferralInviteIn[] } | null | undefined): ReferralInviteRow[] {
+  return (s?.invites ?? []).map((i) => {
+    const d = new Date(i.joinedAtUtc);
+    return {
+      name: i.firstName || "Someone",
+      joined: Number.isNaN(d.getTime()) ? "" : `Joined ${d.getDate()} ${MONTHS[d.getMonth()]}`,
+      state: i.state,
+      label: STATE_LABELS[i.state] ?? "Waiting",
+      reason: i.reason ?? "",
+    };
+  });
+}

@@ -1283,6 +1283,19 @@ export interface ReferralStatus {
   peoplePerWeek?: number;
   /** An admin froze the code: no invite counts while it is. */
   paused?: boolean;
+  /** The newest 50 people invited, newest first (older servers: absent). */
+  invites?: ReferralInvite[];
+}
+
+/** One person the caller invited (C# `ReferralInviteDto`): a first name only, never an address or a device. */
+export interface ReferralInvite {
+  firstName: string;
+  joinedAtUtc: string;
+  state: "counted" | "waiting" | "wontCount";
+  /** A plain sentence for the inviter (`ReferralChecks.ForOwner`): what it waits on, or that it can't count. */
+  reason: string;
+  /** For one waiting, the day it can count from. */
+  countsFromUtc: string | null;
 }
 
 /** The answer to `GET /api/referrals/validate?code=` (C# `ReferralValidationDto`). */

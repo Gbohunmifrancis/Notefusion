@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Interfaces;
@@ -64,6 +65,70 @@ public static class ReferralChecks
         Team => "A team or test account",
         _ => reason,
     };
+
+    /// <summary>The states an invite is in on its owner's screen.</summary>
+    public static class InviteState
+    {
+        public const string Counted = "counted";
+        public const string Waiting = "waiting";
+        public const string WontCount = "wontCount";
+    }
+
+    /// <summary>
+    /// The reasons that can never pass once failed, or that would teach someone farming invites which check caught them
+    /// (an inbox, a device, a throwaway domain, a suspension, a team account): the owner is told only that it can't count.
+    /// </summary>
+    private static readonly HashSet<string> NeverCounts = [Throwaway, SameInbox, SharedDevice, NotActive, Team];
+
+    /// <summary>What the owner is told when an invite can't count and why must not be said.</summary>
+    public const string CannotCountWords = "This one can't count";
+
+    /// <summary>
+    /// An invited person's first name for the inviter, and nothing more: a name typed as an address (or holding one) is
+    /// never shown, as an address is not the inviter's to see.
+    /// </summary>
+    public static string FirstNameForOwner(string? fullName)
+    {
+        var first = (fullName ?? string.Empty).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return string.IsNullOrEmpty(first) || first.Contains('@') ? "Someone" : first;
+    }
+
+    /// <summary>
+    /// One invite as its owner sees it: counted, waiting (with the one thing it waits on) or won't count, in a plain sentence.
+    /// Pure: <paramref name="reasons"/> are <see cref="EvaluateAsync"/>'s for an account not yet counted, and the words never
+    /// name an inbox, a device, a throwaway domain or how much use the checks want. A date is the day in
+    /// <paramref name="zone"/>, the owner's own.
+    /// </summary>
+    public static InviteView ForOwner(
+        DateTime joinedAtUtc, bool counted, bool paidOnOldRule, IReadOnlyCollection<string> reasons, DateTime utcNow, TimeZoneInfo zone)
+    {
+        if (counted)
+            return new InviteView(InviteState.Counted, paidOnOldRule ? "Earned you a free week" : "Counts towards your next free week", null);
+        if (reasons.Any(NeverCounts.Contains))
+            return new InviteView(InviteState.WontCount, CannotCountWords, null);
+        if (reasons.Contains(TooLate))
+            return new InviteView(InviteState.WontCount, $"Didn't qualify within {GiveUpAfterDays} days of joining", null);
+        // The first two weeks are when an account has to be seen using NoteFusion; past them, too little use never counts.
+        var quiet = reasons.Contains(OneDay) || reasons.Contains(FewActions);
+        if (quiet && utcNow > joinedAtUtc.AddDays(ActiveWindowDays))
+            return new InviteView(InviteState.WontCount, CannotCountWords, null);
+
+        var from = joinedAtUtc.AddDays(WaitDays);
+        string words;
+        if (reasons.Contains(Frozen))
+            words = "Paused while your invite rewards are paused";
+        else if (reasons.Contains(NotVerified))
+            words = "Needs to verify their email";
+        else if (reasons.Contains(NoTranscription))
+            words = "Waiting for their first finished transcription";
+        else if (quiet)
+            words = "Counts once they've used NoteFusion a little more";
+        else if (reasons.Contains(Waiting))
+            words = $"Counts from {TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(from, DateTimeKind.Utc), zone).ToString("d MMM", CultureInfo.InvariantCulture)} if they keep using NoteFusion";
+        else
+            words = "Counts at the next check";
+        return new InviteView(InviteState.Waiting, words, from);
+    }
 
     /// <summary>
     /// Every reason the invited account <paramref name="userId"/> does not count towards its referrer at
@@ -168,3 +233,6 @@ public static class ReferralChecks
                || await db.WebEvents.AnyAsync(e => e.UserId != null && e.UserId != userId && e.DeviceHash != null && list.Contains(e.DeviceHash), ct);
     }
 }
+
+/// <summary>One invite on its owner's screen (<see cref="ReferralChecks.ForOwner"/>).</summary>
+public sealed record InviteView(string State, string Reason, DateTime? CountsFromUtc);
