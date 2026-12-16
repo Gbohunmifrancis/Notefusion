@@ -97,6 +97,15 @@
       ],
       "./plugins/withKeepPaymentSound",
       "./plugins/withAndroidR8Optimization",
+      "./plugins/withoutIntercomPush",
+      [
+        "@intercom/intercom-react-native",
+        {
+          "appId": "fvbeyeg4",
+          "androidApiKey": "android_sdk-22df36d70fda77e13c244be59b7d27e77a629217",
+          "intercomRegion": "US"
+        }
+      ],
       [
         "@sentry/react-native/expo",
         {

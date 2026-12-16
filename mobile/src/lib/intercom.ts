@@ -39,7 +39,7 @@ function intercom(): Sdk | null {
     }
     if (!native && !NativeModules.IntercomModule) return sdk;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    sdk = null; // OTA for build 79: this build carries no Messenger, so the website's chat stands in.
+    sdk = (require("@intercom/intercom-react-native") as typeof import("@intercom/intercom-react-native")).default;
   } catch {
     sdk = null;
   }
