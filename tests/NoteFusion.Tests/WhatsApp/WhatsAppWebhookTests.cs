@@ -272,6 +272,14 @@ internal static class Payloads
             "interactive":{"type":"button_reply","button_reply":{"id":"{{{buttonId}}}","title":"Link my account"}}
             """);
 
+    /// <summary>A row of an interactive list tapped, quoting the list message it came in.</summary>
+    public static string ListReply(string id, string rowId, string repliedTo)
+        => Envelope($$$"""
+            "id":"{{{id}}}","timestamp":"{{{Stamp(WhatsAppWorld.Now)}}}","type":"interactive",
+            "context":{"from":"15550009999","id":"{{{repliedTo}}}"},
+            "interactive":{"type":"list_reply","list_reply":{"id":"{{{rowId}}}","title":"A row"}}
+            """);
+
     public static string Statuses() => $$$"""
         {"object":"whatsapp_business_account","entry":[{"id":"200000000000002","changes":[{"field":"messages","value":{
           "messaging_product":"whatsapp",

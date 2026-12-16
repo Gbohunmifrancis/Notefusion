@@ -682,7 +682,15 @@ internal sealed partial class TranscriptionApiClient(
                 ["gains"] = gains,
                 ["count_in"] = request.CountIn,
                 ["speed"] = request.Speed,
+                ["instrument"] = request.Instrument,
             };
+            if (request.Instruments is { Count: > 0 } byVoice)
+            {
+                var instruments = new System.Text.Json.Nodes.JsonObject();
+                foreach (var (voice, instrument) in byVoice)
+                    instruments[voice] = instrument;
+                body["instruments"] = instruments;
+            }
             using var content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.PostAsync("v1/render/part", content, timeout.Token);
             if (!response.IsSuccessStatusCode)

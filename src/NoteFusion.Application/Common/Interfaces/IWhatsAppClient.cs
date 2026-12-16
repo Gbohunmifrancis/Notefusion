@@ -11,6 +11,45 @@ public sealed record WhatsAppRecipient(string? WaId, string Bsuid);
 /// <summary>A reply button: its id comes back in the person's tap; its title is at most 20 characters.</summary>
 public sealed record WhatsAppButton(string Id, string Title);
 
+/// <summary>
+/// An interactive list: a body, the button that opens it, and its rows in sections (Meta's limits, which
+/// <see cref="Fits"/> checks: at most <see cref="MaxRows"/> rows in all, a row's title <see cref="MaxRowTitle"/>
+/// characters and its description <see cref="MaxRowDescription"/>). A tapped row comes back as its id.
+/// </summary>
+public sealed record WhatsAppList(
+    string Body, string Button, IReadOnlyList<WhatsAppListSection> Sections, string? Header = null, string? Footer = null)
+{
+    public const int MaxBody = 1024;
+    public const int MaxButton = 20;
+    public const int MaxHeader = 60;
+    public const int MaxFooter = 60;
+    public const int MaxSections = 10;
+    public const int MaxSectionTitle = 24;
+    public const int MaxRows = 10;
+    public const int MaxRowId = 200;
+    public const int MaxRowTitle = 24;
+    public const int MaxRowDescription = 72;
+
+    /// <summary>Whether Meta would take the list as it is (nothing clipped, ids unique).</summary>
+    public bool Fits()
+    {
+        var rows = Sections.SelectMany(s => s.Rows).ToList();
+        return Body.Length is > 0 and <= MaxBody && Button.Length is > 0 and <= MaxButton
+               && (Header?.Length ?? 0) <= MaxHeader && (Footer?.Length ?? 0) <= MaxFooter
+               && Sections.Count is > 0 and <= MaxSections && rows.Count is > 0 and <= MaxRows
+               && Sections.All(s => s.Rows.Count > 0 && (Sections.Count == 1 ? (s.Title?.Length ?? 0) <= MaxSectionTitle : s.Title?.Length is > 0 and <= MaxSectionTitle))
+               && rows.All(r => r.Id.Length is > 0 and <= MaxRowId && r.Title.Length is > 0 and <= MaxRowTitle
+                                && (r.Description?.Length ?? 0) <= MaxRowDescription)
+               && rows.Select(r => r.Id).Distinct().Count() == rows.Count;
+    }
+}
+
+/// <summary>One section of a <see cref="WhatsAppList"/>; its title is needed when the list has more than one.</summary>
+public sealed record WhatsAppListSection(string? Title, IReadOnlyList<WhatsAppListRow> Rows);
+
+/// <summary>A list's row: the id its tap answers, its title and an optional line under it.</summary>
+public sealed record WhatsAppListRow(string Id, string Title, string? Description = null);
+
 /// <summary>A document to send: our own bytes (uploaded to Meta first) or a public https address Meta fetches.</summary>
 public sealed record WhatsAppDocument(byte[]? Bytes, string? MimeType, string? Link)
 {
@@ -31,6 +70,9 @@ public interface IWhatsAppClient
 
     Task<Result<string>> SendButtonsAsync(
         WhatsAppRecipient to, string body, IReadOnlyList<WhatsAppButton> buttons, CancellationToken ct = default);
+
+    /// <summary>An interactive list message (<see cref="WhatsAppList"/>): a button that opens its rows.</summary>
+    Task<Result<string>> SendListAsync(WhatsAppRecipient to, WhatsAppList list, CancellationToken ct = default);
 
     Task<Result<string>> SendDocumentAsync(
         WhatsAppRecipient to, WhatsAppDocument document, string fileName, string? caption, CancellationToken ct = default);

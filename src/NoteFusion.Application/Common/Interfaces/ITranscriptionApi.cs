@@ -117,13 +117,15 @@ public interface ITranscriptionApi
         => Task.FromResult<Result<FittedGroove>>(Errors.TranscriptionErrors.ServiceUnavailable);
 }
 
-/// <summary>
-/// What <see cref="ITranscriptionApi.RenderPartAsync"/> plays: each voice's notes as <c>[pitchMidi, startBeat, durBeats]</c>
-/// rows, each voice's level (0–1; a voice left out is silent), the count-in, and the speed (1 or 0.75 as the web's tracks).
-/// </summary>
 /// <summary>A practice groove fitted to its tempo: the MP3, its whole bars and its length.</summary>
 public sealed record FittedGroove(byte[] Mp3, int Bars, double Seconds);
 
+/// <summary>
+/// What <see cref="ITranscriptionApi.RenderPartAsync"/> plays: each voice's notes as <c>[pitchMidi, startBeat, durBeats]</c>
+/// rows, each voice's level (0–1; a voice left out is silent), the count-in, the speed (1 or 0.75 as the web's tracks),
+/// and what it is played on: <paramref name="Instrument"/> for every voice ("piano", "sax", "trumpet", "violin",
+/// "cello" or "guitar", the worker's <c>part_audio.INSTRUMENTS</c>), or a voice's own in <paramref name="Instruments"/>.
+/// </summary>
 public sealed record PartRenderRequest(
     int Tempo,
     string TimeSignature,
@@ -131,7 +133,9 @@ public sealed record PartRenderRequest(
     IReadOnlyDictionary<string, double[][]> Parts,
     IReadOnlyDictionary<string, double> Gains,
     bool CountIn = true,
-    double Speed = 1);
+    double Speed = 1,
+    string Instrument = "piano",
+    IReadOnlyDictionary<string, string>? Instruments = null);
 
 /// <summary>A rendered track: its bytes and their media type (<c>audio/ogg</c> or <c>audio/mpeg</c>).</summary>
 public sealed record RenderedAudio(byte[] Bytes, string ContentType)

@@ -160,6 +160,7 @@ internal sealed class RecordingWhatsAppClient : IWhatsAppClient
     public List<(WhatsAppRecipient To, string Body)> Texts { get; } = [];
     public List<(WhatsAppRecipient To, string Body, IReadOnlyList<WhatsAppButton> Buttons)> Buttons { get; } = [];
     public List<(WhatsAppRecipient To, WhatsAppDocument Document, string FileName, string? Caption)> Documents { get; } = [];
+    public List<(WhatsAppRecipient To, WhatsAppList List)> Lists { get; } = [];
     public List<(string Id, bool Typing)> Read { get; } = [];
     public List<(WhatsAppRecipient To, byte[] Bytes, string MimeType, bool Voice)> Audios { get; } = [];
     public List<(WhatsAppRecipient To, string Name, string Language, IReadOnlyList<string> Params, string? UrlSuffix)> Templates { get; } = [];
@@ -182,6 +183,13 @@ internal sealed class RecordingWhatsAppClient : IWhatsAppClient
     {
         if (Refuse is { } refused) return Task.FromResult<Result<string>>(refused);
         Buttons.Add((to, body, buttons));
+        return Task.FromResult<Result<string>>($"wamid.out.{++_next}");
+    }
+
+    public Task<Result<string>> SendListAsync(WhatsAppRecipient to, WhatsAppList list, CancellationToken ct = default)
+    {
+        if (Refuse is { } refused) return Task.FromResult<Result<string>>(refused);
+        Lists.Add((to, list));
         return Task.FromResult<Result<string>>($"wamid.out.{++_next}");
     }
 
