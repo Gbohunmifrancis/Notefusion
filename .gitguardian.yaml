@@ -5,3 +5,8 @@ secret:
   # signing test checks our implementation against. Not keys for any account.
   ignored-paths:
     - tools/social/tests/oauth1.test.mjs
+  # Intercom's Android SDK API key ships inside the app by design (Intercom: "SDK API keys are not secret");
+  # identity is proved by the server-signed JWT, whose secret never leaves the server.
+  ignored-matches:
+    - name: Intercom Android SDK API key (public, ships in the app)
+      match: android_sdk-22df36d70fda77e13c244be59b7d27e77a629217

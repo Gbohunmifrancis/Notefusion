@@ -1562,6 +1562,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   folder share never gives a sheet a token of its own. "Transpose for my
   choir" is the one edit that moves every note: `Transcription.Transpose` shifts melody, parts
   and key and respells both scores with `Core/Notation/MusicXmlTransposer`, and counts `TransposedBy` (0 = as heard).
+  Move the bar line (free for every owner, never Pro; web `/app` result tool "Bar lines", phone Result's Time picker and
+  More › "Move the bar line"): ½ or 1 beat earlier or later, or the meter switched, no note changed and no worker call. A
+  sheet keeps no bar offset: bar lines fall at beat 0, one bar, two…, the first note in the first bar (a pickup when not at
+  0), so a move shifts every note, part note and chord by the same beats, then whole bars so the first note stays in the
+  first bar; a meter switch keeps the pickup as long as it was. The beat clock moves with them (`BeatOriginSec`/
+  `BeatTimesSec`, the backing in step), and solfa, staff (ties over a moved bar line, the pickup as bar 0) and PDF re-bar.
+  Pure rules `web-site/assets/bar-line.js` ↔ mobile `lib/barLine.ts` (same tests; `bar-line-staff.test.mjs`, `musicxml.js`
+  `buildParts`). Kept by `PUT /api/library/{id}/bar-line` `{timeSignature, moveBeats, musicXml?, partsMusicXml?}`
+  (`MoveBarLineCommand`, `Core/Notation/BarLine`: multiples of ¼ beat, at most 96, first note in the first bar, else
+  `LIBRARY_INVALID_BAR_LINE`; a cut song `SONG_LOCKED`); the old `…/time-signature` route stays for older apps.
+  `NoteFixing` reads notes moved as a whole as the version they came from (not a Pro fix). Engine feedback reads such a
+  meter switch as any meter correction and counts a move apart (`EngineCorrectionsDto.BarLineMoved`). Web "Moved bar
+  line", phone `bar_line_move`.
   "Fix a note" (web `/app` result tool; the phone's Result › More › "Fix a note in words", pure `lib/sheetEdit.ts`, a copy of `sheet-edit.js` with the same tests, kept like a tap correction) takes a correction in words, fixed phrasings only ("make the second m
   an f", "change note 5 to s", "move the last d up an octave", "change every t to ta", "delete note 6"; bars numbered as the
   staff numbers them, the pickup bar 0): pure `assets/sheet-edit.js` reads and makes it on the labelled notes, `assets/musicxml.js`
