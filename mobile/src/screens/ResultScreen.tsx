@@ -76,6 +76,7 @@ import { midiBase64 } from "../lib/midi";
 import type { SynthVoice } from "../lib/synth";
 import { voicesSource, type VoicesSource } from "../lib/melodySource";
 import { onSongClock, type BeatClock } from "../lib/backingClock";
+import { apply as moveBars, beats as beatWords, describe as describeBars, METERS, moveClock, shiftNotes } from "../lib/barLine";
 import {
   BACKING_WORDS,
   backingCanPlay,
@@ -203,6 +204,8 @@ interface SheetState {
   hymnAnswered: boolean;
   /** Semitones from the key the song's backing plays in (0 = its own key); a transposition's Undo puts it back. */
   transposedBy: number;
+  /** Beats every note has moved on this screen with the bar line (lib/barLine): the recording's clocks move with them. */
+  barMove: number;
 }
 
 /**
@@ -373,14 +376,19 @@ export function ResultScreen({ route, navigation }: Props) {
   const unlockJobId = sourceJobId ?? savedUnlockJobId;
   /** Song credits held to unlock with (bought one at a time or five at once). */
   const songCredits = ownFree ? subscription?.songCredits ?? 0 : 0;
+  /** Beats every note has moved with the bar line on this screen (lib/barLine): the clocks below move by as many. */
+  const [barMove, setBarMove] = useState(0);
   /**
    * What any player here may sound of a set of notes (ruling R20, `lib/songAccess` `playableNotes`): a free part's or a
    * rough sheet's first `freeSeconds` of the recording once an ad has opened its playback, nothing before, all of a
    * whole or legacy sheet. Placed on the recording's own clock, whatever tempo the sheet is now played at.
    */
   const recordingClock = useMemo(
-    () => ({ tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null }),
-    [result.tempo, result.beatOriginSec, result.beatTimesSec],
+    () => {
+      const heard = { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null };
+      return { ...heard, ...moveClock(heard, barMove) };
+    },
+    [result.tempo, result.beatOriginSec, result.beatTimesSec, barMove],
   );
   const playable = useCallback(
     <T extends NoteEvent>(notes: readonly T[]): readonly T[] => playableNotes(notes, access, recordingClock),
@@ -809,13 +817,14 @@ export function ResultScreen({ route, navigation }: Props) {
   const backingAvailable =
     !!result.backingAudioBase64 || (!!result.hasBacking && (!!sourceJobId || (!!initialSavedId && !fromLink)));
   const songClock = useMemo<BeatClock | null>(
-    () =>
-      backingAvailable
-        ? { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null }
-        : null,
-    // From the route params: fixed for the screen's life.
+    () => {
+      if (!backingAvailable) return null;
+      const heard = { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null };
+      return { ...heard, ...moveClock(heard, barMove) };
+    },
+    // From the route params, fixed for the screen's life, and moved only with the bar line.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [barMove],
   );
   /** Semitones from the song's key; the backing plays only at 0. A transposition made on this phone counts too. */
   const [transposedBy, setTransposedBy] = useState(savedTransposedBy ?? 0);
@@ -1337,6 +1346,7 @@ export function ResultScreen({ route, navigation }: Props) {
       hymnSource,
       hymnAnswered,
       transposedBy,
+      barMove,
     };
   }
 
@@ -1356,6 +1366,7 @@ export function ResultScreen({ route, navigation }: Props) {
     setHymnSource(next.hymnSource);
     setHymnAnswered(next.hymnAnswered);
     setTransposedBy(next.transposedBy);
+    setBarMove(next.barMove);
   }
 
   /** The change still held behind its Undo toast, if any. */
@@ -1685,18 +1696,59 @@ export function ResultScreen({ route, navigation }: Props) {
     }
   }
 
-  async function handleMeterChange(nextMeter: string) {
-    if (nextMeter === timeSignature) return;
+  /**
+   * Move the bar line (lib/barLine, free for everyone): the bar line `later` beats later (negative: earlier), or the sheet
+   * in `meter` with its pickup kept. No note changes: every note, part note and chord moves by the same beats, so the
+   * solfa, the staff and the PDF bar again from them, and the backing's clock moves with them. Kept on the saved (or
+   * filed) sheet at once (PUT /api/library/{id}/bar-line); a failure puts the sheet back as it was.
+   */
+  async function handleBarLine(later: number, meter?: string) {
+    if (songCut) return;
+    const out = moveBars({ notes: view.notes, timeSignature, tempo, parts: parts as Parts | null, chords }, later, meter);
+    if (!out.changed) return;
     settleHeld();
-    const previous = timeSignature;
-    setTimeSignature(nextMeter);
-    setPickingMeter(false);
+    const before = sheetState();
+    const d = out.move;
+    // The unedited notes keep their one-to-one link to the heard ones (a correction is a note that is not its baseline).
+    const moved = new Map<NoteEvent, NoteEvent>();
+    const baseNotes = shiftNotes(before.baseline.notes, d);
+    before.baseline.notes.forEach((n, i) => moved.set(n, baseNotes[i]!));
+    const carry = (dr: Draft): Draft => ({ notes: dr.notes.map((n) => moved.get(n) ?? shiftNotes([n], d)[0]!), origins: dr.origins });
+    const draftAfter = carry(before.draft);
+    const after: SheetState = {
+      ...before,
+      baseline: {
+        ...before.baseline,
+        notes: baseNotes,
+        solfaLines: deriveSolfa(baseNotes, before.baseline.key, out.timeSignature, result.chromaticSpelling ?? "direction").solfaLines,
+      },
+      draft: draftAfter,
+      persisted: carry(before.persisted),
+      timeSignature: out.timeSignature,
+      parts: out.parts ?? null,
+      // The engraved parts score had the old bar lines; their stave and solfa are drawn from the notes.
+      partsMusicXml: d !== 0 || out.timeSignature !== before.timeSignature ? "" : before.partsMusicXml,
+      chords: out.chords ?? null,
+      barMove: before.barMove + d,
+    };
+    applySheet(after);
+    // The preview plays on the clock moved with the notes (the state above lands on the next render).
+    const heard = { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null };
+    const clock = hymnSource || !backingAvailable ? null : { ...heard, ...moveClock(heard, after.barMove) };
+    setPreview(renderMelody(draftAfter.notes, tempo, clock));
+    void logAnalyticsEvent("bar_line_move", {
+      how: meter ? `to ${out.timeSignature}` : `${later > 0 ? "later" : "earlier"} ${beatWords(Math.abs(later))}`,
+      saved: Boolean(savedId),
+    });
     if (!savedId) return;
+    const notesNow = deriveSolfa(draftAfter.notes, key, out.timeSignature, result.chromaticSpelling ?? "direction").notes;
+    const musicXml =
+      buildMusicXml(notesNow, resolveKeySignature(key), out.timeSignature, { title: committedTitle || title, lyrics: true, words: lyrics }) ?? null;
     try {
-      await libraryApi.updateTimeSignature(savedId, nextMeter);
+      await libraryApi.moveBarLine(savedId, { timeSignature: out.timeSignature, moveBeats: d, musicXml });
     } catch (e) {
-      setTimeSignature(previous);
-      failedWithRetry("Could not change meter", e, () => void handleMeterChange(nextMeter));
+      applySheet(before);
+      failedWithRetry("Could not move the bar line", e, () => void handleBarLine(later, meter));
     }
   }
 
@@ -2884,6 +2936,18 @@ export function ResultScreen({ route, navigation }: Props) {
       },
       { label: "Fix a note in words", icon: "chat", onPress: () => requireFixPro("words") && setPanel("fix") },
     ];
+    // Move the bar line (free): the Time picker, where the meter is changed too.
+    if (!guest && !songCut && view.notes.length) {
+      actions.push({
+        label: "Move the bar line",
+        icon: "rhythm",
+        onPress: () => {
+          setPickingMeter(true);
+          setPickingKey(false);
+          setPickingTempo(false);
+        },
+      });
+    }
     // Trim (Pro; the sheet shows the lock to a free account): an upload's or a take's clean part, transcribed again from the
     // recording the phone kept (lib/trimStore). A link has its own section picker.
     // Pay per song: a song unlocked with a credit gets one Trim (`trimOfJobId`); a cut sheet's comes with the song.
@@ -3559,13 +3623,34 @@ export function ResultScreen({ route, navigation }: Props) {
           {pickingMeter ? (
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
-                How many beats in a bar. The bar lines move in the solfa and on the staff; the notes stay as they are.
+                Where bar 1 starts and how many beats in a bar. The bar lines move in the solfa, on the staff and in the
+                PDF; the notes stay as they are.
               </Text>
+              <Text style={[styles.panelHint, styles.panelHintStrong]} accessibilityLiveRegion="polite">
+                {describeBars(view.notes, timeSignature)}
+              </Text>
+              {/* Two by two, each a whole half of the row: every target at least 48 px tall on a 360 px phone. */}
+              <View style={styles.barMoves}>
+                {([[-1, "1 beat earlier"], [1, "1 beat later"], [-0.5, "½ beat earlier"], [0.5, "½ beat later"]] as const).map(
+                  ([later, words]) => (
+                    <Touchable
+                      key={later}
+                      onPress={() => void handleBarLine(later)}
+                      style={[styles.stepPill, styles.barMove]}
+                      radius={radii.pill}
+                      accessibilityLabel={`Move the bar line ${words}`}
+                    >
+                      <Text style={styles.barMoveText}>{words}</Text>
+                    </Touchable>
+                  ),
+                )}
+              </View>
+              <Text style={styles.panelHint}>Beats in a bar</Text>
               <View style={styles.meterRow}>
-                {(["4/4", "3/4", "2/4", "6/8", "12/8"] as const).map((m) => (
+                {METERS.map((m) => (
                   <Touchable
                     key={m}
-                    onPress={() => handleMeterChange(m)}
+                    onPress={() => void handleBarLine(0, m)}
                     style={[styles.chip, styles.meterChip, timeSignature === m && styles.chipOn]}
                     radius={radii.pill}
                     accessibilityState={{ selected: timeSignature === m }}
@@ -4818,6 +4903,9 @@ const makeStyles = (c: Palette) =>
     stepValue: { flex: 1, textAlign: "center", fontFamily: typography.mono.fontFamily, fontSize: 24, color: c.text },
     meterRow: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
     meterChip: { flexGrow: 1, alignItems: "center" },
+    barMoves: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+    barMove: { flexBasis: "45%", flexGrow: 1, paddingHorizontal: spacing.sm },
+    barMoveText: { fontFamily: fonts.semibold, fontSize: 14, color: c.text },
 
     // ── Notation ──────────────────────────────────────────────────────────────
     /** Solfa | Staff on the left, the Layout button on the right. */

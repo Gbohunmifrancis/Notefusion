@@ -4790,6 +4790,7 @@
     setupSing(result);
     setupPractice(result);
     renderTranspose();
+    renderBarLine();
     renderFixUndo();
     fixPicked = -1; renderFixPicker();
     renderSave();
@@ -4814,6 +4815,8 @@
     });
     hasParts ? hide($("harmony")) : show($("harmony"));
     trimmable() ? show($("trim-section")) : hide($("trim-section"));
+    // Moving the bar line is every account's (a visitor's preview is only read, as on the phone).
+    !guest && (result.notes || []).length && !songCut() ? show($("barline-section")) : hide($("barline-section"));
     grooveAvailable() ? show($("groove-section")) : hide($("groove-section"));
     hide($("harmony-alert"));
     renderHarmonyOffer();
@@ -6097,6 +6100,72 @@
       transposing = false;
       if (current && current.result) renderTranspose();
       alertIn($("app-alert"), "danger", "Could not transpose: " + (err.message || err));
+    });
+  }
+
+  // ── Move the bar line (assets/bar-line.js): free for everyone, as the key, tempo and meter are. No note changes: every
+  // note, part note and chord moves by the same beats (or the bar holds more or fewer of them), and the solfa, the staff
+  // and the PDF are barred again from those notes. A saved or filed sheet keeps it (PUT /api/library/{id}/bar-line, which
+  // moves the stored beat clock the same way); a fresh result carries it to Save, as its other edits do.
+  var barMoving = false;
+  function renderBarLine() {
+    var B = window.NfBarLine;
+    if (!B || !current || !current.result) return;
+    var r = current.result, ts = r.timeSignature || "4/4";
+    $("bl-now").textContent = ts + " · " + B.describe(r.notes || [], ts);
+    $("barline-section").querySelectorAll("[data-later]").forEach(function (b) { b.disabled = barMoving; });
+    var meters = $("bl-meters"), list = B.METERS.indexOf(ts) < 0 ? B.METERS.concat([ts]) : B.METERS;
+    meters.innerHTML = "";
+    list.forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = m; b.disabled = barMoving;
+      b.setAttribute("aria-pressed", m === ts ? "true" : "false");
+      b.addEventListener("click", function () { if (m !== ts) moveBarLine(0, m); });
+      meters.appendChild(b);
+    });
+  }
+  $("barline-section").querySelectorAll("[data-later]").forEach(function (b) {
+    b.addEventListener("click", function () { moveBarLine(Number(b.getAttribute("data-later")), null); });
+  });
+  /** The bar line `later` beats later (negative: earlier), or the sheet in `meter`: shown at once, then kept. */
+  function moveBarLine(later, meter) {
+    var B = window.NfBarLine, X = window.NfMusicXml;
+    if (!B || !X || !current || !current.result || barMoving || songCut()) return;
+    var r = current.result, owner = current, at = epoch;
+    var out = B.apply({ notes: r.notes || [], timeSignature: r.timeSignature, tempo: r.tempo, parts: r.parts, chords: r.chords,
+      beatOriginSec: r.beatOriginSec, beatTimesSec: r.beatTimesSec }, later, meter);
+    if (!out.changed) { renderBarLine(); return; }
+    var same = (r.notes || []).map(function (n, i) { return i; }), withParts = P.hasParts(r);
+    var musicXml = X.build(out.notes, r.key, out.timeSignature, r.tempo, staffWords(current.lyrics, out.notes, r.notes || [], r.musicXml, same)) || r.musicXml;
+    var partsXml = withParts ? X.buildParts(out.parts, r.key, out.timeSignature, r.tempo) || "" : r.partsMusicXml;
+    track("Moved bar line", meter ? "to " + out.timeSignature : (later > 0 ? "later " : "earlier ") + B.beats(Math.abs(later)));
+    // A doh or hymnbook answer after this would bring back the notes as heard, the bar line with them; an earlier
+    // fix's Undo the same. They are not offered again on this sheet.
+    current.dohAnswered = true; current.hymnAnswered = true; current.fixUndo = [];
+    current.result = Object.assign({}, r, {
+      notes: out.notes, timeSignature: out.timeSignature, parts: out.parts, chords: out.chords,
+      beatOriginSec: out.beatOriginSec, beatTimesSec: out.beatTimesSec, musicXml: musicXml, partsMusicXml: partsXml,
+      solfaLines: C.renderLines(out.notes, C.keyHeader(r.key), out.timeSignature)
+    });
+    $("sheet-parts").innerHTML = "";
+    showResult(current.result);
+    var id = resultSheetId();
+    if (!id) return; // an example: on this page only
+    barMoving = true; renderBarLine();
+    request("/api/library/" + id + "/bar-line", { method: "PUT", body: {
+      timeSignature: out.timeSignature, moveBeats: out.move, musicXml: musicXml, partsMusicXml: withParts ? partsXml || null : null
+    } }).then(function () {
+      if (at !== epoch) return;
+      barMoving = false; libraryCache = null;
+      if (current === owner) renderBarLine();
+    }).catch(function (err) {
+      if (at !== epoch) return;
+      barMoving = false;
+      if (current !== owner) return;
+      // A saved sheet goes back to where it was; a fresh result keeps the move on the page, and Save keeps it.
+      if (current.savedId === id) { current.result = r; $("sheet-parts").innerHTML = ""; showResult(r); }
+      else renderBarLine();
+      alertIn($("app-alert"), "danger", "Could not move the bar line: " + (err.message || err));
     });
   }
 

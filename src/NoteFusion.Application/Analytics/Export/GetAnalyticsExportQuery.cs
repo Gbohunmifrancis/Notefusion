@@ -853,6 +853,7 @@ public sealed class GetAnalyticsExportQueryHandler : IRequestHandler<GetAnalytic
                 ("… to one the engine offered", Fmt.N(c.DohChangedToOffered)),
                 ("Asked \"which doh is it?\"", Fmt.N(c.DohAsked)),
                 ("Time signature changed", Fmt.N(c.MeterChanged)),
+                ("Bar line moved", Fmt.N(c.BarLineMoved)),
                 ("Tempo changed", Fmt.N(c.TempoChanged)),
                 ("Notes edited", Fmt.N(c.NotesEdited)),
                 ("Hymnbook version taken", Fmt.N(c.HymnTaken)))

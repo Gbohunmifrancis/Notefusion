@@ -395,6 +395,33 @@ public class Transcription : BaseEntity
 
     public void SetTimeSignature(string timeSignature) => TimeSignature = Guard.NotNullOrWhiteSpace(timeSignature);
 
+    /// <summary>
+    /// "Move the bar line" (<see cref="BarLine"/>): the meter set to <paramref name="timeSignature"/> and every note,
+    /// part note and chord moved <paramref name="beats"/> beats, pitches, lengths and order as they were, with the
+    /// recording's beat clock moved the same way so the backing stays in step. Confidence is untouched: no note was
+    /// corrected. <paramref name="musicXml"/> is the staff the client wrote from the moved notes (null keeps the stored
+    /// one); the parts' score is <paramref name="partsMusicXml"/>, or none when the client sent none, as the stored one is
+    /// barred as it was.
+    /// </summary>
+    public void MoveBarLine(string timeSignature, double beats, string? musicXml, string? partsMusicXml)
+    {
+        var meter = Guard.NotNullOrWhiteSpace(timeSignature);
+        var rebarred = beats != 0 || meter != TimeSignature;
+        TimeSignature = meter;
+        if (beats != 0)
+        {
+            for (int i = 0; i < _notes.Count; i++)
+                _notes[i] = _notes[i] with { StartBeat = BarLine.Shift(_notes[i].StartBeat, beats) };
+            Parts = Parts?.ToDictionary(kv => kv.Key, kv => kv.Value.Select(n => n with { StartBeat = BarLine.Shift(n.StartBeat, beats) }).ToList());
+            Chords = Chords?.Select(c => c with { StartBeat = BarLine.Shift(c.StartBeat, beats) }).ToList();
+            (BeatOriginSec, BeatTimesSec) = BarLine.MoveClock(BeatOriginSec, BeatTimesSec, TempoBpm, beats);
+        }
+        if (!string.IsNullOrWhiteSpace(musicXml))
+            MusicXml = musicXml;
+        if (Parts is not null && rebarred)
+            PartsMusicXml = string.IsNullOrWhiteSpace(partsMusicXml) ? null : partsMusicXml;
+    }
+
     /// <summary>Tap-to-correct (F-07): replace a note; both notation views re-derive from the list.</summary>
     public void ReplaceNote(int index, NoteEvent corrected)
     {

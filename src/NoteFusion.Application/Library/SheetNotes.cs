@@ -4,7 +4,7 @@ using NoteFusion.Application.Common.Interfaces;
 namespace NoteFusion.Application.Library;
 
 /// <summary>One kept note of a sheet, as the reports that compare sheets with what the engine wrote need it.</summary>
-public readonly record struct KeptNote(int PitchMidi, double DurationBeats);
+public readonly record struct KeptNote(int PitchMidi, double DurationBeats, double StartBeat = 0);
 
 /// <summary>
 /// The notes of many sheets in one query of their own. A sheet's notes are their own table, so loading sheets with their
@@ -27,7 +27,7 @@ public static class SheetNotes
                 t.Id,
                 Notes = t.Notes
                     .OrderBy(n => EF.Property<int>(n, "Id"))
-                    .Select(n => new KeptNote(n.PitchMidi, n.DurationBeats))
+                    .Select(n => new KeptNote(n.PitchMidi, n.DurationBeats, n.StartBeat))
                     .ToList(),
             })
             .ToListAsync(ct);

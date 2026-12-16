@@ -817,6 +817,15 @@ export const libraryApi = {
       .put<SavedTranscription>(`/api/library/${id}/time-signature`, { timeSignature })
       .then((r) => sheetSaved(r.data)),
 
+  /**
+   * Move the bar line (free, lib/barLine): every note, part note and chord `moveBeats` later (negative: earlier) and/or
+   * barred in `timeSignature`; the server moves the sheet's beat clock with them and keeps the staff written from them.
+   */
+  moveBarLine: (id: string, body: { timeSignature: string; moveBeats: number; musicXml?: string | null; partsMusicXml?: string | null }) =>
+    api
+      .put<SavedTranscription>(`/api/library/${id}/bar-line`, body)
+      .then((r) => sheetSaved(r.data)),
+
   remove: (id: string) =>
     api.delete(`/api/library/${id}`).then(() => emitSheetEvent({ type: "removed", id })),
 

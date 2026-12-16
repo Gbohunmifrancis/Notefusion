@@ -52,7 +52,8 @@ public sealed record EngineFeedbackRow(
     bool? TempoChanged,
     bool HymnTaken,
     int? Verdict,
-    string? Issue)
+    string? Issue,
+    bool BarLineMoved = false)
 {
     /// <summary>The doh was wrong, in the owner's own words or by their hand.</summary>
     public bool DohWrong => DohChanged == true || (Verdict is <= 3 && Issue == "key");
@@ -177,11 +178,14 @@ public static class EngineFeedbackRows
             }
             var notesEdited = heardPitches.Count != keptPitches.Count
                               || heardPitches.Zip(keptPitches).Any(p => p.Second - p.First != shift);
+            // Move the bar line: the same notes, all of them starting elsewhere (counted, nothing tuned from it yet).
+            var barLineMoved = !notesEdited && kept is { Count: > 0 } && heard.Notes.Count > 0
+                               && Math.Abs(kept.Min(n => n.StartBeat) - heard.Notes.Min(n => n.StartBeat)) > 1e-3;
             rows.Add(new EngineFeedbackRow(
                 log?.Kind ?? "upload", log?.Mode ?? "melody", heard.KeyConfidence, heard.KeyAlternatives is { Count: > 0 },
                 Requested(log?.KeyRequested), dohChanged, toOffered, heard.TimeSignature, s.TimeSignature,
                 Requested(log?.TimeSignatureRequested), notesEdited, s.TempoBpm != heard.Tempo, s.HymnSlug is not null,
-                verdict?.Rating, verdict?.Category));
+                verdict?.Rating, verdict?.Category, barLineMoved));
         }
         foreach (var j in verdictJobs)
         {
@@ -297,7 +301,7 @@ public sealed record EngineSettingDto(string Name, string Label, double Value, d
 public sealed record EngineVerdictsDto(int Total, int SpotOn, int Close, int Off, IReadOnlyDictionary<string, int> Issues);
 
 public sealed record EngineCorrectionsDto(int Looked, int DohChanged, int DohChangedToOffered, int DohAsked, int MeterChanged,
-    int TempoChanged, int NotesEdited, int HymnTaken);
+    int TempoChanged, int NotesEdited, int HymnTaken, int BarLineMoved = 0);
 
 public sealed record EngineFeedbackDto(int Days, EngineVerdictsDto Verdicts, EngineCorrectionsDto Corrections, IReadOnlyList<EngineSettingDto> Settings);
 
@@ -330,7 +334,7 @@ public sealed class GetEngineFeedbackQueryHandler : IRequestHandler<GetEngineFee
         var corrections = new EngineCorrectionsDto(looked.Count, looked.Count(r => r.DohChanged == true),
             looked.Count(r => r.DohChangedToOffered), looked.Count(r => r.Asked),
             looked.Count(r => r.KeptMeter is not null && r.KeptMeter != r.HeardMeter), looked.Count(r => r.TempoChanged == true),
-            looked.Count(r => r.NotesEdited == true), looked.Count(r => r.HymnTaken));
+            looked.Count(r => r.NotesEdited == true), looked.Count(r => r.HymnTaken), looked.Count(r => r.BarLineMoved));
 
         var saved = await _db.EngineTunings.AsNoTracking().ToDictionaryAsync(t => t.Name, ct);
         var settings = EngineSettings.All.Select(s => saved.TryGetValue(s.Name, out var t)

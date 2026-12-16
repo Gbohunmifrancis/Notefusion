@@ -71,6 +71,14 @@ public sealed class LibraryController : ApiControllerBase
         => HandleResult(await _sender.Send(new UpdateTranscriptionTimeSignatureCommand(id, body.TimeSignature), ct));
 
     /// <summary>
+    /// Moves the bar line and/or sets the meter: every note moved by the same beats, nothing corrected, so free for every
+    /// owner (MoveBarLineCommand).
+    /// </summary>
+    [HttpPut("{id:guid}/bar-line")]
+    public async Task<IActionResult> MoveBarLine(Guid id, MoveBarLineBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new MoveBarLineCommand(id, body.TimeSignature, body.MoveBeats, body.MusicXml, body.PartsMusicXml), ct));
+
+    /// <summary>
     /// Replaces the note list with the user's corrections (tap-to-correct, F-07). The whole list,
     /// because a correction can delete a note and shift every index after it.
     /// </summary>
@@ -192,6 +200,9 @@ public sealed class LibraryController : ApiControllerBase
 
     /// <summary>Body for a time-signature-override request.</summary>
     public sealed record UpdateTimeSignatureBody(string TimeSignature);
+
+    /// <summary>Body for moving the bar line: the meter, the beats every note moved, and the staves written from them.</summary>
+    public sealed record MoveBarLineBody(string TimeSignature, double MoveBeats, string? MusicXml = null, string? PartsMusicXml = null);
 
     /// <summary>Body for a note-correction request.</summary>
     public sealed record UpdateNotesBody(IReadOnlyList<NoteEventDto> Notes, string? MusicXml = null);

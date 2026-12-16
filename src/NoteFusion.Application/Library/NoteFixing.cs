@@ -13,7 +13,7 @@ namespace NoteFusion.Application.Library;
 /// Pro's. A free account may still write a sheet's notes when they are a version its transcription already offered: the
 /// notes as heard, another doh ("which doh is it?", its <c>keyAlternatives</c>, written in that key's scale), the
 /// hymnbook version (<c>hymnMatch</c>), or any of those moved as a whole by whole semitones (a transposition, which is
-/// free), or the sheet's notes as they already stand (a repeat). Anything else is a hand correction, which a song paid for
+/// free) or every note by the same beats (its bar line moved, also free), or the sheet's notes as they already stand (a repeat). Anything else is a hand correction, which a song paid for
 /// with a song credit, or made while Pro, also allows (pay per song).
 /// </summary>
 /// <remarks>
@@ -79,19 +79,21 @@ public static class NoteFixing
     }
 
     /// <summary>
-    /// The same notes in the same places, every pitch moved by one and the same number of semitones (0 included): a
-    /// version, or that version transposed.
+    /// The same notes with the same lengths, every pitch moved by one and the same number of semitones (0 included) and
+    /// every onset by one and the same number of beats (0 included): a version, or that version transposed, or with its
+    /// bar line moved (<c>PUT api/library/{id}/bar-line</c>, free), so another doh or a transposition stays free after it.
     /// </summary>
     public static bool Matches(IReadOnlyList<NoteEventDto> sent, IReadOnlyList<(int Pitch, double Start, double Dur)> version)
     {
         if (sent.Count != version.Count || sent.Count == 0)
             return false;
         var shift = sent[0].PitchMidi - version[0].Pitch;
+        var moved = sent[0].StartBeat - version[0].Start;
         for (var i = 0; i < sent.Count; i++)
         {
             var (pitch, start, dur) = version[i];
             if (sent[i].PitchMidi - pitch != shift
-                || Math.Abs(sent[i].StartBeat - start) > BeatTolerance
+                || Math.Abs(sent[i].StartBeat - start - moved) > BeatTolerance
                 || Math.Abs(sent[i].DurBeats - dur) > BeatTolerance)
                 return false;
         }
