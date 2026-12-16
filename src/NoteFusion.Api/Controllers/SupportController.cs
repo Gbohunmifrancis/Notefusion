@@ -44,11 +44,14 @@ public sealed class SupportController : ApiControllerBase
 
     private string? Key => Request.Headers.TryGetValue(KeyHeader, out var v) ? v.ToString() : null;
 
-    /// <summary>The signed-in caller's identity for the website's Intercom Messenger (null while its secret is not set).</summary>
+    /// <summary>
+    /// The signed-in caller's identity for Intercom's Messenger: the website's with no <c>platform</c>, the Android app's
+    /// with <c>?platform=android</c> (null while that platform's secret is not set).
+    /// </summary>
     [Authorize]
     [HttpGet("intercom")]
-    public async Task<IActionResult> Intercom(CancellationToken ct)
-        => HandleResult(await _sender.Send(new GetIntercomIdentityQuery(), ct));
+    public async Task<IActionResult> Intercom([FromQuery] string? platform, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetIntercomIdentityQuery(platform), ct));
 
     /// <summary>How quickly customers are answered (the median wait in minutes, null until five answers), for the chat's home.</summary>
     [AllowAnonymous]
