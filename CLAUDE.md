@@ -307,17 +307,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   else, stores and answers 200) has `IngestWhatsAppWebhookCommand` keep a `WhatsAppContact` per Meta user id (the BSUID,
   `contacts.user_id`; the number when given, name, `LastInboundAtUtc`) and one `WhatsAppMessage` per `wamid` (unique, as
   Meta redelivers for 36 h); `WhatsAppWorker` (rung by the interceptor's `Work.WhatsApp`, else 10 s) runs
-  `ProcessWhatsAppInboxCommand` (`WhatsAppRouter`, pure: help/hi/menu with two buttons, link, stop/start, thanks, a song
+  `ProcessWhatsAppInboxCommand` (`WhatsAppRouter`, pure: a greeting (help/hi/hello/menu/good morning) greeted back by the chat's writer while it may
+  (`WhatsAppChatMoments.Greeting`, one of the day's chat replies), then the "What I can do" list
+  (`WhatsAppReplies.Capabilities`: ten rows, `cap:<key>` a how-to each, link the link; Meta's limits `WhatsAppList.Fits`),
+  else the list under the fixed menu; thanks/ok/great a word back in context, else the fixed line; link, stop/start, thanks, a song
   link via `SongLinks`, other text 2–80 characters a hymn by name from `HymnCatalogue` with its page and
   `/hymns/<slug>/<slug>-tonic-solfa.pdf`, a voice note or audio a tune, a photo or PDF a page, caption "solfa"/"chords"/
   "choir"; a voice and a carol, "alto silent night"/"all parts o holy night" (`WhatsAppRouter.PartTrack`, a voice word
-  first or last), a carol's part track: `WhatsAppCarols.Find` by title words, `CarolAccess` (Silent Night anyone's, the
+  first or last; "on violin" after it an instrument, Pro's, else the piano and a line), a carol's part track: `WhatsAppCarols.Find` by title words, `CarolAccess` (Silent Night anyone's, the
   rest Pro, a choir seat or the pack's owner; unlinked, the pack and the link), `PartTracksPerContactPerDay` 10, rendered
-  by the worker's `POST /v1/render/part` (`app/pipeline/part_audio.py`: numpy piano, carol-tracks.js's levels 1/0.3/0.8
-  and bar of clicks, ffmpeg Ogg Opus 32 kbps mono 48 kHz, MP3 without libopus; `ITranscriptionApi.RenderPartAsync`)
+  by the worker's `POST /v1/render/part` (`app/pipeline/part_audio.py`: the recorded samples in `app/data/samples`, Salamander's
+  piano as FLAC and the web's MuseScore General sax, trumpet, violin, cello and guitar, held ones looped by tuning.json;
+  choir.js's damper, ring and 7% soundboard, the phone synth's ride gain and soft limit, never turned up; carol-tracks.js's
+  levels 1/0.3/0.8 and bar of clicks; ffmpeg Ogg Opus 48 kbps mono 48 kHz, MP3 without libopus; `instrument`, and
+  `instruments` per voice; `ITranscriptionApi.RenderPartAsync`)
   and sent as a voice note (`IWhatsAppClient.SendAudioAsync`, uploaded first) with a line naming it; `remind me`/
-  `reminders off` (a linked contact, `WhatsAppContact.RemindersFromUtc`, off on unlinking); a first message greeted
-  first; `MessagesPerContactPerHour` 20, then one "slow down" an hour; nothing after STOP or outside the 24-hour
+  `reminders off` (a linked contact, `WhatsAppContact.RemindersFromUtc`, off on unlinking); a first message preceded by the
+  list; `MessagesPerContactPerHour` 20, then one "slow down" an hour; nothing after STOP or outside the 24-hour
   window) and `FollowWhatsAppJobsCommand` (a settled job's solfa as monospace text cut at whole lines under 3,800
   characters, `WhatsAppReplies`, a PDF from `SolfaSheetPdf` (Skia, JetBrains Mono, OFL), the hymn book version when
   `HymnMatch` names one; failed, timed out after 3 h; settled after the window closed, an account's sheet goes once as
@@ -360,8 +366,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`WhatsAppHymnTitles.Confident`: every significant word of a 2+-word title, at most one extra, or 3+ words of a first
   line in order covering 60%; request words dropped first), else a chat reply written by `IClaude` when Ready, else
   Gemini (`WhatsAppGeminiClient`, the blog's key and fallback models, its own breaker), else fixed replies in code; from
-  the person's last 10 messages of 24 h (only their own words are stored) and a linked account's first name and plan,
-  never an email or number (scrubbed from the output too), ≤ 600 characters; topic questions get only real catalogue
+  the last 10 messages of 24 h both ways (the person's words, a model's own replies kept on their outgoing rows, the rest
+  of ours by kind) and a linked account's first name and plan,
+  never an email or number (scrubbed from the output too), ≤ 900 characters, Claude at effort medium; topic questions get only real catalogue
   hymns (`ForTopic`, slugs checked). Caps a UTC day: `WhatsApp__ChatRepliesPerDay` 30 linked, `…Unlinked` 10 (0 off),
   counted from `chat_claude|chat_gemini|chat_rules` rows, then one `chat_limit` line. Security codes on WhatsApp
   (`Auth/Services/WhatsAppSecurityCodes.cs`, `Me/SecurityCodes.cs`, `GET/PUT /api/me/security-codes`): opt-in
@@ -397,8 +404,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`/v1/render/part`, count-in, the caption "▶ *Title* · Doh is G · 3/4 · 92 BPM"), inside the window only, when the
   sheet is unlocked as the app's `proFeatures` are (`ProGate.Full`, Pro or a choir seat, the trial, a bought or rewarded
   one) or it is an unlinked number's preview; the week's free sheet gets "Hear it played with Pro". The exact words
-  `play`, `slow` (75%), `soprano|alto|tenor|bass` (that part at 1.0, the others 0.3) and `tune` replay the number's last
-  answered sheet of 7 days; `WhatsApp__PlaybacksPerDay` (20, rolling, per number and per account, `playback` rows), apart
+  `play`, `slow` (75%), `soprano|alto|tenor|bass` (that part at 1.0, the others 0.3), `tune` and an instrument
+  (`WhatsAppInstruments`: the piano everyone's; sax, trumpet, violin, cello, guitar and the orchestra, one a part, Pro's as
+  `ProStatus` reads it, else the piano and a line), alone or with a few words around them (`WhatsAppRouter.TypedPlayback`:
+  "play it on the violin", "sax slow", "cello alto"), replay the number's last answered sheet of 7 days; each voice note
+  is followed by the "Hear it on…" list (`WhatsAppReplies.PlaybackMenu`, rows `pb:<instrument>:<voice|->:<0|1>` and
+  `pb:parts:…`, the sheet's job on its row so a tap plays that sheet); `WhatsApp__PlaybacksPerDay` (20, rolling, per number and per account, `playback` rows), apart
   from the carol tracks' caps; over 15 minutes or 4,000 notes it points to the app.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
@@ -990,6 +1001,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   from anywhere (Android only): Floating button (a setup sheet, `ListenAnywhereSheet`: microphone, notifications,
   "Display over other apps" on Android's own page, in order, the one button naming the next), Listen in notifications,
   Quick Settings tile (Add), Listen for. Native code: a store build, not an OTA.
+  Find the key with the app closed: the widget's main area, the Find the key tile (tap again = stop, active while listening,
+  its line the key) and the Listen notice's "Find the key" action open `KeyListenActivity` (translucent, out of Recents, its
+  own task; no microphone permission → the Listen screen; a take on the microphone → a toast), which starts
+  `KeyListenerService` from the front and leaves. The service runs `KeyDetector.kt` on every buffer, a port of
+  `lib/keyDetect.ts` held to the same vectors (`src/lib/__fixtures__/keyDetect.json`, recipes `keyDetect.vectors.ts`;
+  `KEY_FIXTURES_WRITE=1 node --test src/lib/keyDetect.test.ts` rewrites them, `KeyDetectorTest.kt` checks the port: change
+  both together), so a shortcut's session needs no JS: it writes the notification ("Doh is G · G major"), widget and tile
+  itself (`ShortcutState.liveKey`; at most once a second, on a change; JS's `updateNotification`/`setLastKey` ignored
+  meanwhile), outlives the app swiped away and the JS module, and stops by itself after 2 minutes or 30 s heard nothing
+  (`SHORTCUT_LIMIT_MS`/`SHORTCUT_QUIET_MS`), leaving the last key and a quiet note in the shade. The Listen screen's own Start
+  session is JS's as before (stopped with the screen, the app swiped away or the module going); opening the screen on a
+  shortcut's session takes it over (`start` while running, `adopt`). Native: a store build.
   The floating button and the Listen notification are Pro's (`ListenPrefs.proActive`: the allowance known and Pro, a
   choir seat included; Settings shows them as Pro rows opening Upgrade; the switches keep their place through a lapse);
   the tile is everyone's. Nothing runs to wait: the notification alone is a plain swipeable one (`ListenNotice`, its
@@ -1646,7 +1669,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   sheet. A page for what is Pro's (`pro: true`: `/tools/backing-track-maker`, a song's band without the singer) has
   no try box, one button into the app and "With Pro" for its kicker, and is listed apart from the free ones. A comparison
   says of the other app only what its own listing or website says, names that source and date, never
-  its price or ratings. Ads on the website are Adsterra's, never Google AdSense's (removed 25 Nov 2026; `ads.txt` kept):
+  its price or ratings. A comparison may carry its own date (`asOf`, else October 2026; `comparedOn`), extra "What
+  NoteFusion adds" lines (`adds`) and questions (`faq`); `/compare/songscription-alternative` is read from songscription.ai
+  and its pricing page on 16 December 2026 (plans dated 15 December), its free plan's limits only, never a price. Ads on the website are Adsterra's, never Google AdSense's (removed 25 Nov 2026; `ads.txt` kept):
   `layout.mjs` `adsFor` marks a page `<body data-ads>`, "full" on every /hymns and /blog page (a banner slot under the
   solfa card or a post's body, a native slot under the words or the post, and the Social Bar on the page itself 15 to
   20 s after load) and "native" on a free tool page (one native slot under its sample), none on the home page, /app, the
@@ -1862,7 +1887,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   accounts that earned a week under the old one-for-one rule (`ReferralPaidOnOldRule`, set by migration
   `ReferralRuleOfTen`) stay counted for the choir month and are left out of the tens. `ReferralStatusDto` carries
   `countedCount`, `waitingCount`, `peoplePerWeek` and `paused`; `rewardedCount` is the weeks earned (web `referral.js` /
-  phone `lib/referralCode.ts` `statusLines`, same tests). Admins: `SendAdminConsoleAlertsCommand` tells the consoles and
+  phone `lib/referralCode.ts` `statusLines`, same tests). `ReferralStatusDto.invites` lists the newest 50 invited people
+  to their inviter (`ReferralInviteDto`: first name only, `FirstNameForOwner` "Someone" for a name holding an address;
+  joined, `state` counted | waiting | wontCount, `reason`, `countsFromUtc`), worded by the pure `ReferralChecks.ForOwner`:
+  an inbox, device, throwaway, suspension, team, a referrer already credited, or too little use past the first 14 days is
+  only "This one can't count"; waiting names one thing (paused, verify the email, the first finished transcription, a
+  little more use, or "Counts from <day in the owner's zone>"). Web `referral.js` `inviteRows` ↔ phone
+  `lib/referralCode.ts` `referralInviteRows` (same tests); Account › Invite singers and Profile (newest 5, then See all). Admins: `SendAdminConsoleAlertsCommand` tells the consoles and
   phones (once a day a code) of 5 sign-ups in an hour on one code, 3 invited accounts sharing devices in 7 days, and 8
   invites 7 to 60 days old of which at most 1 in 5 counted; an account's Invites card (`GET
   /api/admin/users/{id}/referrals`, each invited account with its reasons in `ReferralChecks.Words`) has Freeze code / Unfreeze
@@ -2218,7 +2249,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   person (nf.web.tokens' `sub` matching nf.web.account) is booted with user_id, name, email and created_at (seconds), and with
   `intercom_user_jwt` from `GET /api/support/intercom` (`IntercomIdentity`: HS256, `user_id`, `email`, an hour, signed with
   `Intercom__MessengerSecret`; none while it is unset); app.js tells it of a sign-in and a sign-out (`NfIntercom`). `_headers`
-  allows Intercom's US hosts; the privacy policy names Intercom and its cookies. The phone keeps this chat; web-admin
+  allows Intercom's US hosts; the privacy policy names Intercom and its cookies. Web-admin
   `/support`. Threads go with their account.
   The console's Draft button (`POST /api/admin/support/conversations/{id}/draft`, `DraftSupportReplyCommand`) has Claude draft
   the next reply from the newest 30 messages and the account's facts (plan, free ones left, latest 5 jobs and checkouts; never
@@ -2256,8 +2287,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   a day; website visitors 100 a day in all (`SUPPORT_PICTURE_LIMIT`, `SUPPORT_PICTURE_BUSY`). Words-only readers see
   `[Picture]` (`SupportPictureRules.Said`: pushes, the inbox row, the admins' email, Claude's transcript; support-writer.md:
   the assistant cannot see it and hands such a question to a person). Clients shrink before sending and show pictures
-  from a blob (web `support.js` `pictureProblem`/`shrinkSize`, canvas to a 1600 px JPEG; console `MessagePicture`; phone
-  `lib/chatPicture` + `pickChatPicture`, an `<Image>` with the account's headers, full screen on a tap; JS only, so an OTA).
+  from a blob (web `support.js` `pictureProblem`/`shrinkSize`, canvas to a 1600 px JPEG; console `MessagePicture`).
   Typing, read and presence (`Support/SupportTyping.cs`, nothing stored but the customer's `CustomerSeenAtUtc`): the
   customer's chat posts `POST /api/support/typing` (rate limit `support-typing` 45 a minute) and the console
   `…/conversations/{id}/typing` at most every 3 s while typing; the server passes one a typer a thread every 2.5 s
@@ -2271,11 +2301,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   stream opening and closing, reads, typing, writing); the customer sees the team Online while an admin used the console
   in the last 5 minutes (admins' `LastSeenAtUtc`), else last seen (`SupportThreadDto.teamOnline`/`teamLastSeenAtUtc`).
   Web addresses in a message are links on every side (http(s) or www., trailing punctuation left out, new tab, `rel`
-  noopener noreferrer nofollow ugc; web `support.js` `linkParts`/`lastSeen` ↔ console `lib/chatText` ↔ phone
-  `lib/chatText`, same cases).
-  The phone: `screens/SupportChatScreen` (route `SupportChat`, its stream by XHR while in front, a read every 15 s otherwise),
-  the one floating `components/SupportBubble` on Home only (a dot for an unread answer, `lib/supportSeen`), and "Chat with us" in
-  Profile and Help; pushes `SupportChat` (the customer) and `AdminSupport` (an admin: the console's Support page).
+  noopener noreferrer nofollow ugc; web `support.js` `linkParts`/`lastSeen` ↔ console `lib/chatText`, same cases).
+  The phone's chat is Intercom's Messenger too (Android; @intercom/intercom-react-native 11.2.0, SDK 19.1.0, pinned; its Expo
+  plugin in app.json starts it in MainApplication with app `fvbeyeg4`, US). Intercom's push is kept out: its plugin always adds
+  an FCM service (and the SDK's `intercom-sdk-fcm` declares one), which `plugins/withoutIntercomPush` removes, listed before it
+  so its mods run after, so expo-notifications stays the only FCM service. `lib/intercom` (rules in `lib/intercomRules`,
+  tested) follows the session from `lib/auth`: signed out, an unidentified visitor; signed in, `setUserJwt` with
+  `GET /api/support/intercom?platform=android` (HS256, `user_id` + `email`, an hour, signed with the environment variable
+  `INTERCOM_SECRET_KEY`, `IntercomOptions.AndroidSecret`, server only, never in the app; nulls while unset, when the person
+  stays a visitor), then `loginUserWithUserAttributes({userId, email})` and `setUserJwtProvider` for a fresh one; a sign-out or
+  expired session `logout()` then a visitor again. The launcher is VISIBLE on Home (above the tab bar and the ad strip,
+  `setLauncherRoom`), Profile and Help only (`launcherShownOn`, from the navigator's route); every "Chat with us" (Profile,
+  Help, Settings' email row, Notes' blocked/paused box) is `openMessenger()` (`present()`; the website's chat in a build
+  without it), and a push with `screen` "SupportChat" from the server's own chat opens it. Push `AdminSupport` (an admin: the
+  console's Support page) is unchanged. The server's own chat stays for older app builds.
   Home's one-time `components/WhatsNew` sheet (Android, never the first session or over another sheet, `lib/whatsNew`) shows
   transcribing from any app (Listen tile / floating button) and Find the key.
 - The publishing studio (console `/studio`, docs/ARRANGEME.md; `Application/Admin/Studio`, `AdminStudioController`,
