@@ -73,3 +73,15 @@
 - Liberation Serif (Debian's `fonts-liberation`, SIL Open Font License 1.1) and DejaVu Sans (`fonts-dejavu-core`, a
   free licence based on the Bitstream Vera licence): embedded in the PDFs as their text faces.
 - Used only for the admin console's publishing studio (docs/ARRANGEME.md); no user's transcription goes through them.
+
+## Salamander Grand Piano and MuseScore General — the rehearsal tracks' instruments
+
+- Piano: Salamander Grand Piano V3 by Alexander Holm (https://archive.org/details/SalamanderGrandPianoV3), licensed
+  under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/): 17 notes of its soft layer, mixed to mono, resampled
+  to 22 050 Hz, trimmed and level-matched by NoteFusion (`app/data/samples/piano/LICENSE.txt` says how), the same pack
+  the web and phone players use, stored as FLAC.
+- Saxophone, trumpet, violin, cello and guitar: rendered by NoteFusion from MuseScore_General.sf3
+  (https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/), MIT License; its text and acknowledgements are in
+  `app/data/samples/LICENSE-instruments.txt`.
+- How they are used: `app/pipeline/part_audio.py` plays them to make the rehearsal tracks and sheet playback sent on
+  WhatsApp as voice notes.

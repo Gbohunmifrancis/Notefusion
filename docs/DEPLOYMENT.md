@@ -837,7 +837,10 @@ outside it as the reminder template when set, else not at all.
 **Part tracks.** The carol pack's own rule decides (`CarolAccess`): Silent Night to anyone, every carol to Pro, a choir
 seat or the pack's owner. At most 10 tracks a number a day, and each message counts toward the hourly cap. The track is
 the web's: the part asked for loud with the others at 0.3 (or all four even), after a bar of clicks, in the book's key
-at full speed, Ogg Opus 32 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had no Opus encoder).
+at full speed, on the web's recorded soft piano (`server/app/data/samples`), or on sax, trumpet, violin, cello or guitar
+for Pro ("alto silent night on violin"), Ogg Opus 48 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had
+no Opus encoder). A sheet's playback is the same sound, and after each voice note the bot sends a "Hear it on…" list
+(instruments, slower, a part) that replays the sheet as tapped.
 
 ### 3.7 Write a song and practice grooves (ElevenLabs Music)
 
