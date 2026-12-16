@@ -58,6 +58,7 @@ Each opens with a short answer, then the detail. The full text of all of them is
 - [ScoreCloud alternative](https://notefusion.studio/compare/scorecloud-alternative)
 - [Sing2Notes alternative](https://notefusion.studio/compare/sing2notes-alternative)
 - [Melody Scanner alternative](https://notefusion.studio/compare/melody-scanner-alternative)
+- [Songscription alternative](https://notefusion.studio/compare/songscription-alternative)
 
 ## Elsewhere
 

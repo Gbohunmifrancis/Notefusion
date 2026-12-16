@@ -151,7 +151,7 @@ A: Yes. NoteFusion writes soprano, alto, tenor and bass under a tune on request,
 ## Tonic Solfa apps: which ones write movable-doh solfa?
 https://notefusion.studio/guides/tonic-solfa-apps
 
-Short answer: NoteFusion writes every transcription in movable-doh Tonic Solfa with the staff notation under it, from singing, humming, an uploaded song, a YouTube, Spotify or Apple Music link, or a photo of sheet music, in any browser and on Android. The other transcription apps compared below, Sing2Notes, Melody Scanner and ScoreCloud, are made for staff notation; their own listings don't mention Tonic Solfa (checked October 2026).
+Short answer: NoteFusion writes every transcription in movable-doh Tonic Solfa with the staff notation under it, from singing, humming, an uploaded song, a YouTube, Spotify or Apple Music link, or a photo of sheet music, in any browser and on Android. The other transcription apps compared below, Sing2Notes, Melody Scanner, ScoreCloud and Songscription, are made for staff notation; their own listings and websites don't mention Tonic Solfa (checked October and December 2026).
 
 What to look for
 Movable doh. An app that calls C “do” in every key is using fixed-do solfège, not Tonic Solfa. In Tonic Solfa, doh is the key note of the song.
@@ -166,8 +166,9 @@ NoteFusion | NoteFusion | Yes, movable doh, on every sheet | Voices, songs, hymn
 Sing2Notes | Klangio | Not in its listing | Turns a vocal recording into staff notation, from the microphone, a file or a YouTube link.
 Melody Scanner | Klangio | Not in its listing | Transcribes solo piano and flute, with violin and acoustic guitar in beta, from the microphone, YouTube or a file.
 ScoreCloud | DoReMIR | Not on its website | ScoreCloud Studio and Songwriter for Windows and Mac, and ScoreCloud Express for iPhone and iPad.
-What this table says of each other app comes from its own listing or website (Sing2Notes: Sing2Notes' Google Play and App Store listings; Melody Scanner: Melody Scanner's Google Play listing; ScoreCloud: scorecloud.com), as of October 2026, and may have changed since. None of them has anything to do with NoteFusion.
-Side by side, one at a time: NoteFusion and Sing2Notes (https://notefusion.studio/compare/sing2notes-alternative), NoteFusion and Melody Scanner (https://notefusion.studio/compare/melody-scanner-alternative), NoteFusion and ScoreCloud (https://notefusion.studio/compare/scorecloud-alternative).
+Songscription | Songscription | Not on its website | Turns a recording, a YouTube, Instagram or TikTok link, the microphone, or a photo or PDF of printed music into sheet music and MIDI.
+What this table says of each other app comes from its own listing or website (Sing2Notes: Sing2Notes' Google Play and App Store listings, as of October 2026; Melody Scanner: Melody Scanner's Google Play listing, as of October 2026; ScoreCloud: scorecloud.com, as of October 2026; Songscription: songscription.ai and its pricing page (plans updated 15 December 2026), as of 16 December 2026), and may have changed since. None of them has anything to do with NoteFusion.
+Side by side, one at a time: NoteFusion and Sing2Notes (https://notefusion.studio/compare/sing2notes-alternative), NoteFusion and Melody Scanner (https://notefusion.studio/compare/melody-scanner-alternative), NoteFusion and ScoreCloud (https://notefusion.studio/compare/scorecloud-alternative), NoteFusion and Songscription (https://notefusion.studio/compare/songscription-alternative).
 What NoteFusion writes
 Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.
 An app that writes a new song into solfa

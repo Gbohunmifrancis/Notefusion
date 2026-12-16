@@ -41,7 +41,9 @@ test("the apps guide names every app it compares, as its own listing has it, and
   const answer = /<section class="answer"[^>]*>[\s\S]*?<p>([\s\S]*?)<\/p>/.exec(html)[1];
   const named = [...answer.matchAll(/apps compared below, ([^,]+(?:, [^,]+)*?), are made/g)][0][1].split(/, | and /);
   assert.deepEqual([...named].sort(), COMPARISONS.map((c) => c.other).sort());
-  assert.match(html, /as of October 2026, and may have changed since/);
+  // Each app's facts with the day they were read: October 2026 for the first three, Songscription's in December.
+  assert.match(html, /ScoreCloud: scorecloud\.com, as of October 2026;/);
+  assert.match(html, /as of 16 December 2026\), and may have changed since/);
 });
 
 test("the guides are in the sitemap", () => {
