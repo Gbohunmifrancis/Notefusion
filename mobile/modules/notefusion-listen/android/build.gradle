@@ -18,7 +18,4 @@ dependencies {
   // The headless task that hands a take to JS (ListenTakeHeadlessService). Versioned by React Native's own
   // Gradle plugin, as expo's module takes it.
   implementation 'com.facebook.react:react-android'
-  // KeyDetectorTest (plain JVM, `testDebugUnitTest`): KeyDetector.kt against keyDetect.ts's shared vectors. Resolved only
-  // when unit tests run, never in a store build.
-  testImplementation 'junit:junit:4.13.2'
 }

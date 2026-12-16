@@ -11,18 +11,6 @@
   <string name="nf_listen_title">Listening for the key…</string>
   <string name="nf_listen_body">Play the music out loud</string>
   <string name="nf_listen_stop">Stop</string>
-  <!-- Find the key with the app closed (the widget, the tile, the Listen notice). -->
-  <string name="nf_key_title">Doh is %1$s · %2$s</string>
-  <string name="nf_key_still">Still listening — tap to open, Stop to end</string>
-  <string name="nf_key_cant_hear">Can’t hear anything — play the music out loud</string>
-  <string name="nf_key_ended_limit">Stopped listening after 2 minutes. Tap Find the key to listen again.</string>
-  <string name="nf_key_ended_quiet">The music went quiet, so NoteFusion stopped listening.</string>
-  <string name="nf_key_none_title">No key found</string>
-  <string name="nf_key_none_body">NoteFusion couldn’t hear the music. Play it out loud and tap Find the key again.</string>
-  <string name="nf_key_take_busy">NoteFusion is listening for a take. Stop it first.</string>
-  <string name="nf_widget_listening">Listening… tap to stop</string>
-  <string name="nf_tile_listening">Listening…</string>
-  <string name="nf_tile_live">Doh is %1$s</string>
 
   <!-- Listen from anywhere (boards r-listen R1–R3). -->
   <string name="nf_anywhere_channel">Listen from anywhere</string>

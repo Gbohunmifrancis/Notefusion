@@ -108,16 +108,13 @@ class NotefusionListenModule : Module() {
     }
 
     OnDestroy {
-      // JS is gone, so nothing could read the buffers of the app's own session: it stops rather than listen for
-      // nothing. A session a shortcut started (the widget, the tile, the notice) finds the key without JS and goes on.
+      // JS is gone, so nothing could read the buffers: stop rather than listen for nothing.
       KeyListenerService.listener = null
-      KeyListenerService.stopIfApps()
+      KeyListenerService.stop()
     }
 
     AsyncFunction("start") { promise: Promise ->
       if (KeyListenerService.isRunning()) {
-        // A session the widget, tile or notice started becomes the screen's (useKeyListener asks on mount).
-        KeyListenerService.adopt()
         promise.resolve(null)
         return@AsyncFunction
       }
@@ -166,8 +163,6 @@ class NotefusionListenModule : Module() {
     }
 
     Function("setLastKey") { key: String, doh: String ->
-      // A shortcut's session writes its own key; the screen's detector, started later, may briefly disagree.
-      if (KeyListenerService.isShortcutSession()) return@Function
       ShortcutState.setLastKey(context, key, doh)
       ListenWidgetProvider.refreshAll(context)
     }

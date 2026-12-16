@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -23,22 +22,15 @@ import androidx.core.content.ContextCompat
 /**
  * The microphone foreground service behind "Find the key".
  *
- * It owns one `AudioRecord` (16 kHz mono float) on a capture thread. Every ~250 ms chunk goes through its own
- * `KeyDetector` (a port of keyDetect.ts) and on to the module, which forwards it to JS while the app is alive. It never
- * asks for audio focus, so Spotify or YouTube keep playing out loud, which is the whole point.
- *
- * Two kinds of session, one service:
- * - **The app's** (the Listen screen's Start, `start`): JS reads the buffers and writes the notification, tile and
- *   widget as before; it ends with the screen, the app swiped away or the JS module going.
- * - **A shortcut's** (the widget, the Find the key tile, the Listen notice's Find the key, through
- *   `KeyListenActivity`, `startFromShortcut`): no JS needed. The service's own detector writes the notification
- *   ("Doh is G · G major"), the tile and the widget, at most once a second and only on a change, ignores what JS says
- *   meanwhile, and stops by itself after `SHORTCUT_LIMIT_MS` or `SHORTCUT_QUIET_MS` with nothing heard, leaving the
- *   last key on the widget and tile and, when it found one, a quiet note in the shade.
+ * It owns one `AudioRecord` (16 kHz mono float) on a capture thread and hands ~250 ms chunks to the
+ * module, which forwards them to JS — the key itself is worked out in TypeScript so the solfa engine
+ * stays in one place. It never asks for audio focus, so Spotify or YouTube keep playing out loud, which
+ * is the whole point. The ongoing notification is what the system requires of a microphone service;
+ * JS rewrites its text ("Doh is G · G major") as the key settles.
  *
  * Android 14+ only lets a microphone service start while the app has a visible activity, and refuses
  * with ForegroundServiceStartNotAllowedException / SecurityException otherwise — that is caught here
- * and reported as a plain error code rather than a crash.
+ * and reported to JS as a plain error code rather than a crash.
  */
 class KeyListenerService : Service() {
   interface Listener {
@@ -53,21 +45,6 @@ class KeyListenerService : Service() {
   @Volatile private var capturing = false
   private var recordingCallback: AudioManager.AudioRecordingCallback? = null
 
-  /** A shortcut's session: the service, not JS, writes the notification, tile and widget, and ends it by itself. */
-  @Volatile private var fromShortcut = false
-  /** Touched by the capture thread only (reset before it starts). */
-  private val detector = KeyDetector(SAMPLE_RATE)
-  private var startedAt = 0L
-  private var heardAt = 0L
-  /** The words last shown (key name, or null while none; and whether anything is heard), and when. */
-  @Volatile private var shownKey: KeyEstimate? = null
-  @Volatile private var shownHearing = true
-  @Volatile private var publishedName: String? = null
-  @Volatile private var publishedHearing = true
-  @Volatile private var publishedAt = 0L
-  @Volatile private var publishQueued = false
-  @Volatile private var ending = false
-
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
@@ -79,13 +56,6 @@ class KeyListenerService : Service() {
     if (intent?.action == ACTION_STOP) {
       shutdown("notification")
       return START_NOT_STICKY
-    }
-
-    // A shortcut asks for its own session; one already running (the app's or a shortcut's) stays what it is.
-    if (!capturing) {
-      fromShortcut = intent?.getBooleanExtra(EXTRA_SHORTCUT, false) == true
-      title = getString(R.string.nf_listen_title)
-      body = getString(R.string.nf_listen_body)
     }
 
     ensureChannel()
@@ -104,14 +74,12 @@ class KeyListenerService : Service() {
       // the system refuses the start outright. Both are the same "not now" to JS. Reported, never thrown.
       val notAllowed = e is SecurityException ||
         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is android.app.ForegroundServiceStartNotAllowedException)
-      val code = if (notAllowed) "E_NOT_ALLOWED" else "E_START_FAILED"
-      listener?.onStatus(false, "error", code, e.message)
-      settleShortcut(false)
+      listener?.onStatus(false, "error", if (notAllowed) "E_NOT_ALLOWED" else "E_START_FAILED", e.message)
       stopSelf()
       return START_NOT_STICKY
     }
 
-    if (!capturing) startCapture() else settleShortcut(true)
+    if (!capturing) startCapture()
     return START_NOT_STICKY
   }
 
@@ -164,30 +132,16 @@ class KeyListenerService : Service() {
 
     record = recorder
     capturing = true
-    detector.reset()
-    startedAt = SystemClock.elapsedRealtime()
-    heardAt = startedAt
-    shownKey = null
-    shownHearing = true
-    publishedName = null
-    publishedHearing = true
-    publishedAt = 0L
-    ending = false
-    runCatching { getSystemService(NotificationManager::class.java)?.cancel(ENDED_ID) }
     ShortcutState.setListening(this, true)
     listener?.onStatus(true, "started")
-    settleShortcut(true)
 
     thread = Thread({
       val buf = FloatArray(chunk)
       var broken = false
       while (capturing) {
         val n = recorder.read(buf, 0, chunk, AudioRecord.READ_BLOCKING)
-        if (n > 0) {
-          val samples = if (n == chunk) buf.copyOf() else buf.copyOf(n)
-          heard(detector.push(samples))
-          listener?.onBuffer(samples, SAMPLE_RATE)
-        } else if (n < 0) {
+        if (n > 0) listener?.onBuffer(if (n == chunk) buf.copyOf() else buf.copyOf(n), SAMPLE_RATE)
+        else if (n < 0) {
           // ERROR_* — the mic went away under us. A stop() from shutdown() also ends the read, but
           // then `capturing` is already false and nothing is reported twice.
           broken = capturing
@@ -210,86 +164,7 @@ class KeyListenerService : Service() {
 
   private fun fail(code: String, message: String?) {
     listener?.onStatus(false, "error", code, message)
-    settleShortcut(false)
     stopSelf()
-  }
-
-  // ── The key, with no JS (a shortcut's session) ────────────────────────────
-
-  /** On the capture thread, after every chunk. Cheap: compares, and posts to the main thread only on a change. */
-  private fun heard(status: KeyStatus) {
-    val now = SystemClock.elapsedRealtime()
-    if (status.hearing) heardAt = now
-    if (!fromShortcut) return
-    val stable = status.stable
-    if (stable != null) shownKey = stable
-    if (shownHearing != status.hearing) shownHearing = status.hearing
-    if (ending) return
-    when {
-      now - startedAt >= SHORTCUT_LIMIT_MS -> endShortcut(R.string.nf_key_ended_limit)
-      now - heardAt >= SHORTCUT_QUIET_MS -> endShortcut(R.string.nf_key_ended_quiet)
-      else -> schedulePublish(now)
-    }
-  }
-
-  private fun endShortcut(why: Int) {
-    ending = true
-    main.post {
-      if (!capturing || !fromShortcut) return@post
-      val key = shownKey
-      shutdown("stopped")
-      ended(key, why)
-    }
-  }
-
-  /** At most once a second, and only when the words would change. */
-  private fun schedulePublish(now: Long) {
-    val name = shownKey?.let { KeyNames.keyName(it) }
-    if (name == publishedName && shownHearing == publishedHearing) return
-    if (publishQueued) return
-    publishQueued = true
-    main.postDelayed({
-      publishQueued = false
-      publish()
-    }, (PUBLISH_EVERY_MS - (now - publishedAt)).coerceAtLeast(0L))
-  }
-
-  /** On the main thread: the notification, the tile and the widget say what the detector hears now. */
-  private fun publish() {
-    if (!capturing || !fromShortcut) return
-    val key = shownKey
-    val name = key?.let { KeyNames.keyName(it) }
-    val hearing = shownHearing
-    publishedAt = SystemClock.elapsedRealtime()
-    val keyChanged = name != publishedName
-    publishedName = name
-    publishedHearing = hearing
-    title = if (key != null) getString(R.string.nf_key_title, KeyNames.doh(key), name) else getString(R.string.nf_listen_title)
-    body = getString(if (hearing) (if (key != null) R.string.nf_key_still else R.string.nf_listen_body) else R.string.nf_key_cant_hear)
-    runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(title, body)) }
-    if (keyChanged && key != null && name != null) {
-      ShortcutState.setLastKey(this, name, KeyNames.doh(key))
-      ListenWidgetProvider.refreshAll(this)
-      ShortcutState.refreshTile(this)
-    }
-  }
-
-  /** A shortcut's session that ended by itself: what it found, quietly, for someone in another app. */
-  private fun ended(key: KeyEstimate?, why: Int) {
-    val manager = getSystemService(NotificationManager::class.java) ?: return
-    val n = NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(R.drawable.nf_tile_icon)
-      .setContentTitle(
-        if (key != null) getString(R.string.nf_key_title, KeyNames.doh(key), KeyNames.keyName(key))
-        else getString(R.string.nf_key_none_title)
-      )
-      .setContentText(getString(if (key != null) why else R.string.nf_key_none_body))
-      .setAutoCancel(true)
-      .setSilent(true)
-      .setTimeoutAfter(ENDED_TIMEOUT_MS)
-      .setContentIntent(ListenLink.pendingIntent(this, "notification", 3))
-      .build()
-    runCatching { manager.notify(ENDED_ID, n) }
   }
 
   /**
@@ -312,19 +187,14 @@ class KeyListenerService : Service() {
     recordingCallback = null
     thread = null
     ShortcutState.setListening(this, false)
-    fromShortcut = false
-    publishQueued = false
     if (wasCapturing) listener?.onStatus(false, reason, code, message)
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
 
-  /**
-   * The user swiped the app away: an app's session has no JS left to read the buffers, so it stops rather than listen
-   * for nothing. A shortcut's needs no JS and goes on.
-   */
+  /** The user swiped the app away: no JS is left to read the buffers, so stop rather than listen for nothing. */
   override fun onTaskRemoved(rootIntent: Intent?) {
-    if (!fromShortcut) shutdown("stopped")
+    shutdown("stopped")
     super.onTaskRemoved(rootIntent)
   }
 
@@ -372,9 +242,8 @@ class KeyListenerService : Service() {
       )
       .build()
 
-  /** Rewrites the ongoing notification in place (same id, alert once), e.g. "Doh is G · G major". JS's, so not in a shortcut's session. */
+  /** Rewrites the ongoing notification in place (same id, alert once), e.g. "Doh is G · G major". */
   fun updateNotification(newTitle: String, newBody: String) {
-    if (fromShortcut) return
     title = newTitle
     body = newBody
     if (!capturing) return
@@ -384,18 +253,8 @@ class KeyListenerService : Service() {
   companion object {
     const val ACTION_STOP = "expo.modules.notefusionlisten.STOP"
     const val SAMPLE_RATE = 16000
-    private const val EXTRA_SHORTCUT = "expo.modules.notefusionlisten.KEY_SHORTCUT"
     private const val CHANNEL_ID = "key_listener"
     private const val NOTIFICATION_ID = 7201
-    /** The note a shortcut's session leaves when it ends by itself. */
-    private const val ENDED_ID = 7205
-    private const val ENDED_TIMEOUT_MS = 6L * 60 * 60 * 1000
-
-    /** A shortcut's session: a quick look at what is playing, ended by itself after two minutes… */
-    const val SHORTCUT_LIMIT_MS = 2L * 60 * 1000
-    /** …or this long with nothing above the silence floor (from the start too: nothing playing). */
-    const val SHORTCUT_QUIET_MS = 30L * 1000
-    private const val PUBLISH_EVERY_MS = 1_000L
 
     /** Set by the module while JS is alive; the service talks to nobody else. */
     @Volatile var listener: Listener? = null
@@ -404,52 +263,17 @@ class KeyListenerService : Service() {
     private var title = "Listening for the key…"
     private var body = "Play the music out loud"
 
-    /** Told once whether a shortcut's start reached capture (KeyListenActivity waits on it before it leaves). */
-    @Volatile var shortcutStartWatcher: ((Boolean) -> Unit)? = null
-
     fun isRunning(): Boolean = instance?.capturing == true
 
-    /** Running, and a shortcut's: what JS says about the key is not shown. */
-    fun isShortcutSession(): Boolean = instance?.let { it.capturing && it.fromShortcut } == true
-
-    /** The app's session: the Listen screen's Start. */
     fun start(context: Context) {
+      title = context.getString(R.string.nf_listen_title)
+      body = context.getString(R.string.nf_listen_body)
       ContextCompat.startForegroundService(context, Intent(context, KeyListenerService::class.java))
-    }
-
-    /** A shortcut's session; from an activity in front (KeyListenActivity), as Android 14+ asks of a microphone service. */
-    fun startFromShortcut(context: Context) {
-      ContextCompat.startForegroundService(
-        context,
-        Intent(context, KeyListenerService::class.java).putExtra(EXTRA_SHORTCUT, true)
-      )
-    }
-
-    private fun settleShortcut(started: Boolean) {
-      val watcher = shortcutStartWatcher ?: return
-      shortcutStartWatcher = null
-      watcher(started)
     }
 
     /** Direct call rather than a second startService: a background app may not start services. */
     fun stop(): Boolean {
       val s = instance ?: return false
-      s.shutdown("stopped")
-      return true
-    }
-
-    /**
-     * The Listen screen took over a shortcut's session (opened from its notification): from now on it is the app's,
-     * written by JS and ended with the screen, never by the shortcut's two minutes.
-     */
-    fun adopt() {
-      instance?.fromShortcut = false
-    }
-
-    /** The JS module is going: its own session stops with it (nothing could read the buffers); a shortcut's goes on. */
-    fun stopIfApps(): Boolean {
-      val s = instance ?: return false
-      if (s.fromShortcut) return false
       s.shutdown("stopped")
       return true
     }

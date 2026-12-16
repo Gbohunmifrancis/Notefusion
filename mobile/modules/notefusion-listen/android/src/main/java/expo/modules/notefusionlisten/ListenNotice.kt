@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 /**
  * Listen from anywhere's notifications, in one place:
  *
- * - The **Listen notice** (Pro, its switch on): a plain notification with Listen, Find the key and Hide, posted by nothing that keeps
+ * - The **Listen notice** (Pro, its switch on): a plain notification with Listen and Hide, posted by nothing that keeps
  *   running. It can be swiped away like any other and stays away until the app is next opened; Hide turns it off. No
  *   service waits behind it, so it costs nothing while it sits there. When the floating button is on, the button's
  *   service carries the same notice as its own (the same id), since a service has to show one.
@@ -86,7 +86,7 @@ internal object ListenNotice {
     else PendingIntent.getService(context, 22, i, flags())
   }
 
-  /** The Listen notice: swipeable, silent, with Listen, Find the key and Hide. `ongoing` only when a service must show it. */
+  /** The Listen notice: swipeable, silent, with Listen and Hide. `ongoing` only when a service must show it. */
   fun listenNotice(context: Context, ongoing: Boolean): Notification {
     ensureChannels(context)
     return NotificationCompat.Builder(context, CHANNEL_ANYWHERE)
@@ -100,8 +100,6 @@ internal object ListenNotice {
       .setShowWhen(false)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .addAction(0, context.getString(R.string.nf_anywhere_listen), listenAction(context))
-      // The key of what is playing, with the app closed (KeyListenActivity; tapped while listening, it stops).
-      .addAction(0, context.getString(R.string.nf_tile_label), KeyListenActivity.pendingIntent(context, "notification", 33))
       .addAction(0, context.getString(R.string.nf_anywhere_hide), receiver(context, ListenNoticeReceiver.ACTION_HIDE, 26))
       .setDeleteIntent(receiver(context, ListenNoticeReceiver.ACTION_DISMISSED, 27))
       .apply { openApp(context)?.let { setContentIntent(it) } }

@@ -15,7 +15,7 @@
       android:exported="false"
       android:foregroundServiceType="microphone" />
 
-    <!-- Quick Settings tile: pull down the shade, tap "Find the key" (again to stop). -->
+    <!-- Quick Settings tile: pull down the shade, tap "Find the key". -->
     <service
       android:name="expo.modules.notefusionlisten.ListenTileService"
       android:exported="true"
@@ -25,10 +25,10 @@
       <intent-filter>
         <action android:name="android.service.quicksettings.action.QS_TILE" />
       </intent-filter>
-      <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+      <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
     </service>
 
-    <!-- Home-screen widget: one big "Tap to find the key" button (with the app closed) + the key found. -->
+    <!-- Home-screen widget: one big "Tap to find the key" button + the last key found. -->
     <receiver
       android:name="expo.modules.notefusionlisten.ListenWidgetProvider"
       android:exported="false"
@@ -77,17 +77,6 @@
     <!-- In front for the moment a take starts (the tile; Android's consent for the phone's sound), then gone. -->
     <activity
       android:name="expo.modules.notefusionlisten.ListenTakeActivity"
-      android:exported="false"
-      android:excludeFromRecents="true"
-      android:launchMode="singleTask"
-      android:noHistory="true"
-      android:taskAffinity=""
-      android:theme="@style/NfListenTranslucent" />
-
-    <!-- Find the key with the app closed (the widget, the tile, the Listen notice): in front while the microphone service
-         starts, then gone. -->
-    <activity
-      android:name="expo.modules.notefusionlisten.KeyListenActivity"
       android:exported="false"
       android:excludeFromRecents="true"
       android:launchMode="singleTask"
