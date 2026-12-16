@@ -8,6 +8,7 @@ import { Card } from "../components/Card";
 import { Touchable } from "../components/Touchable";
 import { fonts, spacing, typography, type Palette } from "../design/theme";
 import { useFeedback } from "../lib/feedback";
+import { openMessenger } from "../lib/intercom";
 import { useColors, useThemedStyles } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
 
@@ -45,7 +46,7 @@ const FAQ: { q: string; a: string }[] = [
 
 /**
  * HelpScreen — the FAQ behind Profile's "Help & support" row: answers to the questions the transcription flow
- * raises, and "Chat with us" (live support, answered by a person from the admin console) for anything else.
+ * raises, and "Chat with us" (Intercom's Messenger, `lib/intercom`) for anything else.
  */
 export function HelpScreen({ navigation }: Props) {
   const colors = useColors();
@@ -91,7 +92,7 @@ export function HelpScreen({ navigation }: Props) {
       <Card style={styles.card}>
         <Text style={styles.question}>Something not answered here?</Text>
         <Text style={styles.answer}>Chat with a person from NoteFusion, or send us feedback on how a transcription went.</Text>
-        <Button label="Chat with us" icon="chat" onPress={() => navigation.navigate("SupportChat")} />
+        <Button label="Chat with us" icon="chat" onPress={openMessenger} />
         <Button label="Send feedback" icon="feedback" variant="secondary" onPress={() => openFeedback("Help")} />
       </Card>
 

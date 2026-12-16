@@ -83,7 +83,7 @@ test("anything else is ignored, including names off the object's prototype", () 
   }
 });
 
-test("a support answer opens the chat; a customer's message opens the console's Support page, for an admin", () => {
-  assert.deepEqual(notificationTarget("SupportChat"), { kind: "route", route: "SupportChat" });
+test("a support answer opens Intercom's Messenger; a customer's message opens the console's Support page, for an admin", () => {
+  assert.deepEqual(notificationTarget("SupportChat"), { kind: "messenger" });
   assert.deepEqual(notificationTarget("AdminSupport", { isAdmin: true }), { kind: "console", path: "/support" });
 });

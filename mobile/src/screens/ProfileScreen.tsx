@@ -28,6 +28,7 @@ import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { useMusicHome } from "../lib/musicHome";
 import { Icon } from "../components/Icon";
 import { fonts, radii, spacing, type Palette } from "../design/theme";
+import { openMessenger } from "../lib/intercom";
 import { useColors, useThemedStyles } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
 
@@ -294,7 +295,7 @@ export function ProfileScreen() {
           chevron
           onPress={() => nav.navigate("Settings")}
         />
-        <Row icon="chat" label="Chat with us" chevron onPress={() => nav.navigate("SupportChat")} />
+        <Row icon="chat" label="Chat with us" chevron onPress={openMessenger} />
         <Row icon="help" label="Help & support" chevron onPress={() => nav.navigate("Help")} />
         <Row
           icon="feedback"

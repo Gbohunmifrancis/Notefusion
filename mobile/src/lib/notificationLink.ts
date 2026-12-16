@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { appApi, transcriptionsApi } from '../api/endpoints';
 import { openConsole } from './adminConsole';
+import { openMessenger } from './intercom';
 import { safeReason, toApiError } from '../api/client';
 import { openStoreListing } from './appUpdate';
 import { showDialog } from './dialog';
@@ -127,6 +128,7 @@ function openScreen(screen: string, opts: { isAdmin: boolean; paymentId?: string
   const target = notificationTarget(screen, opts);
   if (!target) return;
   if (target.kind === 'chat') void Linking.openURL(target.url).catch(() => undefined);
+  else if (target.kind === 'messenger') openMessenger();
   else if (target.kind === 'store') void openStoreListing();
   else if (target.kind === 'console') openConsole(target.path);
   else if (target.kind === 'tab') navigationRef.navigate('Tabs', { screen: target.tab });

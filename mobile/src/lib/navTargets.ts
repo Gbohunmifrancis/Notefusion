@@ -26,7 +26,7 @@ export const ADMIN_TAB_ORDER = ["Overview", "Payments", "Users", "Health", "More
 export type AdminTabName = (typeof ADMIN_TAB_ORDER)[number];
 
 /** Root-stack routes a notification may open directly. */
-type PushedRoute = Extract<keyof RootStackParams, "Upgrade" | "SupportChat">;
+type PushedRoute = Extract<keyof RootStackParams, "Upgrade">;
 
 export type NavTarget =
   /** Switch to a tab: `navigate('Tabs', { screen })`, since a tab is nested in the root stack. */
@@ -45,7 +45,9 @@ export type NavTarget =
   /** A web console page, opened in the in-app browser (`lib/adminConsole`). Resolves for an admin only. */
   | { kind: "console"; path: string }
   /** Not a screen: a WhatsApp chat (a wa.me link only), opened in WhatsApp. */
-  | { kind: "chat"; url: string };
+  | { kind: "chat"; url: string }
+  /** Not a screen: the support chat, Intercom's Messenger (`lib/intercom` `openMessenger`). */
+  | { kind: "messenger" };
 
 type Entry = {
   admin?: boolean;
@@ -89,8 +91,11 @@ const NOTIFICATION_TARGETS: Record<string, Entry> = {
   },
   /** The same, for several people at once: the Users list. */
   AdminUsers: { admin: true, target: () => ({ kind: "admin", tab: "Users" }) },
-  /** Live support's answer to this person (`ReplySupportCommand`): their chat. */
-  SupportChat: { target: () => ({ kind: "route", route: "SupportChat" }) },
+  /**
+   * Live support's answer to this person (`ReplySupportCommand`, the server's own chat, kept for older builds): the
+   * phone's chat is now Intercom's Messenger, so it opens that.
+   */
+  SupportChat: { target: () => ({ kind: "messenger" }) },
   /** A customer wrote to support (`SendSupportMessageCommand`): the console's Support page. */
   AdminSupport: { admin: true, target: () => ({ kind: "console", path: "/support" }) },
   /** `NotifyAppUpdateCommand`. */

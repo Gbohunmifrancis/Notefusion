@@ -2451,32 +2451,12 @@ export interface AppEventsResult {
   accepted: number;
 }
 
-// ── Live support (C# Application/Support) ─────────────────────────────────────────────────────────────────────────
+// ── Support chat: Intercom's Messenger (C# Application/Support/IntercomIdentity) ──────────────────────────────────
 
-/** C# `SupportMessageDto`. */
-export interface SupportMessage {
-  id: string;
-  fromAdmin: boolean;
-  adminName: string | null;
-  body: string;
-  createdAtUtc: string;
-  /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
-  automatic?: boolean;
-  /** C# `SupportPictureDto`: the picture it carries (`/api/support/pictures/{id}`), when it has one; `body` may then be "". */
-  picture?: { width: number; height: number } | null;
-  /** The other side has read it: for the customer's own, someone from the team has opened the thread since. */
-  seen?: boolean;
-}
-
-/** C# `SupportThreadDto`: `conversationId` is null until the first message. */
-export interface SupportThread {
-  conversationId: string | null;
-  closed: boolean;
-  messages: SupportMessage[];
-  /** Someone from the team used the console in the last few minutes. */
-  teamOnline?: boolean;
-  /** The last time anyone from the team did; null before the first. */
-  teamLastSeenAtUtc?: string | null;
+/** C# `IntercomIdentityDto`: the Messenger's signed token for this account, both null while the server has no secret. */
+export interface IntercomIdentity {
+  jwt: string | null;
+  expiresAtUtc: string | null;
 }
 
 // ── Notes, the in-app assistant (C# Application/Assistant/AssistantDtos.cs) ─────────────────────────────────────────

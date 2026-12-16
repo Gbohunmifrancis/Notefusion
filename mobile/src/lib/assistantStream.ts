@@ -4,7 +4,7 @@ import { SseParser } from "./sse";
 import { CONVERSATION_READ_MS, WATCHDOG_MS, afterConversationStream } from "./streamPolicy";
 
 /**
- * A Notes conversation told rather than asked, as the support chat is (`SupportChatScreen`): the API streams `turn`
+ * A Notes conversation told rather than asked (the old in-app support chat worked so too): the API streams `turn`
  * when one of the conversation's turns starts, moves on or ends (`GET /api/assistant/conversations/{id}/events`, a ping
  * every 20 s, closed after ten minutes), and `onTurn` is called to read the thread then. Also on `ready`, once the
  * stream is listening, so nothing that changed before it is missed: that is the one read on opening, and on coming
@@ -14,7 +14,7 @@ import { CONVERSATION_READ_MS, WATCHDOG_MS, afterConversationStream } from "./st
  * `ready`, or failure, reads the thread once). A stream the server closed after its ten minutes is opened again at once;
  * one that will not open (404 while Notes is off, 429 `JOB_STREAMS_FULL`, no answer, a 200 that ends as it opens) or
  * goes silent past two pings (`WATCHDOG_MS`) gives way to a read at once and every 15 s until the app next comes forward
- * (`streamPolicy.afterConversationStream`). XMLHttpRequest, as `lib/jobStream` and the support chat read theirs: React
+ * (`streamPolicy.afterConversationStream`). XMLHttpRequest, as `lib/jobStream` reads its own: React
  * Native's fetch cannot stream.
  *
  * Returns the function that stops it all. `onTurn` should not throw (its read catches its own failures); one that does

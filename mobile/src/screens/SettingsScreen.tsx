@@ -45,6 +45,7 @@ import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
 import type { MyProfile, SecurityCodes } from "../api/types";
 import { fonts, spacing, type Palette } from "../design/theme";
+import { openMessenger } from "../lib/intercom";
 import { useTheme, useThemedStyles, type ThemePreference } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
 
@@ -436,7 +437,7 @@ export function SettingsScreen({ navigation }: Props) {
           value={user?.email}
           hint="To change it, chat with us"
           chevron
-          onPress={() => navigation.navigate("SupportChat")}
+          onPress={openMessenger}
           accessibilityLabel={
             google
               ? `Email, ${user?.email}, signs in with Google. To change it, chat with us`

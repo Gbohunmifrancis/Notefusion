@@ -1,6 +1,6 @@
 /**
  * How tall the banner strip above the tab bar is right now (0 when none shows), so Home, Library and Hymns leave that
- * much more room under their content and the Home support bubble stands above it: the strip never covers a line.
+ * much more room under their content and Intercom's launcher on Home stands above it: the strip never covers a line.
  */
 import { useSyncExternalStore } from "react";
 

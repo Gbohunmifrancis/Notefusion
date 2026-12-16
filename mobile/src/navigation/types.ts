@@ -170,8 +170,6 @@ export type RootStackParams = {
    */
   Profile: undefined;
   Help: undefined;
-  /** Live support: the account's thread, answered from the admin console; a support push opens it. */
-  SupportChat: undefined;
   /**
    * Notes, the music assistant (shown only while `GET /api/assistant` answers 200, lib/assistantAvailable): the
    * conversations and a new one from Profile (no params); a new one about a saved sheet from Result › More (`sheetId`);
