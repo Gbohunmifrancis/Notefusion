@@ -13,7 +13,7 @@ import { rating } from "../lib/rating";
 import { useSubscription } from "../lib/subscription";
 import { meApi, referralApi } from "../api/endpoints";
 import type { ReferralStatus } from "../api/types";
-import { referralShareMessage, referralStatusLines } from "../lib/referralCode";
+import { referralInviteRows, referralShareMessage, referralStatusLines } from "../lib/referralCode";
 import { logAppEvent } from "../lib/appEvents";
 import { toApiError } from "../api/client";
 import { pickProfileImage } from "../lib/imagePicker";
@@ -28,8 +28,12 @@ import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { useMusicHome } from "../lib/musicHome";
 import { Icon } from "../components/Icon";
 import { fonts, radii, spacing, type Palette } from "../design/theme";
+import { openMessenger } from "../lib/intercom";
 import { useColors, useThemedStyles } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
+
+/** The invites Profile lists before "See all": the newest few. */
+const INVITES_SHOWN = 5;
 
 /**
  * Profile — the account, and only the account (board a-core/04), pushed from the avatar at the top right of
@@ -61,6 +65,8 @@ export function ProfileScreen() {
   const [notifications, setNotifications] = useState<"On" | "Off" | null>(null);
   /** The referral status: the code, the invite link and the rewards so far. Null while it has not loaded. */
   const [referral, setReferral] = useState<ReferralStatus | null>(null);
+  /** Every invite listed, or only the newest few (a long list would push the rest of Profile off the screen). */
+  const [allInvites, setAllInvites] = useState(false);
 
   // Re-read on focus: the push switch and the phone's permission change on Notifications and in the phone's settings.
   useFocusEffect(
@@ -190,6 +196,9 @@ export function ProfileScreen() {
 
   /** The referral row's second line: who joined and counted, the next free week, and the choir's month. */
   const referralHint = referral ? referralStatusLines(referral).join(" ") : undefined;
+  /** The people invited, one by one: first name, where they stand, and the server's sentence why. */
+  const inviteRows = referralInviteRows(referral);
+  const shownInvites = allInvites ? inviteRows : inviteRows.slice(0, INVITES_SHOWN);
 
   return (
     <Screen
@@ -262,6 +271,20 @@ export function ProfileScreen() {
             chevron
             onPress={() => void shareReferral()}
           />
+          {shownInvites.map((r, i) => (
+            <Row
+              key={`${r.name}-${r.joined}-${i}`}
+              label={r.name}
+              value={r.label}
+              hint={[r.joined, r.reason].filter(Boolean).join(" · ")}
+            />
+          ))}
+          {inviteRows.length > INVITES_SHOWN ? (
+            <Row
+              label={allInvites ? "Show fewer" : `See all ${inviteRows.length} people`}
+              onPress={() => setAllInvites(!allInvites)}
+            />
+          ) : null}
         </Group>
       ) : null}
 
@@ -294,7 +317,7 @@ export function ProfileScreen() {
           chevron
           onPress={() => nav.navigate("Settings")}
         />
-        <Row icon="chat" label="Chat with us" chevron onPress={() => nav.navigate("SupportChat")} />
+        <Row icon="chat" label="Chat with us" chevron onPress={openMessenger} />
         <Row icon="help" label="Help & support" chevron onPress={() => nav.navigate("Help")} />
         <Row
           icon="feedback"

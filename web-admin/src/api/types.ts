@@ -2246,6 +2246,8 @@ export interface EngineFeedback {
     tempoChanged: number;
     notesEdited: number;
     hymnTaken: number;
+    /** The same notes, all moved: the owner moved the bar line (Move the bar line). */
+    barLineMoved?: number;
   };
   settings: EngineSetting[];
 }

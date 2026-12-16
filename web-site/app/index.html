@@ -30,7 +30,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=61">
+<link rel="stylesheet" href="/assets/app.css?v=62">
 <link rel="stylesheet" href="/assets/night.css?v=26">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 <link rel="stylesheet" href="/assets/news-card.css?v=1">
@@ -810,6 +810,7 @@
         <button class="act" type="button" data-tool="save-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-save"/></svg><span>Save &amp; share</span></button>
         <button class="act" type="button" data-tool="downloads-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg><span>Download</span></button>
         <button class="act" type="button" data-tool="transpose-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span>Transpose</span></button>
+        <button class="act" type="button" data-tool="barline-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-clock"/></svg><span>Bar lines</span></button>
         <button class="act act-pro" type="button" data-tool="trim-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg><span>Trim recording</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act act-pro" type="button" data-tool="groove-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg><span>Practice groove</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="lyrics-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg><span>Add lyrics</span></button>
@@ -979,6 +980,23 @@
         </div>
         <p class="bk-line hidden" id="tr-backing-note"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-disc"/></svg><span>The song’s backing can’t move with it, so it will be off until you move it back.</span></p>
         <table class="ranges" id="ranges"></table>
+      </div>
+
+      <!-- Move the bar line (assets/bar-line.js): where bar 1 starts and the beats in a bar. Free for everyone: no note
+           changes, every note moves by the same beats, and the solfa, the staff and the PDF are barred again from them
+           (app.js moveBarLine; a saved or filed sheet keeps it, PUT /api/library/{id}/bar-line). -->
+      <div class="section" id="barline-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-clock"/></svg>Move the bar line</h2>
+        <p class="card-lead">The notes stay as they are. Move where bar 1 starts, or change the beats in a bar, and the solfa, the staff and the PDF are barred again.</p>
+        <p class="bl-now" id="bl-now" aria-live="polite"></p>
+        <div class="bl-moves" role="group" aria-label="Move the bar line">
+          <button class="btn btn-ghost" type="button" data-later="-1">1 beat earlier</button>
+          <button class="btn btn-ghost" type="button" data-later="1">1 beat later</button>
+          <button class="btn btn-ghost" type="button" data-later="-0.5">½ beat earlier</button>
+          <button class="btn btn-ghost" type="button" data-later="0.5">½ beat later</button>
+        </div>
+        <p class="bl-label">Beats in a bar</p>
+        <div class="bl-meters" id="bl-meters" role="group" aria-label="Time signature"></div>
       </div>
 
       <!-- A correction typed in words (assets/sheet-edit.js), the staff written again from the notes (assets/musicxml.js). -->
@@ -1324,6 +1342,9 @@
                 <p class="small muted" style="margin:6px 0 0">Your code <strong id="referral-invite-code"></strong> · <button class="btn-link small" id="referral-invite-share" type="button">Share on WhatsApp</button></p>
                 <p class="lrow-note" id="referral-note" style="margin:8px 0 0"></p>
               </div>
+              <div class="lrow lrow-block hidden" id="referral-invites-row">
+                <ul class="referral-invites" id="referral-invites" aria-label="People you invited"></ul>
+              </div>
             </div>
           </section>
 
@@ -1546,7 +1567,7 @@
 <script src="/assets/choir.js?v=13" defer></script>
 <script src="/assets/groove.js?v=2" defer></script>
 <script src="/assets/write-song.js?v=2" defer></script>
-<script src="/assets/referral.js?v=2" defer></script>
+<script src="/assets/referral.js?v=3" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
 <script src="/assets/songlink.js?v=10" defer></script>
 <script src="/assets/rangepicker.js?v=1" defer></script>
@@ -1569,7 +1590,8 @@
 <script src="/assets/sse.js?v=1" defer></script>
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
-<script src="/assets/musicxml.js?v=2" defer></script>
+<script src="/assets/musicxml.js?v=3" defer></script>
+<script src="/assets/bar-line.js?v=1" defer></script>
 <script src="/assets/pdf-credit.js?v=1" defer></script>
 <script src="/assets/pro-first.js?v=1" defer></script>
 <script src="/assets/sample-hymn.js?v=1" defer></script>
@@ -1579,7 +1601,7 @@
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
 <script src="/assets/song-access.js?v=4" defer></script>
-<script src="/assets/app.js?v=171" defer></script>
+<script src="/assets/app.js?v=172" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=12" defer></script>

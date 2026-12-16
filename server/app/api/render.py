@@ -1,7 +1,8 @@
-"""``POST /v1/render/part``: a choir part's rehearsal track as audio (``app/pipeline/part_audio.py``), for the API to
-send on WhatsApp as a voice note. Synchronous, like ``/identify``: a carol's track is a second or two of one core, in the
-threadpool, sharing ``/identify``'s slots so the two together never take more; one that cannot get a slot within
-``identify_wait_seconds`` is a 503. Behind the same ``X-Api-Key`` as every ``/v1`` route (``ApiKeyAuthMiddleware``).
+"""``POST /v1/render/part``: a choir part's rehearsal track as audio, on the piano or another instrument
+(``app/pipeline/part_audio.py``), for the API to send on WhatsApp as a voice note. Synchronous, like ``/identify``: a
+carol's track is a second or two of one core, in the threadpool, sharing ``/identify``'s slots so the two together never
+take more; one that cannot get a slot within ``identify_wait_seconds`` is a 503. Behind the same ``X-Api-Key`` as every
+``/v1`` route (``ApiKeyAuthMiddleware``).
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ import time
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -24,6 +27,9 @@ router = APIRouter(prefix="/v1/render")
 BUSY_MESSAGE = "The track maker is busy right now. Please try again in a few seconds."
 
 
+Instrument = Literal["piano", "sax", "trumpet", "violin", "cello", "guitar"]
+
+
 class RenderPartRequest(BaseModel):
     tempo: float = Field(gt=0, le=400)
     time_signature: str = Field("4/4", max_length=8)
@@ -34,6 +40,10 @@ class RenderPartRequest(BaseModel):
     gains: dict[str, float] = Field(max_length=8)
     count_in: bool = True
     speed: float = Field(1.0, ge=0.5, le=1.5)
+    #: What every part is played on (``part_audio.INSTRUMENTS``); the piano unless asked.
+    instrument: Instrument = "piano"
+    #: A voice played on another instrument than ``instrument`` (an ensemble: violin on the tune, cello on the bass).
+    instruments: dict[str, Instrument] = Field(default_factory=dict, max_length=8)
 
 
 class _Busy(Exception):
@@ -61,12 +71,14 @@ def _render(request: RenderPartRequest):
     try:
         try:
             samples = part_audio.render(request.parts, request.gains, request.tempo, request.time_signature,
-                                        request.pickup_beats, request.count_in, request.speed)
+                                        request.pickup_beats, request.count_in, request.speed,
+                                        request.instrument, request.instruments)
         except part_audio.RenderError as ex:
             raise HTTPException(422, str(ex))
         encoded = part_audio.encode(samples)
-        logger.info("render_part seconds=%.1f bytes=%d type=%s elapsed=%.2f", len(samples) / part_audio.SAMPLE_RATE,
-                    len(encoded.data), encoded.content_type, time.perf_counter() - started)
+        logger.info("render_part seconds=%.1f bytes=%d type=%s instrument=%s elapsed=%.2f",
+                    len(samples) / part_audio.SAMPLE_RATE, len(encoded.data), encoded.content_type,
+                    ",".join(sorted({request.instrument, *request.instruments.values()})), time.perf_counter() - started)
         return encoded
     finally:
         _slots.release()

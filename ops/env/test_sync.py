@@ -47,6 +47,7 @@ class Maps(unittest.TestCase):
         self.assertEqual(rows["MetaConversions__DatasetId"], ["META_DATASET_ID"])
         self.assertEqual(rows["MetaConversions__AccessToken"], ["META_CAPI_TOKEN"])
         self.assertEqual(rows["Intercom__MessengerSecret"], ["INTERCOM_MESSENGER_SECRET"])
+        self.assertEqual(rows["INTERCOM_SECRET_KEY"], ["INTERCOM_SECRET_KEY"])
 
 
 class Workflow(unittest.TestCase):

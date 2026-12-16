@@ -62,6 +62,41 @@ internal sealed class GraphWhatsAppClient : IWhatsAppClient
         }, ct);
     }
 
+    public Task<Result<string>> SendListAsync(WhatsAppRecipient to, WhatsAppList list, CancellationToken ct = default)
+    {
+        var sections = new JsonArray();
+        var left = WhatsAppList.MaxRows;
+        foreach (var section in list.Sections.Take(WhatsAppList.MaxSections))
+        {
+            var rows = new JsonArray();
+            foreach (var r in section.Rows.Take(left))
+            {
+                var row = new JsonObject { ["id"] = Clip(r.Id, WhatsAppList.MaxRowId), ["title"] = Clip(r.Title, WhatsAppList.MaxRowTitle) };
+                if (!string.IsNullOrWhiteSpace(r.Description))
+                    row["description"] = Clip(r.Description, WhatsAppList.MaxRowDescription);
+                rows.Add(row);
+            }
+            left -= rows.Count;
+            if (rows.Count == 0)
+                break;
+            var s = new JsonObject { ["rows"] = rows };
+            if (!string.IsNullOrWhiteSpace(section.Title))
+                s["title"] = Clip(section.Title, WhatsAppList.MaxSectionTitle);
+            sections.Add(s);
+        }
+        var interactive = new JsonObject
+        {
+            ["type"] = "list",
+            ["body"] = new JsonObject { ["text"] = Clip(list.Body, WhatsAppList.MaxBody) },
+            ["action"] = new JsonObject { ["button"] = Clip(list.Button, WhatsAppList.MaxButton), ["sections"] = sections },
+        };
+        if (!string.IsNullOrWhiteSpace(list.Header))
+            interactive["header"] = new JsonObject { ["type"] = "text", ["text"] = Clip(list.Header, WhatsAppList.MaxHeader) };
+        if (!string.IsNullOrWhiteSpace(list.Footer))
+            interactive["footer"] = new JsonObject { ["text"] = Clip(list.Footer, WhatsAppList.MaxFooter) };
+        return SendAsync(to, "list", new JsonObject { ["type"] = "interactive", ["interactive"] = interactive }, ct);
+    }
+
     public async Task<Result<string>> SendDocumentAsync(
         WhatsAppRecipient to, WhatsAppDocument document, string fileName, string? caption, CancellationToken ct = default)
     {
@@ -343,6 +378,9 @@ internal sealed class DisabledWhatsAppClient : IWhatsAppClient
         => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
 
     public Task<Result<string>> SendButtonsAsync(WhatsAppRecipient to, string body, IReadOnlyList<WhatsAppButton> buttons, CancellationToken ct = default)
+        => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
+
+    public Task<Result<string>> SendListAsync(WhatsAppRecipient to, WhatsAppList list, CancellationToken ct = default)
         => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
 
     public Task<Result<string>> SendDocumentAsync(WhatsAppRecipient to, WhatsAppDocument document, string fileName, string? caption, CancellationToken ct = default)

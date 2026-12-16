@@ -45,13 +45,46 @@ public class WhatsAppPlaybackTests
 
     [Theory]
     [InlineData("play amazing grace")]
-    [InlineData("please play it")]
-    [InlineData("slowly")]
     [InlineData("slow down")]
-    [InlineData("altos")]
-    [InlineData("the tune")]
+    [InlineData("can you play guitar?")]
+    [InlineData("double bass")]
+    [InlineData("my part")]
+    [InlineData("alto tenor")]
+    [InlineData("violin cello")]
     public void Other_words_stay_what_they_were(string text)
         => Assert.NotEqual(WhatsAppIntentKind.Playback, WhatsAppRouter.Route(Text(text), optedOut: false).Kind);
+
+    [Theory]
+    [InlineData("please play it", null, false, null)]
+    [InlineData("slowly", null, true, null)]
+    [InlineData("altos", "alto", false, null)]
+    [InlineData("the tune", WhatsAppPlaybackRules.TuneVoice, false, null)]
+    [InlineData("violin", null, false, WhatsAppInstruments.Violin)]
+    [InlineData("on violin", null, false, WhatsAppInstruments.Violin)]
+    [InlineData("Play on sax!", null, false, WhatsAppInstruments.Sax)]
+    [InlineData("sax slow", null, true, WhatsAppInstruments.Sax)]
+    [InlineData("cello alto", "alto", false, WhatsAppInstruments.Cello)]
+    [InlineData("bass on guitar", "bass", false, WhatsAppInstruments.Guitar)]
+    [InlineData("play it on the saxophone please", null, false, WhatsAppInstruments.Sax)]
+    [InlineData("hear the tenor part on the trumpet slower", "tenor", true, WhatsAppInstruments.Trumpet)]
+    [InlineData("orchestra", null, false, WhatsAppInstruments.Orchestra)]
+    [InlineData("piano", null, false, WhatsAppInstruments.Piano)]
+    public void A_playback_in_a_few_words_names_its_part_speed_and_instrument(string text, string? voice, bool slow, string? instrument)
+    {
+        var intent = WhatsAppRouter.Route(Text(text), optedOut: false);
+        Assert.Equal((WhatsAppIntentKind.Playback, voice, slow, instrument), (intent.Kind, intent.Voice, intent.Slow, intent.Instrument));
+    }
+
+    [Theory]
+    [InlineData("alto silent night on violin", "alto", "silent night", WhatsAppInstruments.Violin)]
+    [InlineData("tenor o holy night with the cello", "tenor", "o holy night", WhatsAppInstruments.Cello)]
+    [InlineData("all parts joy to the world on sax", WhatsAppRouter.AllVoices, "joy to the world", WhatsAppInstruments.Sax)]
+    [InlineData("alto silent night", "alto", "silent night", null)]
+    public void A_part_track_may_name_an_instrument(string text, string voice, string query, string? instrument)
+    {
+        var intent = WhatsAppRouter.Route(Text(text), optedOut: false);
+        Assert.Equal((WhatsAppIntentKind.PartTrack, voice, query, instrument), (intent.Kind, intent.Voice, intent.Query, intent.Instrument));
+    }
 
     [Fact]
     public void A_voice_and_a_carol_is_still_a_part_track_and_stop_still_silences_play()
@@ -103,12 +136,16 @@ public class WhatsAppPlaybackTests
     [Fact]
     public void The_lines_say_what_it_is_without_a_long_dash()
     {
-        Assert.Equal("▶ *Amazing Grace* · Doh is G · 3/4 · 92 BPM\nSend *slow* to hear it slower.",
-            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G · 3/4 · 92 BPM", null, slow: false, hasParts: false));
-        Assert.Equal("▶ *Amazing Grace* at 75% speed · Doh is G\nSend *play* for full speed, or *soprano*, *alto*, *tenor* or *bass* for a part.",
-            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", null, slow: true, hasParts: true));
-        Assert.Equal("▶ *Amazing Grace* · Alto loud · Doh is G\nSend *play* for the tune alone, or another part's name.",
-            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", "Alto", slow: false, hasParts: true));
+        Assert.Equal("▶ *Amazing Grace* · Doh is G · 3/4 · 92 BPM",
+            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G · 3/4 · 92 BPM", null, slow: false));
+        Assert.Equal("▶ *Amazing Grace* at 75% speed · Doh is G",
+            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", null, slow: true));
+        Assert.Equal("▶ *Amazing Grace* · Alto loud · Doh is G",
+            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", "Alto", slow: false));
+        Assert.Equal("▶ *Amazing Grace* on the violin at 75% speed · Alto loud · Doh is G",
+            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", "Alto", slow: true, WhatsAppInstruments.Violin));
+        Assert.Equal("▶ *Amazing Grace* · Doh is G\nThe other instruments come with Pro, so here it is on the piano. 🎹 Pro: https://notefusion.studio/app?upgrade=1",
+            WhatsAppReplies.PlaybackNote("Amazing Grace", "Doh is G", null, slow: false, proSite: Site));
         Assert.Equal("Hear it played with Pro: https://notefusion.studio/app?upgrade=1", WhatsAppReplies.PlaybackLocked(Site));
         foreach (var line in new[] { WhatsAppReplies.PlaybackNoSheet, WhatsAppReplies.PlaybackNoParts, WhatsAppReplies.PlaybacksDayUsed,
                      WhatsAppReplies.PlaybackFailed, WhatsAppReplies.PlaybackTooLong(Site + "/app") })

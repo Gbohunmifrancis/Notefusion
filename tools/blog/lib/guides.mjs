@@ -7,7 +7,7 @@
 import { ORIGIN, ASSET_VERSION, WHATSAPP_PATH, MUSIC_OPEN } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
 import { page, breadcrumbs, breadcrumbLd, ctaBox, PUBLISHER } from "./layout.mjs";
-import { tryBox, sample, faqSection, faqLd, STYLES, TRY_SCRIPTS, COMPARISONS, TOOLS_PATH } from "./render-tools.mjs";
+import { tryBox, sample, faqSection, faqLd, STYLES, TRY_SCRIPTS, COMPARISONS, comparedOn, TOOLS_PATH } from "./render-tools.mjs";
 import { SAMPLE_HYMN } from "./render-home.mjs";
 
 export const GUIDES_PATH = "/guides";
@@ -164,7 +164,7 @@ ${g.steps.map(([s, d]) => `  <li><strong>${escapeHtml(s)}.</strong> ${escapeHtml
     title: "Tonic Solfa Apps: Which Write Movable-Doh Solfa? | NoteFusion",
     description: "Which music apps write Tonic Solfa? What to look for in one (movable doh, la-based minor, chromatics, octave marks) and how the transcription apps compare.",
     h1: "Tonic Solfa apps: which ones write movable-doh solfa?",
-    answer: "NoteFusion writes every transcription in movable-doh Tonic Solfa with the staff notation under it, from singing, humming, an uploaded song, a YouTube, Spotify or Apple Music link, or a photo of sheet music, in any browser and on Android. The other transcription apps compared below, Sing2Notes, Melody Scanner and ScoreCloud, are made for staff notation; their own listings don't mention Tonic Solfa (checked October 2026).",
+    answer: "NoteFusion writes every transcription in movable-doh Tonic Solfa with the staff notation under it, from singing, humming, an uploaded song, a YouTube, Spotify or Apple Music link, or a photo of sheet music, in any browser and on Android. The other transcription apps compared below, Sing2Notes, Melody Scanner, ScoreCloud and Songscription, are made for staff notation; their own listings and websites don't mention Tonic Solfa (checked October and December 2026).",
     body: () => `<h2>What to look for</h2>
 <ul>
   <li><strong>Movable doh.</strong> An app that calls C “do” in every key is using fixed-do solfège, not Tonic Solfa. In Tonic Solfa, doh is the key note of the song.</li>
@@ -180,7 +180,7 @@ ${table(["App", "Made by", "Tonic Solfa", "Made for"], [
   ["NoteFusion", "NoteFusion", "Yes, movable doh, on every sheet", "Voices, songs, hymns and choirs; staff notation too"],
   ...COMPARISONS.map((c) => [c.other, c.maker, (c.rows.find(([what]) => /Tonic Solfa/.test(what)) || [])[2] || "Not in its listing", c.theyDo[0]]),
 ])}
-<p class="tool-source">What this table says of each other app comes from its own listing or website (${COMPARISONS.map((c) => `${escapeHtml(c.other)}: ${escapeHtml(c.source)}`).join("; ")}), as of October 2026, and may have changed since. None of them has anything to do with NoteFusion.</p>
+<p class="tool-source">What this table says of each other app comes from its own listing or website (${COMPARISONS.map((c) => `${escapeHtml(c.other)}: ${escapeHtml(c.source)}, as of ${comparedOn(c)}`).join("; ")}), and may have changed since. None of them has anything to do with NoteFusion.</p>
 <p>Side by side, one at a time: ${COMPARISONS.map((c) => `<a href="/compare/${c.slug}">NoteFusion and ${escapeHtml(c.other)}</a>`).join(", ")}.</p>
 
 <h2>What NoteFusion writes</h2>

@@ -98,3 +98,23 @@ test("a paused code says so and nothing else", () => {
 test("an older server's answer, without counts, still reads", () => {
   assert.equal(statusLines({ ...base, invitedCount: 2, choirRewardGrantedAtUtc: "2026-12-01T00:00:00Z" })[0], "2 people joined, 0 counted. 10 more people for your next free week of Pro.");
 });
+
+test("the invites one by one: first name, the day they joined, where they stand and the server's sentence", () => {
+  const { inviteRows } = window.NfReferral;
+  const rows = inviteRows({
+    invites: [
+      { firstName: "Eve", joinedAtUtc: "2026-12-14T12:00:00Z", state: "waiting", reason: "Counts from 21 Dec if they keep using NoteFusion", countsFromUtc: "2026-12-21T12:00:00Z" },
+      { firstName: "Dee", joinedAtUtc: "2026-12-01T12:00:00Z", state: "wontCount", reason: "This one can't count", countsFromUtc: null },
+      { firstName: "Ben", joinedAtUtc: "2026-11-20T12:00:00Z", state: "counted", reason: "Counts towards your next free week", countsFromUtc: null },
+      { firstName: "", joinedAtUtc: "not a date", state: "later", reason: null },
+    ],
+  }).map((r) => ({ ...r }));
+  assert.deepEqual(rows, [
+    { name: "Eve", joined: "Joined 14 Dec", state: "waiting", label: "Waiting", reason: "Counts from 21 Dec if they keep using NoteFusion" },
+    { name: "Dee", joined: "Joined 1 Dec", state: "wontCount", label: "Won't count", reason: "This one can't count" },
+    { name: "Ben", joined: "Joined 20 Nov", state: "counted", label: "Counted", reason: "Counts towards your next free week" },
+    { name: "Someone", joined: "", state: "later", label: "Waiting", reason: "" },
+  ]);
+  // An older API sends no list.
+  assert.deepEqual([...inviteRows({ invitedCount: 3 })], []);
+});

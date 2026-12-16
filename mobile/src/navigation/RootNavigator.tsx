@@ -18,7 +18,7 @@ import { TabNavigator } from './TabNavigator';
 import { ResultScreen } from '../screens/ResultScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { HelpScreen } from '../screens/HelpScreen';
-import { SupportChatScreen } from '../screens/SupportChatScreen';
+import { followIntercomRoute } from '../lib/intercom';
 import { AssistantScreen } from '../screens/AssistantScreen';
 import { UpgradeScreen } from '../screens/UpgradeScreen';
 import { WelcomePaywallScreen } from '../screens/WelcomePaywallScreen';
@@ -151,6 +151,7 @@ export function RootNavigator() {
       onReady={() => {
         const currentRoute = navigationRef.getCurrentRoute()?.name;
         routeNameRef.current = currentRoute;
+        followIntercomRoute(currentRoute);
         if (currentRoute) {
           void logScreenView(currentRoute);
         }
@@ -158,6 +159,7 @@ export function RootNavigator() {
       onStateChange={() => {
         const previousRouteName = routeNameRef.current;
         const currentRouteName = navigationRef.getCurrentRoute()?.name;
+        followIntercomRoute(currentRouteName);
         if (currentRouteName && previousRouteName !== currentRouteName) {
           void logScreenView(currentRouteName);
           routeNameRef.current = currentRouteName;
@@ -220,11 +222,6 @@ export function RootNavigator() {
             <Stack.Screen
               name="Help"
               component={HelpScreen}
-              options={{ animation: 'slide_from_right' }}
-            />
-            <Stack.Screen
-              name="SupportChat"
-              component={SupportChatScreen}
               options={{ animation: 'slide_from_right' }}
             />
             <Stack.Screen

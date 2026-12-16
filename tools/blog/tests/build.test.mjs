@@ -297,12 +297,15 @@ test("the free tools: the home page's try box at its versions, a WebApplication 
   const compare = read("compare/sing2notes-alternative/index.html");
   assert.match(compare, /comes from Sing2Notes' Google Play and App Store listings, as of October 2026/);
   assert.doesNotMatch(compare.slice(compare.indexOf("<main"), compare.indexOf("</main>")), /[$£€₦]\s?\d/);
+  const songscription = read("compare/songscription-alternative/index.html");
+  assert.match(songscription, /comes from songscription\.ai and its pricing page \(plans updated 15 December 2026\), as of 16 December 2026/);
+  assert.doesNotMatch(songscription.slice(songscription.indexOf("<main"), songscription.indexOf("</main>")), /[$£€₦]\s?\d/);
   // Every hymn and post points to the converter; the home page and every footer link the tools.
   assert.match(read("hymns/amazing-grace/index.html"), /<p class="cta-alt">Or try 30 seconds in the <a href="\/tools\/tonic-solfa-converter"/);
   assert.match(read("index.html"), /<a href="\/tools\/tonic-solfa-converter">Tonic Solfa converter<\/a>/);
   assert.match(read("blog/index.html"), /<a href="\/tools">Free tools<\/a>/);
   const sitemap = read("sitemap.xml");
-  for (const p of ["tools", "tools/tonic-solfa-converter", "tools/hum-to-sheet-music", "tools/youtube-to-sheet-music", "tools/sheet-music-to-tonic-solfa", "tools/tonic-solfa-of-worship-songs", "compare/sing2notes-alternative", "compare/melody-scanner-alternative", "compare/scorecloud-alternative"]) {
+  for (const p of ["tools", "tools/tonic-solfa-converter", "tools/hum-to-sheet-music", "tools/youtube-to-sheet-music", "tools/sheet-music-to-tonic-solfa", "tools/tonic-solfa-of-worship-songs", "compare/sing2notes-alternative", "compare/melody-scanner-alternative", "compare/scorecloud-alternative", "compare/songscription-alternative"]) {
     assert.equal(sitemap.split(`<loc>https://notefusion.studio/${p}</loc>`).length, 2, p);
   }
 });

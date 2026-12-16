@@ -1144,6 +1144,14 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .choir-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .choir-members li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.9rem; }
 .choir-members li span { min-width: 0; overflow-wrap: anywhere; }
+/* Each person a singer invited (Account › Invite singers): name and where they stand, the reason under it. */
+.referral-invites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.referral-invites li { min-width: 0; }
+.referral-invites p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.referral-invite-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.95rem; }
+.referral-invite-top strong { min-width: 0; overflow-wrap: anywhere; }
+.referral-invite-state { flex: none; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: rgba(127, 127, 127, 0.14); }
+.referral-invite-state.is-counted { color: var(--mint); }
 .choir-lib { margin-top: 16px; }
 .choir-lib .group-title { display: flex; align-items: center; gap: 8px; }
 .pill-ended { background: var(--danger-soft); color: var(--danger-text); }
@@ -1305,3 +1313,14 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .gv-text { width: 100%; margin-top: 10px; font-size: 16px; }
 .gv-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .gv-actions .btn { min-height: 44px; }
+
+/* Move the bar line (app.js renderBarLine): four steps two by two, then the meters as chips; every target 44 px+. */
+.bl-now { margin: 10px 0 0; font-weight: 600; color: var(--copy); }
+.bl-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.bl-moves .btn { min-height: 44px; justify-content: center; }
+.bl-label { margin: 14px 0 0; font-size: 0.875rem; color: var(--muted); }
+.bl-meters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.bl-meters button { min-height: 44px; min-width: 56px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--copy); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.bl-meters button[aria-pressed=true] { border-color: var(--blue); background: var(--blue); color: #fff; }
+.bl-meters button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.bl-meters button:disabled, .bl-moves .btn:disabled { opacity: .55; cursor: default; }

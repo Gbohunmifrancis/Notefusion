@@ -28,6 +28,7 @@ public class WhatsAppAdminTests
         Assert.Equal((WhatsAppMessageStatus.Skipped, WhatsAppControls.BlockedReason), (row.Status, row.Error));
         Assert.Empty(w.Client.Texts);
         Assert.Empty(w.Client.Buttons);
+        Assert.Empty(w.Client.Lists);
         Assert.Empty(w.Client.Documents);
     }
 

@@ -68,11 +68,16 @@ public static partial class WhatsAppCarols
             v => v,
             v => voice == WhatsAppRouter.AllVoices ? EvenGain : v == voice ? FocusGain : OtherGain);
 
-    /// <summary>What the worker renders for <paramref name="carol"/>'s <paramref name="voice"/> track, at full speed in the book's key.</summary>
-    public static PartRenderRequest Request(Carol carol, string voice)
-        => new(carol.Tempo, carol.Time, carol.Pickup,
-            CarolCatalogue.Voices.Where(carol.Parts.ContainsKey).ToDictionary(v => v, v => carol.Parts[v]),
-            Gains(voice), CountIn: true, Speed: 1);
+    /// <summary>
+    /// What the worker renders for <paramref name="carol"/>'s <paramref name="voice"/> track, at full speed in the book's
+    /// key, on <paramref name="instrument"/> (<see cref="WhatsAppInstruments"/>; the orchestra one a part).
+    /// </summary>
+    public static PartRenderRequest Request(Carol carol, string voice, string instrument = WhatsAppInstruments.Piano)
+    {
+        var parts = CarolCatalogue.Voices.Where(carol.Parts.ContainsKey).ToDictionary(v => v, v => carol.Parts[v]);
+        var (played, byVoice) = WhatsAppInstruments.ForWorker(instrument, parts.Keys);
+        return new(carol.Tempo, carol.Time, carol.Pickup, parts, Gains(voice), CountIn: true, Speed: 1, played, byVoice);
+    }
 
     /// <summary>"Alto", or "All four parts".</summary>
     public static string VoiceLabel(string voice)

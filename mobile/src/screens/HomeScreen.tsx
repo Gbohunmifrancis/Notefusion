@@ -10,7 +10,9 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused, useNavigation, useScrollToTop } from '@react-navigation/native';
 import { Icon } from '../components/Icon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +20,8 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useReducedMotion } from 'react-native-reanimated';
-import { SupportBubble } from '../components/SupportBubble';
+import { setLauncherRoom } from '../lib/intercom';
+import { tabBarTop } from '../lib/tabBarLayout';
 import { useWhatsNew } from '../components/WhatsNew';
 import { useWelcomePaywall } from '../lib/useWelcomePaywall';
 import { Screen } from '../components/Screen';
@@ -113,6 +116,11 @@ function currentGreeting(): string {
 export function HomeScreen({ navigation }: Props) {
   /** The ad strip above the tab bar (components/ads/StripBanner): its height comes under the list too. */
   const bannerRoom = useStripBannerRoom();
+  // Intercom's launcher (lib/intercom) stands where the old support bubble did: above the tab bar and the ad strip.
+  const { fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const launcherRoom = tabBarTop(fontScale, insets.bottom) + spacing.md + bannerRoom;
+  useEffect(() => setLauncherRoom('Home', launcherRoom), [launcherRoom]);
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   // Pro offered once to a new account, before Home's own sheets (which wait for it: lib/welcomePaywallHold).
   useWelcomePaywall();
@@ -871,7 +879,6 @@ export function HomeScreen({ navigation }: Props) {
         }
       />
       {sheetActions.element}
-      <SupportBubble />
     </Screen>
   );
 }
@@ -887,7 +894,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
     headerArea: {
       paddingTop: spacing.xs,
     },
-    // Clears the floating tab bar and the support bubble standing above it, so the last row's ⋯ is never under it.
+    // Clears the floating tab bar and Intercom's launcher standing above it, so the last row's ⋯ is never under it.
     listContent: {
       paddingBottom: 176,
     },

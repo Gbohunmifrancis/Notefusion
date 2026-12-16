@@ -19,10 +19,13 @@ namespace NoteFusion.Application.WhatsApp;
 
 /// <summary>
 /// Answers the WhatsApp messages the webhook stored, oldest first, a batch a run (<c>WhatsAppWorker</c>). Each is routed
-/// (<see cref="WhatsAppRouter"/>) and acted on: the help and its buttons, an account link, STOP and START, a hymn by
-/// name with its page and PDF, a chat reply to any other text (<see cref="WhatsAppChatWriter"/>, at most
-/// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> a UTC day), a carol's part track (rendered by the worker and sent as a voice note), the last sheet played back ("play", "slow", a
-/// part's name: <see cref="WhatsAppPlayback"/>), practice reminders
+/// (<see cref="WhatsAppRouter"/>) and acted on: a greeting (greeted back by the chat's writer, then the "What I can do"
+/// list, <see cref="WhatsAppReplies.Capabilities"/>, whose rows each answer how), an account link, STOP and START, a
+/// thank-you answered in the conversation's terms, a hymn by name with its page and PDF, a chat reply to any other text
+/// (<see cref="WhatsAppChatWriter"/>; greetings, thank-yous and replies together at most
+/// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> a UTC day), a carol's part track (rendered by the worker and sent as
+/// a voice note, on an instrument for Pro), the last sheet played back ("play", "slow", a part's name, an instrument, or
+/// the "Hear it on…" list: <see cref="WhatsAppPlayback"/>), practice reminders
 /// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
@@ -172,15 +175,19 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
-        // Someone new is told what this is before their first message is answered.
+        // Someone new is told what this is (and shown the list of it) before their first message is answered.
         if (intent.Kind is not (WhatsAppIntentKind.Help or WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start)
             && !await _db.WhatsAppMessages.AnyAsync(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out, ct))
-            await _reply.ButtonsAsync(contact, WhatsAppReplies.Help(), WhatsAppReplies.HelpButtons, "welcome", ct);
+            await _reply.ListAsync(contact, WhatsAppReplies.Capabilities(WhatsAppReplies.Help()), WelcomeKind, ct);
 
         switch (intent.Kind)
         {
             case WhatsAppIntentKind.Help:
-                Answered(row, await _reply.ButtonsAsync(contact, WhatsAppReplies.Help(), WhatsAppReplies.HelpButtons, "help", ct));
+                await GreetAsync(row, contact, ct);
+                break;
+            case WhatsAppIntentKind.Capability:
+                Answered(row, await _reply.TextAsync(contact,
+                    WhatsAppReplies.CapabilityHowTo(intent.Query!, _settings.Site) ?? WhatsAppReplies.Help(), CapabilityKind, ct));
                 break;
             case WhatsAppIntentKind.Link:
                 var url = WhatsAppReplier.IssueLink(contact, _tokens, _settings, now);
@@ -200,7 +207,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
                 Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Started, "start", ct));
                 break;
             case WhatsAppIntentKind.Thanks:
-                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Thanks, "thanks", ct));
+                await ThanksAsync(row, contact, ct);
                 break;
             case WhatsAppIntentKind.Unsupported:
                 Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
@@ -223,6 +230,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             case WhatsAppIntentKind.Playback:
                 await PlaybackAsync(row, contact, intent, ct);
                 break;
+            case WhatsAppIntentKind.PlaybackParts:
+                await PlaybackPartsAsync(row, contact, intent, ct);
+                break;
             case WhatsAppIntentKind.RemindersOn:
                 await RemindersOnAsync(row, contact, ct);
                 break;
@@ -232,6 +242,11 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
                 break;
         }
     }
+
+    /// <summary>The outgoing kinds of the welcome and the menu (both the "What I can do" list) and of a row's how-to.</summary>
+    public const string WelcomeKind = "welcome";
+    public const string HelpKind = "help";
+    public const string CapabilityKind = "capability";
 
     /// <summary>A message held back by the hourly cap: its row's reason, which the console counts.</summary>
     public const string CapReason = "hourly cap";
@@ -337,16 +352,54 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private const string ChatCapReason = "chat cap";
 
     /// <summary>
-    /// A chat reply: at most the day's replies (a UTC day, counted from the outgoing rows:
-    /// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> for a linked contact, <see cref="WhatsAppSettings.ChatRepliesPerDayUnlinked"/>
-    /// otherwise; a linked contact's counted across every number linked to its account), then one line that day saying what still works and nothing more for chat. The reply is written from
-    /// the message, the day's chat so far (what the person wrote, and only the kinds of our replies, whose words are never
-    /// kept), the account's first name and plan when linked, and the hymns a topic asks for.
+    /// "hi", "good morning", "menu", "help": greeted back in words the chat's writer chooses from the conversation (while
+    /// AI replies are on, a model is set up and the day's chat replies are not used up; it counts as one), then the "What
+    /// I can do" list. Otherwise, or when no model answered, the list alone with the fixed menu above it.
     /// </summary>
-    private async Task ChatAsync(WhatsAppMessage row, WhatsAppContact contact, string text, CancellationToken ct)
+    private async Task GreetAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
     {
-        var now = _clock.UtcNow;
-        var dayStart = now.Date;
+        var body = WhatsAppReplies.Help();
+        if (await ModelMayAnswerAsync(row, contact, ct)
+            && await _chat.ByModelAsync(await AskAsync(row, contact, row.Text!, WhatsAppChatMoments.Greeting, [], ct), ct) is { } greeting
+            && (await _reply.ChatAsync(contact, greeting.Text, greeting.Kind, ct)).IsSuccess)
+            body = WhatsAppReplies.CapabilitiesBody;
+        Answered(row, await _reply.ListAsync(contact, WhatsAppReplies.Capabilities(body), HelpKind, ct));
+    }
+
+    /// <summary>"thanks", "ok", "great": a short reply the writer fits to what just happened, else the fixed one.</summary>
+    private async Task ThanksAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        if (await ModelMayAnswerAsync(row, contact, ct)
+            && await _chat.ByModelAsync(await AskAsync(row, contact, row.Text!, WhatsAppChatMoments.Thanks, [], ct), ct) is { } thanks)
+        {
+            Answered(row, await _reply.ChatAsync(contact, thanks.Text, thanks.Kind, ct));
+            return;
+        }
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Thanks, "thanks", ct));
+    }
+
+    /// <summary>
+    /// Whether a greeting or a thank-you may be answered by a model: typed words (not a tap), AI replies on, a model set
+    /// up and the day's chat replies not used up. "typing…" is shown when it may.
+    /// </summary>
+    private async Task<bool> ModelMayAnswerAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        if (row.Type != "text" || string.IsNullOrWhiteSpace(row.Text) || !_switches.ChatReplies || !_chat.UsesModel
+            || await ChatRepliesUsedAsync(contact, ct))
+            return false;
+        if (row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the day's chat replies are used up (a UTC day, counted from the outgoing rows:
+    /// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> for a linked contact, across every number linked to its account,
+    /// <see cref="WhatsAppSettings.ChatRepliesPerDayUnlinked"/> otherwise).
+    /// </summary>
+    private async Task<bool> ChatRepliesUsedAsync(WhatsAppContact contact, CancellationToken ct)
+    {
+        var dayStart = _clock.UtcNow.Date;
         var cap = Math.Max(0, contact.UserId is null ? _settings.ChatRepliesPerDayUnlinked : _settings.ChatRepliesPerDay);
         // A linked number shares its account's day with the account's other numbers, so a second one does not double it.
         var numbers = contact.UserId is { } owner
@@ -355,8 +408,39 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         var used = await _db.WhatsAppMessages.CountAsync(
             m => numbers.Contains(m.ContactId) && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
                  && WhatsAppChatKinds.Replies.Contains(m.Type), ct);
-        if (used >= cap)
+        return used >= cap;
+    }
+
+    /// <summary>What the writer is handed: the message, the day's chat both ways, the account's first name and plan, the hymns.</summary>
+    private async Task<WhatsAppChatAsk> AskAsync(
+        WhatsAppMessage row, WhatsAppContact contact, string text, string moment, IReadOnlyList<WhatsAppHymnOption> hymns,
+        CancellationToken ct)
+    {
+        string? firstName = null;
+        var pro = false;
+        if (contact.UserId is { } userId)
         {
+            var name = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            firstName = name?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            pro = await ProStatus.IsProAsync(_db, _clock, userId, ct);
+        }
+        return new WhatsAppChatAsk(
+            text, await ChatHistoryAsync(row, contact, ct), contact.UserId is not null, firstName, pro, hymns, moment);
+    }
+
+    /// <summary>
+    /// A chat reply: at most the day's replies (<see cref="ChatRepliesUsedAsync"/>), then one line that day saying what
+    /// still works and nothing more for chat. The reply is written from the message, the day's chat so far (what the
+    /// person wrote, and our side: a chat reply's own words, the kind of anything else), the account's first name and
+    /// plan when linked, and the hymns a topic asks for. A model's words are kept on its outgoing row; the fixed
+    /// replies are not.
+    /// </summary>
+    private async Task ChatAsync(WhatsAppMessage row, WhatsAppContact contact, string text, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (await ChatRepliesUsedAsync(contact, ct))
+        {
+            var dayStart = now.Date;
             var told = await _db.WhatsAppMessages.AnyAsync(
                 m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
                      && m.Type == WhatsAppChatKinds.Limit, ct);
@@ -366,18 +450,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
-        string? firstName = null;
-        var pro = false;
-        if (contact.UserId is { } userId)
-        {
-            var name = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-            firstName = name?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            pro = await ProStatus.IsProAsync(_db, _clock, userId, ct);
-        }
-
-        var ask = new WhatsAppChatAsk(
-            text, await ChatHistoryAsync(row, contact, ct), contact.UserId is not null, firstName, pro,
-            WhatsAppHymnTitles.ForTopic(text));
+        var ask = await AskAsync(row, contact, text, WhatsAppChatMoments.Message, WhatsAppHymnTitles.ForTopic(text), ct);
 
         // AI replies switched off from the console: the fixed replies in code answer instead.
         if (!_switches.ChatReplies)
@@ -388,10 +461,15 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         if (_chat.UsesModel && row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
         var answer = await _chat.WriteAsync(ask, ct);
-        Answered(row, await _reply.TextAsync(contact, answer.Text, answer.Kind, ct));
+        Answered(row, answer.Kind == WhatsAppChatKinds.Rules
+            ? await _reply.TextAsync(contact, answer.Text, answer.Kind, ct)
+            : await _reply.ChatAsync(contact, answer.Text, answer.Kind, ct));
     }
 
-    /// <summary>The past day's messages before this one, oldest first: their words, or what they sent; our replies by kind.</summary>
+    /// <summary>
+    /// The past day's messages before this one, oldest first: their words, or what they sent; ours, a chat reply's (or an
+    /// admin's) own words, else its kind.
+    /// </summary>
     private async Task<IReadOnlyList<WhatsAppChatLine>> ChatHistoryAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
     {
         var since = row.CreatedAtUtc.AddHours(-24);
@@ -405,7 +483,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             .OrderBy(m => m.CreatedAtUtc)
             .Select(m => m.Direction == WhatsAppDirection.In
                 ? new WhatsAppChatLine(true, m.Type == "text" && !string.IsNullOrWhiteSpace(m.Text) ? m.Text! : Sent(m.Type))
-                : new WhatsAppChatLine(false, Replied(m.Type)))
+                : new WhatsAppChatLine(false, !string.IsNullOrWhiteSpace(m.Text) ? m.Text! : Replied(m.Type)))
             .ToList();
     }
 
@@ -414,13 +492,18 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         "audio" => "[sent a voice note or audio]",
         "image" => "[sent a photo]",
         "document" => "[sent a file]",
-        "interactive" or "button" => "[tapped a button]",
+        "interactive" or "button" => "[tapped a button or a list row]",
         _ => "[sent a " + type + "]",
     };
 
     private static string Replied(string kind) => kind switch
     {
-        "welcome" or "help" => "[sent the help menu]",
+        WelcomeKind or HelpKind => "[sent the menu: the list of what it can do]",
+        CapabilityKind => "[explained how to use one of its features]",
+        WhatsAppPlayback.MenuKind => "[offered the Hear it on… list: other instruments, speed, parts]",
+        WhatsAppPlayback.PartsMenuKind => "[offered the list of parts to hear loud]",
+        WhatsAppPlayback.NoteKind => "[said what the voice note played]",
+        "part_note" => "[said what the part track holds]",
         "link" => "[sent a link to connect their account]",
         "hymn" => "[sent a hymn's page]",
         "hymn_pdf" => "[sent a hymn's PDF]",
@@ -486,7 +569,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// carol to anyone, every carol to Pro, a choir seat or the pack's owner; an unlinked contact is nobody's account),
     /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day (and <see cref="WhatsAppSettings.PartTracksPerAccountPerDay"/>
     /// for all the numbers linked to one account), rendered by the worker and sent as a voice
-    /// note (an audio file when the worker answers MP3), then a line saying what it is.
+    /// note (an audio file when the worker answers MP3), then a line saying what it is. An instrument other than the
+    /// piano ("alto silent night on violin") plays for Pro alone (a choir seat included); anyone else hears the piano,
+    /// and the line says why.
     /// </summary>
     private async Task PartTrackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
     {
@@ -533,10 +618,16 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             }
         }
 
+        var instrument = intent.Instrument ?? WhatsAppInstruments.Piano;
+        var instrumentLocked = WhatsAppInstruments.IsPro(instrument)
+                               && !(contact.UserId is { } member && await ProStatus.IsProAsync(_db, _clock, member, ct));
+        if (instrumentLocked)
+            instrument = WhatsAppInstruments.Piano;
+
         // A track takes the worker a second or two: "typing…" meanwhile.
         if (row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
-        var rendered = await _worker.RenderPartAsync(WhatsAppCarols.Request(carol, voice), ct);
+        var rendered = await _worker.RenderPartAsync(WhatsAppCarols.Request(carol, voice, instrument), ct);
         if (rendered.IsFailure)
         {
             await _reply.TextAsync(contact, WhatsAppReplies.PartTrackFailed, "part_failed", ct);
@@ -550,7 +641,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         if (sent.IsFailure)
             return;
         var doh = KeyParser.Parse(carol.Key) is { IsSuccess: true } key ? key.Value.DohHeader() : "";
-        var note = WhatsAppReplies.PartTrackNote(WhatsAppCarols.VoiceLabel(voice), voice == WhatsAppRouter.AllVoices, carol.Title, doh);
+        var note = WhatsAppReplies.PartTrackNote(WhatsAppCarols.VoiceLabel(voice), voice == WhatsAppRouter.AllVoices, carol.Title, doh,
+            instrument, instrumentLocked ? _settings.Site : null);
         var told = await _reply.TextAsync(contact, note, "part_note", ct);
         if (told.IsFailure)
             _logger.LogWarning("WhatsApp's part track note for {MessageId} did not go: {Code}.", row.Id, told.Error.Code);
@@ -559,26 +651,43 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     // ------------------------------------------------------------------ the last sheet played back
 
     /// <summary>
-    /// "play", "slow" or a voice's name: the number's last sheet (<see cref="WhatsAppPlayback.LastSheetAsync"/>) as a voice
+    /// "play", "slow", a voice's name, an instrument, or a row of the "Hear it on…" list: the number's last sheet (or the
+    /// one the tapped list or quoted message is about) (<see cref="WhatsAppPlayback.LastSheetAsync"/>) as a voice
     /// note, by the same rules as the one after a ready sheet; no sheet in the last week is said in a line. Refusals (the
     /// day's playbacks used, a render that failed) fail the row with their code for the console; the rest answer it.
     /// </summary>
     private async Task PlaybackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
     {
-        // A reply to a sheet message plays that sheet's part; anything else plays the last sheet, as before.
-        var sheet = await _playback.SheetForReplyAsync(contact, row.RepliedToWaMessageId, _sender, ct)
-            ?? await _playback.LastSheetAsync(contact, _sender, ct);
-        if (sheet is null)
-        {
-            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackNoSheet, WhatsAppPlayback.NoSheetKind, ct));
+        if (await SheetToPlayAsync(row, contact, ct) is not { } sheet)
             return;
-        }
-        var (outcome, sent, code) = await _playback.SendAsync(
-            contact, sheet, new WhatsAppPlaybackAsk(intent.Voice, intent.Slow), afterSheet: false, row.WaMessageId, ct);
+        var ask = new WhatsAppPlaybackAsk(intent.Voice, intent.Slow, intent.Instrument ?? WhatsAppInstruments.Piano);
+        var (outcome, sent, code) = await _playback.SendAsync(contact, sheet, ask, afterSheet: false, row.WaMessageId, ct);
         if (outcome is WhatsAppPlaybackOutcome.DayUsed or WhatsAppPlaybackOutcome.Failed)
             row.Fail(_clock.UtcNow, code ?? "PLAYBACK_FAILED");
         else
             Answered(row, sent);
+    }
+
+    /// <summary>"Choose a part" tapped in the "Hear it on…" list: the sheet's parts as a list, on its instrument and speed.</summary>
+    private async Task PlaybackPartsAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
+    {
+        if (await SheetToPlayAsync(row, contact, ct) is not { } sheet)
+            return;
+        var ask = new WhatsAppPlaybackAsk(null, intent.Slow, intent.Instrument ?? WhatsAppInstruments.Piano);
+        Answered(row, await _playback.SendPartsMenuAsync(contact, sheet, ask, ct));
+    }
+
+    /// <summary>
+    /// The sheet a playback is about: the one of the message it replies to (a sheet, or the list tapped), else the
+    /// number's last; none in the last week is said in a line (and the row answered), null.
+    /// </summary>
+    private async Task<WhatsAppSheet?> SheetToPlayAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var sheet = await _playback.SheetForReplyAsync(contact, row.RepliedToWaMessageId, _sender, ct)
+            ?? await _playback.LastSheetAsync(contact, _sender, ct);
+        if (sheet is null)
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackNoSheet, WhatsAppPlayback.NoSheetKind, ct));
+        return sheet;
     }
 
     // ------------------------------------------------------------------ practice reminders

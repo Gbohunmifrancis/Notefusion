@@ -21,12 +21,29 @@ public interface IWhatsAppGemini
     Task<GeminiResponse> GenerateAsync(GeminiRequest request, CancellationToken ct);
 }
 
-/// <summary>One line of the chat so far: what the person wrote or sent, or the kind of reply we sent (never our words).</summary>
+/// <summary>
+/// One line of the chat so far: what the person wrote or sent; for ours, the words of a chat reply we wrote (and an
+/// admin's), else the kind of reply it was.
+/// </summary>
 public sealed record WhatsAppChatLine(bool FromThem, string Text);
+
+/// <summary>What the message is, as the reply should meet it (<see cref="WhatsAppChatAsk.Moment"/>).</summary>
+public static class WhatsAppChatMoments
+{
+    /// <summary>Anything said in their own words: answered.</summary>
+    public const string Message = "message";
+
+    /// <summary>"hi", "good morning", "menu": greeted back, and the list of what the bot does follows.</summary>
+    public const string Greeting = "greeting";
+
+    /// <summary>"thanks", "ok", "great": a short word back in the conversation's own terms.</summary>
+    public const string Thanks = "thanks";
+}
 
 /// <summary>
 /// What the chat reply is written from: the person's message, the day's chat so far, whether the chat is linked and, if
-/// it is, the account's first name and plan (never an email address or a number), and the hymns it may name.
+/// it is, the account's first name and plan (never an email address or a number), the hymns it may name, and what kind
+/// of message it is (<see cref="WhatsAppChatMoments"/>).
 /// </summary>
 public sealed record WhatsAppChatAsk(
     string Message,
@@ -34,7 +51,8 @@ public sealed record WhatsAppChatAsk(
     bool Linked,
     string? FirstName,
     bool Pro,
-    IReadOnlyList<WhatsAppHymnOption> Hymns);
+    IReadOnlyList<WhatsAppHymnOption> Hymns,
+    string Moment = WhatsAppChatMoments.Message);
 
 /// <summary>The reply to send and its outgoing row's kind, which says who wrote it (<see cref="WhatsAppChatKinds"/>).</summary>
 public sealed record WhatsAppChatAnswer(string Text, string Kind);
@@ -85,6 +103,10 @@ public sealed class WhatsAppChatWriter
     public bool UsesModel => _claude.Ready || (_gemini.IsConfigured && _settings.ChatGeminiModels.Count > 0);
 
     public async Task<WhatsAppChatAnswer> WriteAsync(WhatsAppChatAsk ask, CancellationToken ct)
+        => await ByModelAsync(ask, ct) ?? new WhatsAppChatAnswer(WhatsAppChatRules.Reply(ask), WhatsAppChatKinds.Rules);
+
+    /// <summary>A model's reply (Claude, else Gemini), or null when none is set up or none answered usably.</summary>
+    public async Task<WhatsAppChatAnswer?> ByModelAsync(WhatsAppChatAsk ask, CancellationToken ct)
     {
         var question = WhatsAppChatPrompt.Question(ask);
 
@@ -96,7 +118,7 @@ public sealed class WhatsAppChatWriter
             && Finish(byGemini, ask) is { } geminiText)
             return new WhatsAppChatAnswer(geminiText, WhatsAppChatKinds.Gemini);
 
-        return new WhatsAppChatAnswer(WhatsAppChatRules.Reply(ask), WhatsAppChatKinds.Rules);
+        return null;
     }
 
     /// <summary>The model's answer cleaned, with the hymns it chose from those handed to it listed under it; null when nothing usable came back.</summary>
@@ -141,7 +163,7 @@ public sealed class WhatsAppChatWriter
     private async Task<ModelAnswer?> ClaudeAsync(string question, CancellationToken ct)
     {
         var answer = await _claude.AskAsync(
-            new ClaudeAsk(WhatsAppChatPrompt.System, question, WhatsAppChatPrompt.ClaudeSchema(), Effort: "low", MaxTokens: 2000), ct);
+            new ClaudeAsk(WhatsAppChatPrompt.System, question, WhatsAppChatPrompt.ClaudeSchema(), Effort: "medium", MaxTokens: 3000), ct);
         if (answer.IsFailure)
         {
             _logger.LogWarning("WhatsApp chat: Claude failed ({Code}).", answer.Error.Code);
@@ -201,7 +223,10 @@ public static class WhatsAppChatPrompt
     /// <summary>The longest line of the chat so far the model is shown.</summary>
     public const int HistoryLineMax = 300;
 
-    /// <summary>The question: the contact, the day's chat, the hymns it may name and the message, each in its tags.</summary>
+    /// <summary>
+    /// The question: the contact, the day's chat (both sides), the hymns it may name, what kind of message it is and the
+    /// message, each in its tags.
+    /// </summary>
     public static string Question(WhatsAppChatAsk ask)
     {
         var b = new StringBuilder();
@@ -224,7 +249,7 @@ public static class WhatsAppChatPrompt
                 b.Append(" | ").Append(h.Occasions);
             b.Append('\n');
         }
-        b.Append("</hymns>\n\n<message>\n").Append(Line(ask.Message, WhatsAppRouter.MaxChatLength)).Append("\n</message>\n\n");
+        b.Append("</hymns>\n\n<moment>\n").Append(ask.Moment).Append("\n</moment>\n\n<message>\n").Append(Line(ask.Message, WhatsAppRouter.MaxChatLength)).Append("\n</message>\n\n");
         return b.Append("Write the reply.").ToString();
     }
 
@@ -251,7 +276,7 @@ public static class WhatsAppChatPrompt
         {
           "type": "OBJECT",
           "properties": {
-            "reply": { "type": "STRING", "description": "The WhatsApp message to send, at most 600 characters." },
+            "reply": { "type": "STRING", "description": "The WhatsApp message to send, at most 900 characters." },
             "hymns": { "type": "ARRAY", "items": { "type": "STRING" }, "description": "Up to three slugs from <hymns>, or none." }
           },
           "required": ["reply", "hymns"],
@@ -267,7 +292,7 @@ public static class WhatsAppChatPrompt
 /// </summary>
 public static class WhatsAppChatText
 {
-    public const int MaxLength = 600;
+    public const int MaxLength = 900;
 
     private static readonly Regex Email = new(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", RegexOptions.Compiled);
 

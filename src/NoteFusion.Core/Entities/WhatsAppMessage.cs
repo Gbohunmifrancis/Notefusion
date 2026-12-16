@@ -8,7 +8,10 @@ public enum WhatsAppDirection
     /// <summary>A message the person sent us (one webhook delivery's message).</summary>
     In = 0,
 
-    /// <summary>A message we sent them: kept as a light log (its type and Meta's id), never its words.</summary>
+    /// <summary>
+    /// A message we sent them: kept as a light log (its type and Meta's id); its words only for a chat reply the bot
+    /// wrote (<see cref="WhatsAppMessage.Outbound"/>'s text) and an admin's message, so the conversation reads both ways.
+    /// </summary>
     Out = 1,
 }
 
@@ -36,7 +39,8 @@ public enum WhatsAppMessageStatus
 /// <summary>
 /// One WhatsApp message, in or out. An incoming one is the work item: stored by the webhook (deduplicated on Meta's
 /// <c>wamid</c>, as Meta redelivers for up to 36 hours), then answered by the worker; one that became a transcription
-/// waits on its job and is answered with the sheet. Outgoing rows only log that a reply went (its kind and Meta's id).
+/// waits on its job and is answered with the sheet. Outgoing rows log that a reply went (its kind and Meta's id), and
+/// keep the words only of what the bot wrote in conversation and what an admin wrote.
 /// </summary>
 public class WhatsAppMessage : BaseEntity
 {
@@ -67,7 +71,7 @@ public class WhatsAppMessage : BaseEntity
     /// <summary>Meta's message type (text, audio, image, document, interactive…) or, for an outgoing row, what we sent.</summary>
     public string Type { get; private set; } = string.Empty;
 
-    /// <summary>A text message's words, a caption, or a button's id.</summary>
+    /// <summary>A text message's words, a caption, or a button's id; for an outgoing row, a chat reply's or an admin's words.</summary>
     public string? Text { get; private set; }
 
     public string? MediaId { get; private set; }
@@ -132,15 +136,21 @@ public class WhatsAppMessage : BaseEntity
             RepliedAtUtc = utcNow,
         };
 
-    /// <summary>A reply that went out: its kind and Meta's id for it, nothing of what it said. <paramref name="jobId"/>:
-    /// the job the message is about, when it is one (a sheet), so a reply to it finds its sheet.</summary>
-    public static WhatsAppMessage Outbound(Guid contactId, string type, string? waMessageId, DateTime utcNow, string? jobId = null)
+    /// <summary>
+    /// A reply that went out: its kind and Meta's id for it. <paramref name="jobId"/>: the job the message is about, when
+    /// it is one (a sheet), so a reply to it finds its sheet. <paramref name="text"/>: only a chat reply the bot wrote
+    /// (a greeting, an answer, a thank-you), so the next reply reads the conversation both ways; every fixed reply is
+    /// its kind alone.
+    /// </summary>
+    public static WhatsAppMessage Outbound(
+        Guid contactId, string type, string? waMessageId, DateTime utcNow, string? jobId = null, string? text = null)
         => new()
         {
             ContactId = Guard.AgainstEmpty(contactId),
             Direction = WhatsAppDirection.Out,
             WaMessageId = Clip(string.IsNullOrWhiteSpace(waMessageId) ? null : waMessageId, WaMessageIdMaxLength),
             JobId = Clip(jobId, JobIdMaxLength),
+            Text = string.IsNullOrWhiteSpace(text) ? null : Clip(text, TextMaxLength),
             Type = Clip(Guard.NotNullOrWhiteSpace(type), TypeMaxLength)!,
             Status = WhatsAppMessageStatus.Replied,
             CreatedAtUtc = utcNow,

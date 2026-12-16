@@ -1,6 +1,6 @@
 /**
  * AssistantScreen — Notes, the music assistant, on the phone: the web's Notes view (`web-site/assets/assistant-view.js`)
- * in the support chat's shape (`SupportChatScreen`). Its own header ("Notes", the credits line under it), then:
+ * in the shape the old in-app support chat had. Its own header ("Notes", the credits line under it), then:
  *
  *   • a new conversation (opened from Profile): the first visit's "What Notes can do" (once, `nf.notes.intro`) and the
  *     past conversations to open or delete; about a saved sheet (Result › More), its questions to start from;
@@ -90,6 +90,7 @@ import { askPageNotation, pickSheetPage, type SheetPage } from "../lib/sheetPage
 import { deriveSolfa, dohPitchClass, parseKey } from "../lib/solfa";
 import { useColors, useThemedStyles } from "../lib/theme";
 import { showToast } from "../lib/toast";
+import { openMessenger } from "../lib/intercom";
 import type { ResultParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Assistant">;
@@ -1167,7 +1168,7 @@ export function AssistantScreen({ navigation, route }: Props) {
           <View style={styles.out}>
             <Text style={styles.outText}>{box.text}</Text>
             {box.kind === "paused" && box.when ? <Text style={styles.outText}>{box.when}</Text> : null}
-            <Button label="Chat with us" icon="chat" variant="secondary" onPress={() => navigation.navigate("SupportChat")} />
+            <Button label="Chat with us" icon="chat" variant="secondary" onPress={openMessenger} />
           </View>
         );
       case "box":

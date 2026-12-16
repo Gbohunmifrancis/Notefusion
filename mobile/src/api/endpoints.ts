@@ -4,8 +4,7 @@ import { practiceProgressFresh } from "../lib/freshness";
 import type { SeasonName } from "../lib/season";
 import type {
   AdminLedgerRow,
-  SupportMessage,
-  SupportThread,
+  IntercomIdentity,
   AdminPaymentDetail,
   AdminPaymentRow,
   AdminReconcileResult,
@@ -254,26 +253,13 @@ export const feedbackApi = {
   submit: (body: FeedbackSubmission) => api.post("/api/feedback", body).then(() => undefined),
 };
 
-/** Live support: the account's one thread (the same on the web), a message, and its stream (`/api/support/events`). */
-export const supportApi = {
-  thread: () => api.get<SupportThread>("/api/support/thread").then((r) => r.data),
-  /** The customer is typing: the team's console shows it. At most every 3 s while typing; nothing comes of a failure. */
-  typing: () => api.post("/api/support/typing").then(() => undefined),
-  send: (body: string, path?: string) =>
-    api.post<SupportMessage>("/api/support/messages", { body, source: "app", path: path ?? null }).then((r) => r.data),
-  /**
-   * A message carrying a picture from the gallery (a JPEG, PNG or WebP, 5 MB at most) and optional words, multipart as
-   * Notes' page goes. The server reads the bytes for what they are and keeps only a JPEG it makes of them.
-   */
-  sendPicture: async (picture: { uri: string; name: string }, body: string, path?: string) => {
-    await refreshIfDue();
-    const form = new FormData();
-    form.append("picture", pagePart(picture.uri, picture.name));
-    if (body) form.append("body", body);
-    form.append("source", "app");
-    if (path) form.append("path", path);
-    return api.post<SupportMessage>("/api/support/pictures", form, { timeout: 120_000 }).then((r) => r.data);
-  },
+/**
+ * Intercom's Messenger, the phone's support chat (`lib/intercom`): the signed-in caller's token for the Android app,
+ * signed on the server (HS256, an hour); both null while the server holds no secret for it.
+ */
+export const intercomApi = {
+  identity: () =>
+    api.get<IntercomIdentity>("/api/support/intercom", { params: { platform: "android" } }).then((r) => r.data),
 };
 
 /** A photo or PDF of a page for Notes, as a multipart part: the server reads its kind off the name (jpg, png, webp, pdf). */
@@ -829,6 +815,15 @@ export const libraryApi = {
   updateTimeSignature: (id: string, timeSignature: string) =>
     api
       .put<SavedTranscription>(`/api/library/${id}/time-signature`, { timeSignature })
+      .then((r) => sheetSaved(r.data)),
+
+  /**
+   * Move the bar line (free, lib/barLine): every note, part note and chord `moveBeats` later (negative: earlier) and/or
+   * barred in `timeSignature`; the server moves the sheet's beat clock with them and keeps the staff written from them.
+   */
+  moveBarLine: (id: string, body: { timeSignature: string; moveBeats: number; musicXml?: string | null; partsMusicXml?: string | null }) =>
+    api
+      .put<SavedTranscription>(`/api/library/${id}/bar-line`, body)
       .then((r) => sheetSaved(r.data)),
 
   remove: (id: string) =>

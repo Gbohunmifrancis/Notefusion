@@ -95,6 +95,7 @@ MetaConversions__DatasetId             META_DATASET_ID
 MetaConversions__AccessToken           META_CAPI_TOKEN
 MetaConversions__TestEventCode         META_TEST_EVENT_CODE
 Intercom__MessengerSecret              INTERCOM_MESSENGER_SECRET
+INTERCOM_SECRET_KEY                    INTERCOM_SECRET_KEY
 Gemini__ApiKey                         GEMINI_API_KEY
 Gemini__Model                          GEMINI_MODEL
 Gemini__FallbackModels                 GEMINI_FALLBACK_MODELS

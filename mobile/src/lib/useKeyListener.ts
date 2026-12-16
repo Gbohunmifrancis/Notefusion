@@ -14,6 +14,11 @@ import { isExpoGo } from './env';
  * while the app is in the background, which is exactly when this has to keep working. Every 250 ms
  * chunk goes through `KeyDetector`; when the *stable* key changes the notification is rewritten and
  * the tile and widget learn the new key. Nothing here is a transcription: no upload, no credit.
+ *
+ * The widget, the Find the key tile and the Listen notice start the same service with the app closed, and then the
+ * service finds the key itself (KeyDetector.kt, a port of keyDetect.ts) and stops by itself after two minutes. Opening
+ * this screen on such a session hands it over (`start` while running): from then on it is the screen's, as if Start
+ * had been tapped.
  */
 
 export interface KeyListenerState {
@@ -125,6 +130,8 @@ export function useKeyListener() {
         return { ...s, running, starting: false, silenced: false, hearing: running ? s.hearing : false };
       });
     });
+    // A session a shortcut started (the widget, the tile, the notice) becomes this screen's.
+    if (Listen.isRunning()) Listen.start().catch(() => undefined);
     return () => {
       buffers?.remove();
       statuses?.remove();

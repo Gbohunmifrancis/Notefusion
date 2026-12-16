@@ -33,5 +33,10 @@ regexTarget = "line"
 regexes = ['''\bkey:\s*"(halloween|christmas)-\d{4}"''']
 
 [[allowlists]]
+description = "Public by design: Intercom's Android SDK API key ships inside the app (identity is the server-signed JWT)"
+regexTarget = "line"
+regexes = ['''"androidApiKey":\s*"android_sdk-[0-9a-f]+"''']
+
+[[allowlists]]
 description = "Never committed: build output and installed packages on a developer's machine"
 paths = ['''(^|/)(node_modules|\.next|bin|obj|\.git|\.expo|dist|build)/''']

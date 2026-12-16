@@ -237,7 +237,13 @@
     }
     var wordsOf = new Map();
     if (words) notes.forEach(function (n, i) { if (words[i]) wordsOf.set(n, words[i]); });
-    var key = keySignatureOf(keyText), ts = String(timeSignature || "4/4").split("/").map(Number), clef = pickClef(notes), body = [];
+    var body = measuresXml(measures, pickup, keySignatureOf(keyText), timeSignature, pickClef(notes), tempo, wordsOf, perBarDiv);
+    return scoreDocument([{ id: "P1", name: "Voice", body: body }]);
+  }
+
+  /** One part's measures as MusicXML lines: the attributes (and the tempo, when given) in its first, a final bar line. */
+  function measuresXml(measures, pickup, key, timeSignature, clef, tempo, wordsOf, perBarDiv) {
+    var ts = String(timeSignature || "4/4").split("/").map(Number), body = [];
     measures.forEach(function (frags, m) {
       body.push(pickup && m === 0 ? '    <measure number="0" implicit="yes">' : '    <measure number="' + (pickup ? m : m + 1) + '">');
       if (m === 0) {
@@ -260,17 +266,61 @@
         heads.forEach(function (w, i) {
           var piece = { pos: frag.pos, div: frag.div, note: frag.note,
             tiedFrom: frag.tiedFrom || (frag.note !== null && i > 0), tiedTo: frag.tiedTo || (frag.note !== null && i < heads.length - 1) };
-          body.push(noteXml(piece, w, key, i === 0 ? wordsOf.get(frag.note) : null));
+          body.push(noteXml(piece, w, key, wordsOf && i === 0 ? wordsOf.get(frag.note) : null));
         });
       });
       if (m === measures.length - 1) body.push('      <barline location="right"><bar-style>light-heavy</bar-style></barline>');
       body.push("    </measure>");
     });
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n' +
-      '<score-partwise version="4.0">\n  <part-list>\n    <score-part id="P1"><part-name>Voice</part-name></score-part>\n  </part-list>\n' +
-      '  <part id="P1">\n' + body.join("\n") + "\n  </part>\n</score-partwise>\n";
+    return body;
   }
 
-  window.NfMusicXml = { build: build, wordsFor: wordsFor, lyricWords: lyricWords, spell: spell, keySignatureFor: keySignatureFor, DIVISIONS: DIVISIONS };
+  /** A score-partwise document of `parts` ([{id, name, body}], each body measuresXml's lines). */
+  function scoreDocument(parts) {
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n' +
+      '<score-partwise version="4.0">\n  <part-list>\n' +
+      parts.map(function (p) { return '    <score-part id="' + p.id + '"><part-name>' + esc(p.name) + "</part-name></score-part>\n"; }).join("") +
+      "  </part-list>\n" +
+      parts.map(function (p) { return '  <part id="' + p.id + '">\n' + p.body.join("\n") + "\n  </part>\n"; }).join("") +
+      "</score-partwise>\n";
+  }
+
+  var PART_ORDER = ["soprano", "alto", "tenor", "bass"];
+
+  /**
+   * The parts (`{soprano: {notes}, alto: …}`, a hymn book's order first) as one score of a staff each, barred together
+   * in `timeSignature`: every part has the same bars, a pickup when the first note of any enters the first bar part-way
+   * (each part's rests start there), whole bars of rest where a part is silent. The parts' own score is rewritten from
+   * their notes so (Move the bar line) it is barred where the tune is. Null when no part has notes.
+   */
+  function buildParts(parts, keyText, timeSignature, tempo) {
+    if (!parts) return null;
+    var names = PART_ORDER.filter(function (k) { return parts[k] && (parts[k].notes || []).length; })
+      .concat(Object.keys(parts).filter(function (k) { return PART_ORDER.indexOf(k) < 0 && parts[k] && (parts[k].notes || []).length; }));
+    if (!names.length) return null;
+    var perBar = beatsPerBar(timeSignature);
+    if (!Number.isInteger(perBar * DIVISIONS)) return null;
+    var perBarDiv = perBar * DIVISIONS, first = Infinity;
+    names.forEach(function (k) { parts[k].notes.forEach(function (n) { first = Math.min(first, Math.round(n.startBeat * DIVISIONS)); }); });
+    var skip = Math.floor(first / perBarDiv), lead = first % perBarDiv, pickup = lead > 0;
+    var lists = names.map(function (k) { return fragmentsOf(parts[k].notes, perBarDiv).slice(skip); });
+    var count = Math.max.apply(null, lists.map(function (l) { return l.length; }));
+    var key = keySignatureOf(keyText);
+    return scoreDocument(names.map(function (k, i) {
+      var measures = lists[i];
+      while (measures.length < count) measures.push([{ pos: 0, div: perBarDiv, note: null, tiedFrom: false, tiedTo: false }]);
+      if (pickup) {
+        // The pickup bar holds only what comes from the first note on: a rest that began before it is cut there.
+        measures[0] = measures[0].map(function (f) {
+          if (f.note !== null || f.pos >= lead) return f;
+          var end = f.pos + f.div;
+          return end > lead ? Object.assign({}, f, { pos: lead, div: end - lead }) : null;
+        }).filter(Boolean);
+      }
+      return { id: "P" + (i + 1), name: k.charAt(0).toUpperCase() + k.slice(1), body: measuresXml(measures, pickup, key, timeSignature, pickClef(parts[k].notes), i === 0 ? tempo : null, null, perBarDiv) };
+    }));
+  }
+
+  window.NfMusicXml = { build: build, buildParts: buildParts, wordsFor: wordsFor, lyricWords: lyricWords, spell: spell, keySignatureFor: keySignatureFor, DIVISIONS: DIVISIONS };
 })();

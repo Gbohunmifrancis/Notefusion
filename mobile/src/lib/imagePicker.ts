@@ -77,43 +77,6 @@ export async function pickProfileImage(): Promise<PickedImage | null> {
   };
 }
 
-/** A picture for the support chat: the gallery's, re-encoded by the picker, as `pickSheetPhoto` does. */
-export interface PickedChatPicture {
-  uri: string;
-  name: string;
-  /** Bytes as written to the phone's cache; 0 when it cannot be read. */
-  size: number;
-}
-
-/**
- * A screenshot or photo from the gallery for the support chat. The gallery only (no camera permission), re-encoded at
- * quality 0.7 without its EXIF, so a phone's photo goes up at a fraction of its bytes. Null when nothing was chosen, or
- * (said) when this build cannot pick images.
- */
-export async function pickChatPicture(): Promise<PickedChatPicture | null> {
-  let ImagePicker: typeof import('expo-image-picker');
-  try {
-    ImagePicker = require('expo-image-picker') as typeof import('expo-image-picker');
-  } catch {
-    showDialog({
-      title: 'Not available in this build',
-      message: 'Sending a picture needs a newer version of the app. You can describe it in words for now.',
-      icon: 'keep-offline',
-    });
-    return null;
-  }
-
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, exif: false });
-  if (result.canceled || result.assets.length === 0) return null;
-
-  const asset = result.assets[0];
-  return {
-    uri: asset.uri,
-    name: `picture.${fileExtension(asset.uri) || 'jpg'}`,
-    size: fileSize(asset.uri),
-  };
-}
-
 export interface PickedPage {
   uri: string;
   name: string;

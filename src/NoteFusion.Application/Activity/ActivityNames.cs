@@ -98,6 +98,7 @@ public static class ActivityNames
         ["library.updatekey"] = "Changed a sheet's key",
         ["library.updatetempo"] = "Changed a sheet's tempo",
         ["library.updatetimesignature"] = "Changed a sheet's time signature",
+        ["library.movebarline"] = "Moved a sheet's bar line",
         ["library.updatenotes"] = "Edited a sheet's notes",
         ["library.updatelyrics"] = "Edited a sheet's lyrics",
         ["library.updatefolder"] = "Moved a sheet to a folder",

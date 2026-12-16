@@ -51,7 +51,7 @@ test("Stop sharing stands apart from Copy and only shows with a link", () => {
 
 test("the result's tools are named by what they do; the verdict and Pro follow the card", () => {
   const tiles = [...between(html, '<div class="result-actions"', "</div>").matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(tiles, ["Rehearsal kit", "Learn my part", "Slow &amp; loop", "Save &amp; share", "Download", "Transpose", "Trim recording", "Practice groove", "Add lyrics", "See chords", "Add parts", "Mark my singing"]);
+  assert.deepEqual(tiles, ["Rehearsal kit", "Learn my part", "Slow &amp; loop", "Save &amp; share", "Download", "Transpose", "Bar lines", "Trim recording", "Practice groove", "Add lyrics", "See chords", "Add parts", "Mark my singing"]);
   // Play stands apart, before the tools, in the bar that stays at the foot of the screen (night.css .result-play).
   assert.match(between(html, '<div class="result-play"', "</div>"), /id="play"/);
   assert.ok(html.indexOf('<div class="result-play"') < html.indexOf('<div class="result-actions"'));

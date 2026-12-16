@@ -37,7 +37,7 @@ public static class DependencyInjection
         services.AddSingleton<IQuotaGate, NoteFusion.Infrastructure.Common.InProcessQuotaGate>();
         // Every outside HTTP client gets OutboundResilience; this is the breaker state the batches read.
         services.AddProviderHealth();
-        services.Configure<Application.Support.IntercomOptions>(configuration.GetSection(Application.Support.IntercomOptions.Section));
+        services.AddIntercomIdentity(configuration);
         services.AddPersistence(configuration);
         services.AddSecurity(configuration);
         services.AddPush(configuration);
@@ -444,5 +444,17 @@ public static class DependencyInjection
             services.AddScoped<IGeoPlaceLookup, DisabledGeoPlaceLookup>();
         }
         services.AddHostedService<NoteFusion.Infrastructure.Security.AdminSessionPlaceWorker>();
+    }
+
+    /// <summary>
+    /// The Messenger secrets: the website's from the <c>Intercom</c> section, the Android app's from the plain environment
+    /// variable <c>INTERCOM_SECRET_KEY</c> (never logged, never sent to the app).
+    /// </summary>
+    public static IServiceCollection AddIntercomIdentity(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<Application.Support.IntercomOptions>(configuration.GetSection(Application.Support.IntercomOptions.Section));
+        services.PostConfigure<Application.Support.IntercomOptions>(o =>
+            o.AndroidSecret = configuration[Application.Support.IntercomOptions.AndroidSecretKey] ?? "");
+        return services;
     }
 }

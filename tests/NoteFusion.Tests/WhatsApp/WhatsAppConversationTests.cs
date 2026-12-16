@@ -47,8 +47,11 @@ public class WhatsAppConversationTests
         Assert.EndsWith(".ogg", fileName);
         Assert.Equal(TranscribePriority.Preview, options.Priority);
 
-        // A first message: what this is, then that it is being written out; marked read with "typing…".
-        Assert.Equal(WhatsAppReplies.HelpButtons, Assert.Single(w.Client.Buttons).Buttons);
+        // A first message: what this is (the "What I can do" list), then that it is being written out; marked read with "typing…".
+        var welcome = Assert.Single(w.Client.Lists).List;
+        Assert.Equal((WhatsAppReplies.Help(), WhatsAppReplies.CapabilitiesButton), (welcome.Body, welcome.Button));
+        Assert.True(welcome.Fits());
+        Assert.Empty(w.Client.Buttons);
         Assert.Equal(WhatsAppReplies.Writing, Assert.Single(w.Client.Texts).Body);
         Assert.Equal(("wamid.V1", true), Assert.Single(w.Client.Read));
         Assert.Equal(("media-voice", 10L * 1024 * 1024), Assert.Single(w.Client.Downloads));
@@ -114,7 +117,7 @@ public class WhatsAppConversationTests
         var text = Assert.Single(w.Client.Texts).Body;
         Assert.StartsWith(WhatsAppReplies.FreeTryUsed, text);
         Assert.Contains("https://notefusion.studio/app?wa=", text);
-        Assert.Empty(w.Client.Buttons); // answered before: no welcome
+        Assert.Empty(w.Client.Lists); // answered before: no welcome
         Assert.NotNull((await w.H.Db.WhatsAppContacts.SingleAsync()).LinkTokenHash);
         Assert.Empty(w.Worker.Submits);
     }

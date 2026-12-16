@@ -19,6 +19,7 @@ import { bindOutbox, clearOutbox } from '../lib/outbox';
 import { clearHearts } from '../lib/heartsState';
 import { pendingReferralStore } from '../lib/pendingReferralStore';
 import { drainPendingTakes, microphoneOnly } from '../lib/listenAnywhereBridge';
+import { followIntercomSession } from '../lib/intercom';
 
 interface AuthState {
   user: AuthUser | null;
@@ -131,6 +132,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     Listen.setAccount(Boolean(user?.id));
     microphoneOnly();
   }, [user?.id, initializing]);
+
+  // The support chat (Intercom's Messenger) follows the session: a visitor while signed out, this account once the
+  // server has signed a token for it, a visitor again after a sign-out or an expired session.
+  useEffect(() => {
+    if (initializing) return;
+    followIntercomSession(user ? { id: user.id, email: user.email } : null);
+  }, [user?.id, user?.email, initializing]);
 
   useEffect(() => onSessionExpired(() => {
     // The server has already refused the refresh token and the pair is cleared, so the push token

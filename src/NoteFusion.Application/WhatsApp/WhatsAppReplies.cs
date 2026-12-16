@@ -17,12 +17,6 @@ public static class WhatsAppReplies
 
     public const string RestInPdf = "…the rest is in the PDF";
 
-    public static readonly IReadOnlyList<WhatsAppButton> HelpButtons =
-    [
-        new(WhatsAppRouter.LinkButton, "Link my account"),
-        new(WhatsAppRouter.HelpButton, "How it works"),
-    ];
-
     public static string Help() =>
         """
         Hi! I'm *NoteFusion*. I write music out in Tonic Solfa.
@@ -34,9 +28,68 @@ public static class WhatsAppReplies
         • a hymn's name, like _Amazing Grace_
         • your part and a carol, like _alto silent night_, for a rehearsal track
 
-        After a sheet, send *play* to hear it or *slow* to hear it slower.
+        After a sheet, send *play* to hear it, *slow* to hear it slower, or *on violin* for another instrument.
         Send *link* to connect your NoteFusion account, *remind me* for practice reminders, or *stop* to stop.
         """;
+
+    // ------------------------------------------------------------------ what the bot can do
+
+    /// <summary>The list's button, and the body it carries after a greeting the model wrote.</summary>
+    public const string CapabilitiesButton = "What I can do";
+    public const string CapabilitiesBody = "Here's everything I can do. Tap one to see how. 🎵";
+
+    /// <summary>
+    /// Every use of the chat, as an interactive list (ten rows, Meta's most): each row's id is <c>cap:&lt;key&gt;</c>
+    /// (<see cref="WhatsAppRouter.CapabilityPrefix"/>), answered by <see cref="CapabilityHowTo"/>; "Link my account" is
+    /// the link itself. <paramref name="body"/>: the message above the button (<see cref="Help"/> when no greeting came first).
+    /// </summary>
+    public static WhatsAppList Capabilities(string body) => new(body, CapabilitiesButton,
+    [
+        new("Make a sheet",
+        [
+            new(WhatsAppRouter.CapabilityPrefix + "tune", "Hum or sing a tune", "A voice note, written out in solfa"),
+            new(WhatsAppRouter.CapabilityPrefix + "page", "Sheet music photo/PDF", "Staff or a page of tonic solfa"),
+            new(WhatsAppRouter.CapabilityPrefix + "song", "Song link", "YouTube, Spotify or Apple Music"),
+            new(WhatsAppRouter.CapabilityPrefix + "hymn", "Find a hymn", "By its name, or ask for a topic"),
+            new(WhatsAppRouter.CapabilityPrefix + "modes", "Chords or choir parts", "One word with your voice note"),
+        ]),
+        new("Listen and practise",
+        [
+            new(WhatsAppRouter.CapabilityPrefix + "play", "Play it back", "Play, slower, or one part loud"),
+            new(WhatsAppRouter.CapabilityPrefix + "instruments", "Other instruments", "Sax, trumpet, violin, cello, guitar"),
+            new(WhatsAppRouter.CapabilityPrefix + "carol", "Carol part tracks", "Your part loud, like alto silent night"),
+            new(WhatsAppRouter.CapabilityPrefix + "remind", "Practice reminders", "A nudge on days you haven't sung"),
+            new(WhatsAppRouter.LinkButton, "Link my account", "Keep every sheet in your library"),
+        ]),
+    ]);
+
+    /// <summary>The keys <see cref="Capabilities"/> offers (the link apart), each with its how-to.</summary>
+    public static readonly IReadOnlyList<string> CapabilityKeys =
+        ["tune", "page", "song", "hymn", "modes", "play", "instruments", "carol", "remind"];
+
+    /// <summary>A row of <see cref="Capabilities"/> tapped: how to do it, in a few friendly lines; null for a key we do not have.</summary>
+    public static string? CapabilityHowTo(string key, string site) => key switch
+    {
+        "tune" =>
+            "🎤 *Hum or sing a tune*\nRecord a voice note of the tune, close to the phone in a quiet room, for at least ten seconds, and send it here. I'll write it out in Tonic Solfa with a PDF, then play it back to you.",
+        "page" =>
+            "📄 *Sheet music*\nSend a clear photo or a PDF of the page and I'll write the tune out in solfa. For a page printed in tonic solfa, add the word *solfa* as the caption. Reading a page needs a free NoteFusion account: send *link* to connect one.",
+        "song" =>
+            "🔗 *A song link*\nPaste a YouTube, Spotify or Apple Music link here and I'll write out the singer's tune in solfa.",
+        "hymn" =>
+            "📖 *Find a hymn*\nType its name, like *Abide with me*, and I'll send its solfa and a PDF. Or ask for a topic, like _a hymn about peace_ or _something for Easter_, and I'll suggest a few.",
+        "modes" =>
+            "🎹 *Chords or choir parts*\nSend your voice note or audio with the caption *chords* to get the chords, or *choir* when a choir is singing in parts and you'd like every voice written out.",
+        "play" =>
+            "▶ *Play it back*\nAfter a sheet, send *play* to hear it again, *slow* to hear it at 75% speed, or *soprano*, *alto*, *tenor* or *bass* to hear that part loud. Tap *Hear it on…* under any voice note for more.",
+        "instruments" =>
+            $"🎻 *Other instruments*\nThe piano plays for everyone. With Pro you can hear any sheet on the saxophone, trumpet, violin, cello, guitar or a small orchestra: send *violin*, *play on sax* or *cello alto*, or tap *Hear it on…* under a voice note. Pro: {site}/app?upgrade=1",
+        "carol" =>
+            "🎄 *Carol part tracks*\nSend your part and the carol, like *alto silent night* or *all parts o holy night*, and I'll send a rehearsal track with your part loud. Add an instrument with Pro, like *tenor silent night on cello*. Silent Night is free for everyone.",
+        "remind" =>
+            "⏰ *Practice reminders*\nSend *remind me* and I'll send a friendly nudge on days you haven't practised yet. Send *reminders off* any time to stop them. Reminders need a linked NoteFusion account.",
+        _ => null,
+    };
 
     public static string LinkAccount(string url) =>
         $"Open this to connect WhatsApp to your NoteFusion account:\n{url}\n\nSign in, or create a free account there, then send the code it shows you here. The link works for a day; keep it to yourself.";
@@ -87,7 +140,7 @@ public static class WhatsAppReplies
 
     /// <summary>The one line a day past the chat's cap: what still works.</summary>
     public const string ChatDayUsed =
-        "That's all the chatting I can do today. I can still write out your voice notes and send hymns by name: send one any time.";
+        "I've loved chatting today, but that's all the chatting I can do until tomorrow. 😊 I can still write out your voice notes and send hymns by name, so send one any time.";
 
     /// <summary>A hymn found by name: its title, first line, page and, after it, the others that matched.</summary>
     public static string Hymn(string title, string firstLine, string url, IReadOnlyList<string> others)
@@ -193,15 +246,24 @@ public static class WhatsAppReplies
 
     // ------------------------------------------------------------------ part tracks
 
-    /// <summary>After the track: "*Alto loud · Silent Night* · Doh is Bb." and what it holds.</summary>
-    public static string PartTrackNote(string voiceLabel, bool all, string title, string doh)
+    /// <summary>
+    /// After the track: "*Alto loud · Silent Night* · Doh is Bb." and what it holds, the instrument when not the piano;
+    /// <paramref name="proSite"/> when another instrument was asked for without Pro, so it is on the piano.
+    /// </summary>
+    public static string PartTrackNote(
+        string voiceLabel, bool all, string title, string doh, string instrument = WhatsAppInstruments.Piano, string? proSite = null)
     {
         var head = all ? $"*{voiceLabel} · {title}*" : $"*{voiceLabel} loud · {title}*";
+        if (instrument != WhatsAppInstruments.Piano)
+            head += " on " + WhatsAppInstruments.Named(instrument);
         if (doh.Length > 0)
             head += " · " + doh;
-        return head + (all
+        var text = head + (all
             ? ". Every part even, after a bar of clicks."
             : ". Your part is loud with the others soft beside it, after a bar of clicks.");
+        if (proSite is not null)
+            text += $"\nThe other instruments come with Pro, so this one is on the piano. 🎹 Pro: {proSite}/app?upgrade=1";
+        return text;
     }
 
     public static string CarolNotFound(string query, IReadOnlyList<string> titles, string site) =>
@@ -219,7 +281,8 @@ public static class WhatsAppReplies
         return text;
     }
 
-    public const string PartTracksDayUsed = "That's today's part tracks. More tomorrow!";
+    public const string PartTracksDayUsed =
+        "That's all the part tracks I can make today, sorry! 🎶 Ask me again tomorrow and I'll gladly make more.";
     public const string PartTrackFailed = "Sorry, I couldn't make that track just now. Please try again in a few minutes.";
 
     // ------------------------------------------------------------------ the sheet played back
@@ -231,30 +294,82 @@ public static class WhatsAppReplies
         "I don't have a sheet of yours from the last 7 days to play. Send me a voice note of a tune, and once it's written out send *play* to hear it.";
 
     public const string PlaybackNoParts = "This sheet has its tune but no parts. Send *play* to hear the tune.";
-    public const string PlaybacksDayUsed = "That's today's playbacks. More tomorrow!";
+    public const string PlaybacksDayUsed =
+        "That's all the playbacks I can send today, sorry! 🎹 They're back tomorrow, and you can still send me tunes to write out.";
     public const string PlaybackFailed = "Sorry, I couldn't play it just now. Send *play* to try again in a few minutes.";
 
     public static string PlaybackTooLong(string link) =>
         $"This sheet is too long to send as a voice note. Hear it played in the app:\n{link}";
 
     /// <summary>
-    /// The line after the voice note: "▶ *Amazing Grace* · Doh is G · 3/4 · 92 BPM" (a part's name or the slower speed
-    /// after the title), then what else may be asked for.
+    /// The line after the voice note: "▶ *Amazing Grace* · Doh is G · 3/4 · 92 BPM" (the instrument, the slower speed or a
+    /// part's name after the title). <paramref name="proSite"/>: another instrument was asked for by someone who is not
+    /// Pro, so it played on the piano, and the line says so kindly with where Pro is.
     /// </summary>
-    public static string PlaybackNote(string title, string subtitle, string? voiceLabel, bool slow, bool hasParts)
+    public static string PlaybackNote(
+        string title, string subtitle, string? voiceLabel, bool slow, string instrument = WhatsAppInstruments.Piano,
+        string? proSite = null)
     {
         var head = new StringBuilder("▶ *").Append(title).Append('*');
+        if (instrument != WhatsAppInstruments.Piano)
+            head.Append(" on ").Append(WhatsAppInstruments.Named(instrument));
         if (slow)
             head.Append(" at 75% speed");
         if (voiceLabel is not null)
             head.Append(" · ").Append(voiceLabel).Append(" loud");
         if (subtitle.Length > 0)
             head.Append(" · ").Append(subtitle);
-        var parts = hasParts ? ", or *soprano*, *alto*, *tenor* or *bass* for a part" : "";
-        var hint = voiceLabel is not null ? "Send *play* for the tune alone, or another part's name."
-            : slow ? $"Send *play* for full speed{parts}."
-            : $"Send *slow* to hear it slower{parts}.";
-        return head.Append('\n').Append(hint).ToString();
+        if (proSite is not null)
+            head.Append("\nThe other instruments come with Pro, so here it is on the piano. 🎹 Pro: ")
+                .Append(proSite).Append("/app?upgrade=1");
+        return head.ToString();
+    }
+
+    // ------------------------------------------------------------------ the "Hear it on…" list
+
+    public const string PlaybackMenuButton = "Hear it on…";
+    public const string PlaybackMenuBody = "Would you like to hear it another way? Pick an instrument, a speed or a part.";
+    public const string PartsMenuButton = "Choose a part";
+    public const string PartsMenuBody = "Which part would you like loud? The others play softly beside it.";
+
+    /// <summary>"With Pro" under an instrument a free number hears on the piano.</summary>
+    public const string WithPro = "With Pro";
+
+    /// <summary>
+    /// After a voice note: every other instrument (the orchestra when the sheet has parts), the other speed, "Choose a
+    /// part" when it has parts and "The tune alone" after a part; each row's id says what it plays
+    /// (<see cref="WhatsAppRouter.PlaybackId"/>), the speed and part kept as they were. Ten rows at most.
+    /// </summary>
+    public static WhatsAppList PlaybackMenu(WhatsAppPlaybackAsk ask, bool hasParts, bool pro)
+    {
+        var voice = ask.Voice is null or WhatsAppPlaybackRules.TuneVoice ? null : ask.Voice;
+        var rows = new List<WhatsAppListRow>();
+        var instruments = WhatsAppInstruments.All.Concat(hasParts ? [WhatsAppInstruments.Orchestra] : []);
+        foreach (var instrument in instruments.Where(i => i != ask.Instrument))
+        {
+            var about = instrument == WhatsAppInstruments.Orchestra ? "Violin, trumpet, sax and cello" : null;
+            if (WhatsAppInstruments.IsPro(instrument) && !pro)
+                about = about is null ? WithPro : about + " · " + WithPro;
+            rows.Add(new(WhatsAppRouter.PlaybackId(instrument, voice, ask.Slow), WhatsAppInstruments.Label(instrument), about));
+        }
+        rows.Add(ask.Slow
+            ? new(WhatsAppRouter.PlaybackId(ask.Instrument, voice, false), "Full speed", null)
+            : new(WhatsAppRouter.PlaybackId(ask.Instrument, voice, true), "Slower", "At 75% speed"));
+        if (hasParts)
+            rows.Add(new(WhatsAppRouter.PartsId(ask.Instrument, ask.Slow), PartsMenuButton, "Soprano, alto, tenor or bass loud"));
+        if (voice is not null)
+            rows.Add(new(WhatsAppRouter.PlaybackId(ask.Instrument, null, ask.Slow), "The tune alone", null));
+        return new WhatsAppList(PlaybackMenuBody, PlaybackMenuButton, [new(null, rows.Take(WhatsAppList.MaxRows).ToList())]);
+    }
+
+    /// <summary>"Choose a part": the tune alone and each part loud, on the instrument and at the speed it was.</summary>
+    public static WhatsAppList PartsMenu(WhatsAppPlaybackAsk ask)
+    {
+        var rows = new List<WhatsAppListRow> { new(WhatsAppRouter.PlaybackId(ask.Instrument, null, ask.Slow), "The tune alone", null) };
+        foreach (var voice in WhatsAppPlaybackRules.PartVoices)
+            rows.Add(new(WhatsAppRouter.PlaybackId(ask.Instrument, voice, ask.Slow),
+                WhatsAppPlaybackRules.VoiceLabel(new WhatsAppPlaybackAsk(voice)) ?? voice, "Loud, the others soft"));
+        return new WhatsAppList(PartsMenuBody, PartsMenuButton, [new(null, rows)]);
     }
 
     // ------------------------------------------------------------------ practice reminders

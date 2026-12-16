@@ -37,6 +37,13 @@ public static class LibraryErrors
     public static readonly Error InvalidTimeSignature =
         Error.Validation("LIBRARY_INVALID_TIME_SIGNATURE", "Time signature must be in format N/D (e.g. 4/4, 3/4, 6/8).");
 
+    /// <summary>
+    /// A bar-line move the clients never make: not whole sixteenths, or one that would leave an empty bar before the tune
+    /// (or a note before its start). Sent from a sheet that changed meanwhile, it is refused rather than guessed at.
+    /// </summary>
+    public static readonly Error InvalidBarLine =
+        Error.Validation("LIBRARY_INVALID_BAR_LINE", "The bar line could not move there. Open the sheet again and try once more.");
+
     public static readonly Error EmptyFolder =
         Error.Validation("LIBRARY_EMPTY_FOLDER", "There are no sheets in that folder to share.");
 

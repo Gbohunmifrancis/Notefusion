@@ -35,6 +35,12 @@ public class WebhookEvent : BaseEntity
     public DateTime? LastAttemptAtUtc { get; private set; }
     public DateTime? ProcessedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Notices that only say a checkout ended unpaid (a page left to run out). No money moved, so one waiting is not a
+    /// payment waiting: the alarms that page the admins leave them out, while the Webhooks page still shows them.
+    /// </summary>
+    public static readonly string[] EndedUnpaid = ["checkout.expired"];
+
     public static WebhookEvent Receive(
         PaymentProvider provider, string providerEventId, string eventType,
         string? paymentReference, string payload, DateTime utcNow)

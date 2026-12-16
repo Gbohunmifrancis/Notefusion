@@ -744,7 +744,8 @@ Pro) then apply. Code: `Application/WhatsApp`, `Infrastructure/WhatsApp` (`Graph
 6. Set the five settings below and deploy; then WhatsApp › Configuration › Webhook: callback URL
    `https://api.notefusion.studio/api/whatsapp/webhook`, the verify token from step 5, Verify and save (the API answers
    Meta's challenge only while on), and under Webhook fields subscribe to **messages**.
-7. Send the number "hi" from a phone: the welcome with its two buttons should come back within seconds.
+7. Send the number "hi" from a phone: a greeting (while a model is set up) and the "What I can do" list should come
+   back within seconds.
 
 | GitHub var/secret | Container var | Default | Notes |
 |---|---|---|---|
@@ -789,17 +790,22 @@ its `metadata.phone_number_id` is ours. The chat keeps only notefusion.studio li
 sends a reply that repeats ten words running of the person's own message.
 
 **The chat.** A text that is no command, link, carol part track or hymn's name gets a short conversational reply
-(`WhatsAppChatWriter`, rules in `Application/WhatsApp/whatsapp-writer.md`). Who writes it, in order: Claude while
+(`WhatsAppChatWriter`, rules in `Application/WhatsApp/whatsapp-writer.md`, Claude at effort medium, at most 900
+characters); a greeting ("hi", "good morning", "menu", "help") is greeted back by it and followed by the "What I can do"
+list (ten rows, each answering how, `WhatsAppReplies.Capabilities`), and "thanks", "ok" or "great" gets a word back in
+the conversation's terms; with no model, or past the day's replies, the list comes under the fixed menu and a thank-you
+gets the fixed line. Who writes it, in order: Claude while
 `Anthropic__ApiKey` is set (the key the Social page and Notes use; `Anthropic__Model`); else, or when Claude fails,
 Gemini while `Gemini__ApiKey` is set (the blog's key: `Gemini__Model`, then `Gemini__FallbackModels`, one try each, on a
 client of its own, `OutboundResilience.WhatsAppChat`, 30 s); else fixed replies in code (`WhatsAppChatRules`), so the bot
 always answers and never with an error. A contact gets at most `WhatsApp__ChatRepliesPerDay` (30) replies a UTC day when
 linked to an account and `WhatsApp__ChatRepliesPerDayUnlinked` (10) when not (counted from the outgoing rows
 `chat_claude|chat_gemini|chat_rules`; 0 turns the chat off), then one line that day saying voice notes and hymns by name
-still work (`chat_limit`); the hourly cap above still applies. The model is given the message, the person's own words
-of the past day (our replies only by kind; their words are never kept) and, when linked, the account's first name and
-plan, never an email address or a number; whatever it writes has addresses and numbers taken out. The console's
-WhatsApp page counts the replies by who wrote them, never their words.
+still work (`chat_limit`); greetings and thank-yous a model wrote count among them; the hourly cap above still
+applies. The model is given the message, the past day's last ten messages both ways (the person's words, a model's own
+earlier replies, which are kept on their outgoing rows, and the rest of ours by kind) and, when linked, the account's
+first name and plan, never an email address or a number; whatever it writes has addresses and numbers taken out. The
+console's WhatsApp page counts the replies by who wrote them, never their words.
 
 **The 24-hour window and templates.** Replies are free-form only within 24 hours of the person's last message (Meta's
 rule). Past it only an approved template may go, and Meta charges for each one delivered; nothing is sent past the
@@ -837,7 +843,10 @@ outside it as the reminder template when set, else not at all.
 **Part tracks.** The carol pack's own rule decides (`CarolAccess`): Silent Night to anyone, every carol to Pro, a choir
 seat or the pack's owner. At most 10 tracks a number a day, and each message counts toward the hourly cap. The track is
 the web's: the part asked for loud with the others at 0.3 (or all four even), after a bar of clicks, in the book's key
-at full speed, Ogg Opus 32 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had no Opus encoder).
+at full speed, on the web's recorded soft piano (`server/app/data/samples`), or on sax, trumpet, violin, cello or guitar
+for Pro ("alto silent night on violin"), Ogg Opus 48 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had
+no Opus encoder). A sheet's playback is the same sound, and after each voice note the bot sends a "Hear it on…" list
+(instruments, slower, a part) that replays the sheet as tapped.
 
 ### 3.7 Write a song and practice grooves (ElevenLabs Music)
 

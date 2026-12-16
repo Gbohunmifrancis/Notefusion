@@ -274,11 +274,11 @@ public class WhatsAppSecurityTests
 
         Assert.Equal(0, run.Handled);
         Assert.Equal(WhatsAppMessageStatus.Received, (await Row(w, "wamid.S1")).Status);
-        Assert.Empty(w.Client.Buttons);
+        Assert.Empty(w.Client.Lists);
 
         w.H.Clock.UtcNow = Now.AddSeconds(31);
         Assert.Equal(1, (await w.ProcessAsync()).Handled);
-        Assert.Single(w.Client.Buttons);
+        Assert.Single(w.Client.Lists);
     }
 
     [Fact]

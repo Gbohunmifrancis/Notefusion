@@ -109,6 +109,7 @@ function Body({ d }: { d: EngineFeedback }) {
             { label: "Asked \"which doh?\"", value: formatCount(c.dohAsked), share: rate(c.dohAsked, c.looked) },
             { label: "Notes edited", value: formatCount(c.notesEdited), share: rate(c.notesEdited, c.looked) },
             { label: "Meter changed", value: formatCount(c.meterChanged), share: rate(c.meterChanged, c.looked) },
+            { label: "Bar line moved", value: formatCount(c.barLineMoved ?? 0), share: rate(c.barLineMoved ?? 0, c.looked) },
             { label: "Tempo changed", value: formatCount(c.tempoChanged), share: rate(c.tempoChanged, c.looked) },
             { label: "Hymnbook version taken", value: formatCount(c.hymnTaken), share: rate(c.hymnTaken, c.looked) },
           ]}

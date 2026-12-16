@@ -774,6 +774,91 @@ public sealed class ReferralTests
     }
 
     [Fact]
+    public async Task The_status_lists_each_invite_by_first_name_with_where_it_stands()
+    {
+        using var h = new TestHarness(Now);
+        var referrer = Referrer(h);
+        _ = RealSinger(h, "Ben Singer", "ben@example.com", referrer.Id, joined: Now.AddDays(-9));
+        _ = RealSinger(h, "Cal Singer", "cal@example.com", referrer.Id, verified: false, joined: Now.AddDays(-3));
+        _ = RealSinger(h, "Dee Singer", "dee@example.com", referrer.Id, device: $"phone-{referrer.Id:N}", joined: Now.AddDays(-8));
+        h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("job-referrer", referrer.Id, Now.AddDays(-20), $"phone-{referrer.Id:N}"));
+        _ = RealSinger(h, "eve@example.com", "eve@example.com", referrer.Id, joined: Now.AddDays(-2));
+        await Count(h);
+
+        var status = (await new GetMyReferralStatusQueryHandler(h.Db, new StubCurrentUser(referrer.Id), h.Clock)
+            .Handle(new GetMyReferralStatusQuery(), default)).Value;
+
+        var invites = status.Invites!;
+        Assert.Equal(["Someone", "Cal", "Dee", "Ben"], invites.Select(i => i.FirstName).ToList()); // newest first
+        Assert.Equal(ReferralChecks.InviteState.Counted, invites[3].State);
+        Assert.Equal((ReferralChecks.InviteState.Waiting, "Needs to verify their email"), (invites[1].State, invites[1].Reason));
+        Assert.Equal((ReferralChecks.InviteState.WontCount, ReferralChecks.CannotCountWords), (invites[2].State, invites[2].Reason));
+        Assert.Equal(Now.AddDays(5), invites[0].CountsFromUtc);
+        // Nothing but a first name: never an address, and never which check caught it.
+        Assert.All(invites, i => Assert.DoesNotContain("@", i.FirstName + i.Reason));
+        Assert.All(invites, i => Assert.DoesNotContain("phone", i.Reason, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void A_counted_invite_says_it_counts_and_one_paid_on_the_old_rule_says_its_week()
+    {
+        var lagos = NoteFusion.Application.Practice.PracticeTime.DefaultZone;
+        Assert.Equal(new InviteView("counted", "Counts towards your next free week", null),
+            ReferralChecks.ForOwner(Joined, counted: true, paidOnOldRule: false, [], Now, lagos));
+        Assert.Equal("Earned you a free week", ReferralChecks.ForOwner(Joined, true, true, [], Now, lagos).Reason);
+    }
+
+    [Theory]
+    [InlineData(ReferralChecks.SharedDevice)]
+    [InlineData(ReferralChecks.SameInbox)]
+    [InlineData(ReferralChecks.Throwaway)]
+    [InlineData(ReferralChecks.NotActive)]
+    [InlineData(ReferralChecks.Team)]
+    public void A_check_that_would_teach_a_farmer_is_only_this_one_cant_count(string reason)
+    {
+        var view = ReferralChecks.ForOwner(
+            Now.AddDays(-3), false, false, [ReferralChecks.Waiting, ReferralChecks.NotVerified, reason], Now,
+            NoteFusion.Application.Practice.PracticeTime.DefaultZone);
+        Assert.Equal(("wontCount", "This one can't count", (DateTime?)null), (view.State, view.Reason, view.CountsFromUtc));
+    }
+
+    [Fact]
+    public void A_waiting_invite_names_the_one_thing_it_waits_on()
+    {
+        var lagos = NoteFusion.Application.Practice.PracticeTime.DefaultZone;
+        var joined = new DateTime(2026, 12, 14, 23, 30, 0, DateTimeKind.Utc);
+        var now = joined.AddDays(2);
+        string Words(params string[] reasons) => ReferralChecks.ForOwner(joined, false, false, reasons, now, lagos).Reason;
+
+        // The week's end in the owner's own zone: 21 Dec 23:30 UTC is 22 Dec in Lagos.
+        Assert.Equal("Counts from 22 Dec if they keep using NoteFusion", Words(ReferralChecks.Waiting));
+        Assert.Equal("Needs to verify their email", Words(ReferralChecks.Waiting, ReferralChecks.NotVerified, ReferralChecks.NoTranscription));
+        Assert.Equal("Waiting for their first finished transcription", Words(ReferralChecks.Waiting, ReferralChecks.NoTranscription, ReferralChecks.OneDay));
+        Assert.Equal("Counts once they've used NoteFusion a little more", Words(ReferralChecks.Waiting, ReferralChecks.FewActions));
+        Assert.Equal("Paused while your invite rewards are paused", Words(ReferralChecks.Frozen, ReferralChecks.NotVerified));
+        Assert.Equal("Counts at the next check", Words());
+        Assert.Equal(joined.AddDays(ReferralChecks.WaitDays), ReferralChecks.ForOwner(joined, false, false, [ReferralChecks.Waiting], now, lagos).CountsFromUtc);
+    }
+
+    [Fact]
+    public void Too_little_use_past_the_first_two_weeks_or_sixty_days_gone_will_not_count()
+    {
+        var lagos = NoteFusion.Application.Practice.PracticeTime.DefaultZone;
+        Assert.Equal(("wontCount", "This one can't count"), Pair(ReferralChecks.ForOwner(Now.AddDays(-20), false, false, [ReferralChecks.OneDay], Now, lagos)));
+        Assert.Equal(("wontCount", "Didn't qualify within 60 days of joining"),
+            Pair(ReferralChecks.ForOwner(Now.AddDays(-70), false, false, [ReferralChecks.TooLate], Now, lagos)));
+        static (string, string) Pair(InviteView v) => (v.State, v.Reason);
+    }
+
+    [Theory]
+    [InlineData("Ada Obi", "Ada")]
+    [InlineData("ada@example.com", "Someone")]
+    [InlineData("  ", "Someone")]
+    [InlineData(null, "Someone")]
+    public void An_invited_person_is_shown_by_first_name_and_never_an_address(string? fullName, string shown)
+        => Assert.Equal(shown, ReferralChecks.FirstNameForOwner(fullName));
+
+    [Fact]
     public async Task Validating_a_code_names_only_the_referrers_first_name()
     {
         using var h = new TestHarness(Now);

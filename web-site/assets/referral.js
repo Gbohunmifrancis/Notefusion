@@ -84,6 +84,27 @@
     return lines;
   }
 
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var STATE_LABELS = { counted: "Counted", waiting: "Waiting", wontCount: "Won't count" };
+
+  /**
+   * The invites one by one, from GET /api/referrals/me's `invites` (newest first, first names only): each as
+   * { name, joined: "Joined 14 Dec" in this device's time, state, label, reason }. The reason is the server's own
+   * sentence (ReferralChecks.ForOwner), shown as it comes. Mirrored by mobile lib/referralCode.ts inviteRows.
+   */
+  function inviteRows(s) {
+    return ((s && s.invites) || []).map(function (i) {
+      var d = new Date(i.joinedAtUtc);
+      return {
+        name: i.firstName || "Someone",
+        joined: isNaN(d.getTime()) ? "" : "Joined " + d.getDate() + " " + MONTHS[d.getMonth()],
+        state: i.state,
+        label: STATE_LABELS[i.state] || "Waiting",
+        reason: i.reason || "",
+      };
+    });
+  }
+
   /** The remembered code: { code, savedAt }, or null when none was kept or it has run out. */
   function readStored(raw, now) {
     if (!raw) return null;
@@ -110,6 +131,6 @@
   window.NfReferral = {
     LENGTH: LENGTH, KEY: KEY, TTL_MS: TTL_MS,
     normalise: normalise, inviteUrl: inviteUrl, fromUrl: fromUrl, fromText: fromText,
-    shareMessage: shareMessage, statusLines: statusLines, readStored: readStored, store: store, clearStored: clearStored,
+    shareMessage: shareMessage, statusLines: statusLines, inviteRows: inviteRows, readStored: readStored, store: store, clearStored: clearStored,
   };
 })();

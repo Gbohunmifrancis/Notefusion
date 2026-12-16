@@ -7,7 +7,8 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.WhatsApp;
 
 /// <summary>
-/// Sends to one contact and logs each message that went as an outgoing row (its kind and Meta's id, never its words).
+/// Sends to one contact and logs each message that went as an outgoing row (its kind and Meta's id; the words only of a
+/// chat reply the bot wrote, <see cref="ChatAsync"/>).
 /// The rows are added, not saved: the caller saves them with what it changed.
 /// </summary>
 public sealed class WhatsAppReplier
@@ -28,9 +29,14 @@ public sealed class WhatsAppReplier
     public async Task<Result> TextAsync(WhatsAppContact contact, string body, string kind, CancellationToken ct, string? jobId = null)
         => Log(contact, kind, await _client.SendTextAsync(To(contact), body, ct), jobId);
 
-    public async Task<Result> ButtonsAsync(
-        WhatsAppContact contact, string body, IReadOnlyList<WhatsAppButton> buttons, string kind, CancellationToken ct)
-        => Log(contact, kind, await _client.SendButtonsAsync(To(contact), body, buttons, ct));
+    /// <summary>A chat reply the bot wrote: sent as text and kept with its words, so the next reply reads both sides.</summary>
+    public async Task<Result> ChatAsync(WhatsAppContact contact, string body, string kind, CancellationToken ct)
+        => Log(contact, kind, await _client.SendTextAsync(To(contact), body, ct), text: body);
+
+    /// <summary>An interactive list (<see cref="WhatsAppList"/>); <paramref name="jobId"/> the sheet its rows are about.</summary>
+    public async Task<Result> ListAsync(
+        WhatsAppContact contact, WhatsAppList list, string kind, CancellationToken ct, string? jobId = null)
+        => Log(contact, kind, await _client.SendListAsync(To(contact), list, ct), jobId);
 
     public async Task<Result> DocumentAsync(
         WhatsAppContact contact, WhatsAppDocument document, string fileName, string? caption, string kind, CancellationToken ct,
@@ -60,11 +66,11 @@ public sealed class WhatsAppReplier
         return one.Length <= 60 ? one : one[..59] + "…";
     }
 
-    private Result Log(WhatsAppContact contact, string kind, Result<string> sent, string? jobId = null)
+    private Result Log(WhatsAppContact contact, string kind, Result<string> sent, string? jobId = null, string? text = null)
     {
         if (sent.IsFailure)
             return Result.Failure(sent.Error);
-        _db.WhatsAppMessages.Add(WhatsAppMessage.Outbound(contact.Id, kind, sent.Value, _clock.UtcNow, jobId));
+        _db.WhatsAppMessages.Add(WhatsAppMessage.Outbound(contact.Id, kind, sent.Value, _clock.UtcNow, jobId, text));
         return Result.Success();
     }
 

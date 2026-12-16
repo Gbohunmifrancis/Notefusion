@@ -10,27 +10,46 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Support;
 
 /// <summary>
-/// The website's support chat is Intercom's Messenger. A signed-in person is told to it by a token signed here with the
-/// workspace's Messenger secret (<c>Intercom__MessengerSecret</c>, Intercom › Settings › Security), so nobody can open
-/// the chat as someone else by typing their id or email into the page. Without the secret there is no token, and the
-/// page boots the Messenger with the account's id and email as plain attributes.
+/// The support chat is Intercom's Messenger, on the website and in the Android app. A signed-in person is told to it by
+/// a token signed here, so nobody can open the chat as someone else by typing their id or email. Each platform has its
+/// own secret in Intercom › Settings › Security: the website's is <c>Intercom__MessengerSecret</c>; the Android app's is
+/// the plain environment variable <c>INTERCOM_SECRET_KEY</c> (<see cref="AndroidSecretKey"/>), read on the server only
+/// and never sent to the app. Without a platform's secret there is no token: the page boots the Messenger with plain
+/// attributes, and the app keeps the person an unidentified visitor.
 /// </summary>
 public sealed class IntercomOptions
 {
     public const string Section = "Intercom";
 
-    /// <summary>The Messenger's identity-verification secret; empty while it is not set up.</summary>
+    /// <summary>The configuration key (an environment variable) the Android app's secret is read from.</summary>
+    public const string AndroidSecretKey = "INTERCOM_SECRET_KEY";
+
+    /// <summary>The website Messenger's identity-verification secret; empty while it is not set up.</summary>
     public string MessengerSecret { get; set; } = "";
+
+    /// <summary>The Android app's identity-verification secret (from <see cref="AndroidSecretKey"/>); empty while unset.</summary>
+    public string AndroidSecret { get; set; } = "";
+
+    /// <summary>The secret that signs a token for <paramref name="platform"/>: "android" is the app's, anything else the website's.</summary>
+    public string SecretFor(string? platform)
+        => string.Equals(platform, IntercomPlatforms.Android, StringComparison.OrdinalIgnoreCase) ? AndroidSecret : MessengerSecret;
 }
 
-/// <summary>The signed identity for the Messenger (<c>intercom_user_jwt</c>), or null while the secret is not set.</summary>
+/// <summary>The platforms that ask for a token (<c>?platform=</c>); none is the website.</summary>
+public static class IntercomPlatforms
+{
+    public const string Android = "android";
+}
+
+/// <summary>The signed identity for the Messenger (<c>intercom_user_jwt</c>), or null while the platform's secret is not set.</summary>
 public sealed record IntercomIdentityDto(string? Jwt, DateTime? ExpiresAtUtc);
 
-public sealed record GetIntercomIdentityQuery : IRequest<Result<IntercomIdentityDto>>;
+/// <summary>The caller's token for <paramref name="Platform"/>'s Messenger ("android" for the app; null for the website).</summary>
+public sealed record GetIntercomIdentityQuery(string? Platform = null) : IRequest<Result<IntercomIdentityDto>>;
 
 public sealed class GetIntercomIdentityQueryHandler : IRequestHandler<GetIntercomIdentityQuery, Result<IntercomIdentityDto>>
 {
-    /// <summary>How long a token is good for; the page asks again on its next load.</summary>
+    /// <summary>How long a token is good for; the page asks again on its next load, the app when Intercom asks it to.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
     private readonly ICurrentUser _user;
@@ -51,7 +70,8 @@ public sealed class GetIntercomIdentityQueryHandler : IRequestHandler<GetInterco
     {
         if (_user.UserId is not { } id)
             return Error.Unauthorized("AUTH_REQUIRED", "Sign in first.");
-        if (string.IsNullOrWhiteSpace(_options.MessengerSecret))
+        var secret = _options.SecretFor(request.Platform);
+        if (string.IsNullOrWhiteSpace(secret))
             return new IntercomIdentityDto(null, null);
 
         var email = await _db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.Email).FirstOrDefaultAsync(ct);
@@ -59,7 +79,7 @@ public sealed class GetIntercomIdentityQueryHandler : IRequestHandler<GetInterco
             return Error.Unauthorized("AUTH_REQUIRED", "Sign in first.");
 
         var expires = _clock.UtcNow.Add(Lifetime);
-        return new IntercomIdentityDto(IntercomJwt.Sign(_options.MessengerSecret, id.ToString(), email, expires), expires);
+        return new IntercomIdentityDto(IntercomJwt.Sign(secret, id.ToString(), email, expires), expires);
     }
 }
 

@@ -107,6 +107,23 @@ public class NoteFixingTests
     }
 
     [Fact]
+    public async Task A_version_with_its_bar_line_moved_is_not_a_fix()
+    {
+        using var h = new TestHarness();
+        var userId = await SeedUser(h);
+        await SeedJob(h, userId);
+        var saved = await Save(h, userId, Heard);
+
+        // Every note half a beat later (Move the bar line), and the other doh on top of it.
+        var moved = Heard.Select(n => n with { StartBeat = n.StartBeat + 0.5 }).ToList();
+        Assert.True((await Put(h, userId, saved, moved)).IsSuccess);
+        Assert.True((await Put(h, userId, saved, WithPitches(moved, OtherDoh))).IsSuccess);
+        // One note moved on its own is a hand correction.
+        var one = Heard.Select((n, i) => i == 2 ? n with { StartBeat = 2.5 } : n).ToList();
+        Assert.Equal("PRO_REQUIRED_FIX_NOTES", (await Put(h, userId, saved, one)).Error.Code);
+    }
+
+    [Fact]
     public async Task The_sheets_own_notes_sent_again_are_kept_after_pro_has_lapsed()
     {
         using var h = new TestHarness();

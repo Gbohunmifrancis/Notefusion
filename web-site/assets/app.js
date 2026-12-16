@@ -2893,135 +2893,8 @@
       $("referral-invite-url").value = s.inviteUrl;
       // Read out or copied by hand in fours ("ABCD 2345"); the API takes it with or without the space.
       $("referral-invite-code").textContent = s.code.replace(/(.{4})(?=.)/g, "$1 ");
-      $("referral-note").textContent = window.NfReferral ? window.NfReferral.statusLines(s).join(" ") : "";
-    }).catch(function () {
-      // The panel keeps what it showed; the next visit asks again. Never answered yet, it says so rather than wait.
-      if ($("choir-wait").classList.contains("hidden")) return;
-      hide($("choir-wait-skel"));
-      $("choir-wait-text").textContent = "Your choir didn't load. Check your connection, then open Account again.";
-      show($("choir-wait-text"));
-    });
-  }
-  /** A choir action that failed, said in the choir's own card on Account (the studio's alert is in another view). */
-  function choirProblem(text) {
-    trackShown("choir-msg");
-    $("choir-msg").textContent = text;
-    show($("choir-msg-row"));
-    $("choir-msg").scrollIntoView({ block: "nearest", behavior: glide() });
-  }
-  function loadChoirMembers() {
-    request("/api/choirs/mine/members").then(function (list) {
-      var ul = $("choir-members"); ul.textContent = "";
-      (list || []).forEach(function (m) {
-        var li = document.createElement("li");
-        var name = document.createElement("span"); name.textContent = m.name || "A singer";
-        var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-sm btn-danger"; rm.textContent = "Remove";
-        rm.setAttribute("aria-label", "Remove " + (m.name || "this singer") + " from the choir");
-        rm.addEventListener("click", function () {
-          confirmDialog("Remove " + (m.name || "this singer") + " from the choir?", "They lose Pro through it, and the sheets they shared leave the choir library.", "Remove from the choir", function () {
-            rm.disabled = true;
-            request("/api/choirs/mine/members/" + encodeURIComponent(m.userId), { method: "DELETE" })
-              .then(function () { track("Removed choir singer"); renderChoirPanel(); })
-              .catch(function (err) { choirProblem("Could not remove the singer: " + (err.message || err)); rm.disabled = false; });
-          });
-        });
-        li.appendChild(name); li.appendChild(rm); ul.appendChild(li);
-      });
-      if (!list || !list.length) {
-        var none = document.createElement("li"); none.className = "muted"; none.textContent = "No one has joined yet. Send your singers the invite link.";
-        ul.appendChild(none);
-      }
-      show($("choir-members-row"));
-    }).catch(function () { hide($("choir-members-row")); });
-  }
-  /** Joins with a code; once in, the account is Pro, so everything that shows the plan is read again. */
-  function joinChoir(code) {
-    $("choir-join-status").textContent = "";
-    return request("/api/choirs/join", { method: "POST", body: { code: code } }).then(function (c) {
-      choir = c;
-      track("Joined choir");
-      $("choir-join-code").value = "";
-      return loadAccount().then(function () {
-        // Said over Account, where the choir now shows (the studio's alert is in another view).
-        setView("account");
-        showToast("You've joined " + c.name + ".");
-        sfx.play("saved");
-      });
-    }).catch(function (err) {
-      var text = (err && err.message) || "We couldn't join that choir just now.";
-      $("choir-join-status").textContent = text;
-      choirCodeOpen(true); // the reason shows under the field, which is open to try again
-      // From an invite link the studio is showing, not the join form: the alert there says it.
-      if (viewNow !== "account") alertIn($("app-alert"), "danger", "Could not join the choir: " + text);
-    });
-  }
-  /** After signing in from an invite link: asked once, because an account sings in one choir. */
-  function maybeJoinFromInvite() {
-    var code = pendingJoin();
-    dropParam("join");
-    if (!code) return;
-    clearJoin();
-    confirmDialog("Join the choir with code " + code + "?", "You'll have Pro while its plan runs. An account can be in one choir at a time.", "Join the choir", function () { joinChoir(code); }, true);
-  }
-  $("choir-join-form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var code = $("choir-join-code").value.trim();
-    // A pasted invite link works as well as the bare code.
-    var fromLink = /[?&]join=([^&#\s]+)/.exec(code);
-    if (fromLink) code = decodeURIComponent(fromLink[1]);
-    if (!code) { $("choir-join-status").textContent = "Enter the code your choir director gave you."; return; }
-    var btn = $("choir-join-btn"); btn.disabled = true;
-    joinChoir(code).finally(function () { btn.disabled = false; });
-  });
-  $("choir-rename-form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var name = $("choir-name").value.trim();
-    if (!name || (choir && name === choir.name)) return;
-    var btn = $("choir-name-save"); btn.disabled = true;
-    request("/api/choirs/mine", { method: "PUT", body: { name: name } })
-      .then(function (c) { choir = c; track("Renamed choir"); showToast("Choir renamed"); return loadAccount().then(renderChoirPanel); })
-      .catch(function (err) { choirProblem("Could not rename the choir: " + (err.message || err)); })
-      .finally(function () { btn.disabled = false; });
-  });
-  $("choir-invite-copy").addEventListener("click", function () {
-    var url = $("choir-invite-url").value, btn = $("choir-invite-copy");
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
-      track("Copied choir invite"); btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy link"; }, 1500);
-    }, function () { $("choir-invite-url").select(); });
-  });
-  // One request per press: the button rests while it is out, so a second tap on a slow line sends nothing twice.
-  $("choir-invite-new").addEventListener("click", function () {
-    var btn = $("choir-invite-new");
-    if (btn.disabled) return;
-    confirmDialog("Make a new invite code?", "The old code and link stop working at once. Singers already in the choir stay in.", "Make a new code", function () {
-      btn.disabled = true;
-      request("/api/choirs/mine/invite", { method: "POST" })
-        .then(function (c) { choir = c; track("New choir invite code"); renderChoirPanel(); })
-        .catch(function (err) { choirProblem("Could not make a new code: " + (err.message || err)); })
-        .finally(function () { btn.disabled = false; });
-    });
-  });
-
-  // ── Invite singers (Account & settings) ─────────────────────────────────
-  // Every 10 invited people who sign up and use NoteFusion as real users for a week earn a free week of
-  // Pro; a director whose choir holds 5 of them gets a free month of the Choir plan (the server counts).
-  /** The referral status, as GET /api/referrals/me answers it; null while it has not loaded. */
-  var referral = null;
-  function renderReferralPanel() {
-    return request("/api/referrals/me").then(function (s) {
-      referral = s;
-      hide($("referral-wait")); show($("referral-card"));
-      $("referral-invite-url").value = s.inviteUrl;
-      // Read out or copied by hand in fours ("ABCD 2345"); the API takes it with or without the space.
-      $("referral-invite-code").textContent = s.code.replace(/(.{4})(?=.)/g, "$1 ");
-      $("referral-note").textContent =
-        (s.invitedCount === 0
-          ? "No one has joined with your code yet."
-          : s.invitedCount + " singer" + (s.invitedCount === 1 ? "" : "s") + " joined, " + s.rewardedCount + " free week" + (s.rewardedCount === 1 ? "" : "s") + " earned.") +
-        " " +
-        (s.choirRewardGrantedAtUtc
-          ? "Your choir earned a free month."
-          : s.choirReferredMembers + " of " + s.choirRewardThreshold + " invited singers in your choir for a free month.");
+      $("referral-note").textContent = REF ? REF.statusLines(s).join(" ") : "";
+      renderReferralInvites(REF ? REF.inviteRows(s) : []);
     }).catch(function () {
       // The panel keeps what it showed; the next visit asks again. Never answered yet, it says so rather than wait.
       if ($("referral-wait").classList.contains("hidden")) return;
@@ -3029,6 +2902,21 @@
       $("referral-wait-text").textContent = "Your invite link didn't load. Check your connection, then open Account again.";
       show($("referral-wait-text"));
     });
+  }
+  /** Each person invited, newest first: first name, when they joined, and where they stand (the server's words). */
+  function renderReferralInvites(rows) {
+    var ul = $("referral-invites"); ul.textContent = "";
+    rows.forEach(function (r) {
+      var li = document.createElement("li");
+      var top = document.createElement("div"); top.className = "referral-invite-top";
+      var name = document.createElement("strong"); name.textContent = r.name;
+      var badge = document.createElement("span"); badge.className = "referral-invite-state is-" + r.state; badge.textContent = r.label;
+      top.appendChild(name); top.appendChild(badge);
+      var note = document.createElement("p"); note.className = "small muted";
+      note.textContent = [r.joined, r.reason].filter(Boolean).join(" · ");
+      li.appendChild(top); li.appendChild(note); ul.appendChild(li);
+    });
+    (rows.length ? show : hide)($("referral-invites-row"));
   }
   $("referral-invite-copy").addEventListener("click", function () {
     var url = $("referral-invite-url").value, btn = $("referral-invite-copy");
@@ -4902,6 +4790,7 @@
     setupSing(result);
     setupPractice(result);
     renderTranspose();
+    renderBarLine();
     renderFixUndo();
     fixPicked = -1; renderFixPicker();
     renderSave();
@@ -4926,6 +4815,8 @@
     });
     hasParts ? hide($("harmony")) : show($("harmony"));
     trimmable() ? show($("trim-section")) : hide($("trim-section"));
+    // Moving the bar line is every account's (a visitor's preview is only read, as on the phone).
+    !guest && (result.notes || []).length && !songCut() ? show($("barline-section")) : hide($("barline-section"));
     grooveAvailable() ? show($("groove-section")) : hide($("groove-section"));
     hide($("harmony-alert"));
     renderHarmonyOffer();
@@ -6209,6 +6100,72 @@
       transposing = false;
       if (current && current.result) renderTranspose();
       alertIn($("app-alert"), "danger", "Could not transpose: " + (err.message || err));
+    });
+  }
+
+  // ── Move the bar line (assets/bar-line.js): free for everyone, as the key, tempo and meter are. No note changes: every
+  // note, part note and chord moves by the same beats (or the bar holds more or fewer of them), and the solfa, the staff
+  // and the PDF are barred again from those notes. A saved or filed sheet keeps it (PUT /api/library/{id}/bar-line, which
+  // moves the stored beat clock the same way); a fresh result carries it to Save, as its other edits do.
+  var barMoving = false;
+  function renderBarLine() {
+    var B = window.NfBarLine;
+    if (!B || !current || !current.result) return;
+    var r = current.result, ts = r.timeSignature || "4/4";
+    $("bl-now").textContent = ts + " · " + B.describe(r.notes || [], ts);
+    $("barline-section").querySelectorAll("[data-later]").forEach(function (b) { b.disabled = barMoving; });
+    var meters = $("bl-meters"), list = B.METERS.indexOf(ts) < 0 ? B.METERS.concat([ts]) : B.METERS;
+    meters.innerHTML = "";
+    list.forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = m; b.disabled = barMoving;
+      b.setAttribute("aria-pressed", m === ts ? "true" : "false");
+      b.addEventListener("click", function () { if (m !== ts) moveBarLine(0, m); });
+      meters.appendChild(b);
+    });
+  }
+  $("barline-section").querySelectorAll("[data-later]").forEach(function (b) {
+    b.addEventListener("click", function () { moveBarLine(Number(b.getAttribute("data-later")), null); });
+  });
+  /** The bar line `later` beats later (negative: earlier), or the sheet in `meter`: shown at once, then kept. */
+  function moveBarLine(later, meter) {
+    var B = window.NfBarLine, X = window.NfMusicXml;
+    if (!B || !X || !current || !current.result || barMoving || songCut()) return;
+    var r = current.result, owner = current, at = epoch;
+    var out = B.apply({ notes: r.notes || [], timeSignature: r.timeSignature, tempo: r.tempo, parts: r.parts, chords: r.chords,
+      beatOriginSec: r.beatOriginSec, beatTimesSec: r.beatTimesSec }, later, meter);
+    if (!out.changed) { renderBarLine(); return; }
+    var same = (r.notes || []).map(function (n, i) { return i; }), withParts = P.hasParts(r);
+    var musicXml = X.build(out.notes, r.key, out.timeSignature, r.tempo, staffWords(current.lyrics, out.notes, r.notes || [], r.musicXml, same)) || r.musicXml;
+    var partsXml = withParts ? X.buildParts(out.parts, r.key, out.timeSignature, r.tempo) || "" : r.partsMusicXml;
+    track("Moved bar line", meter ? "to " + out.timeSignature : (later > 0 ? "later " : "earlier ") + B.beats(Math.abs(later)));
+    // A doh or hymnbook answer after this would bring back the notes as heard, the bar line with them; an earlier
+    // fix's Undo the same. They are not offered again on this sheet.
+    current.dohAnswered = true; current.hymnAnswered = true; current.fixUndo = [];
+    current.result = Object.assign({}, r, {
+      notes: out.notes, timeSignature: out.timeSignature, parts: out.parts, chords: out.chords,
+      beatOriginSec: out.beatOriginSec, beatTimesSec: out.beatTimesSec, musicXml: musicXml, partsMusicXml: partsXml,
+      solfaLines: C.renderLines(out.notes, C.keyHeader(r.key), out.timeSignature)
+    });
+    $("sheet-parts").innerHTML = "";
+    showResult(current.result);
+    var id = resultSheetId();
+    if (!id) return; // an example: on this page only
+    barMoving = true; renderBarLine();
+    request("/api/library/" + id + "/bar-line", { method: "PUT", body: {
+      timeSignature: out.timeSignature, moveBeats: out.move, musicXml: musicXml, partsMusicXml: withParts ? partsXml || null : null
+    } }).then(function () {
+      if (at !== epoch) return;
+      barMoving = false; libraryCache = null;
+      if (current === owner) renderBarLine();
+    }).catch(function (err) {
+      if (at !== epoch) return;
+      barMoving = false;
+      if (current !== owner) return;
+      // A saved sheet goes back to where it was; a fresh result keeps the move on the page, and Save keeps it.
+      if (current.savedId === id) { current.result = r; $("sheet-parts").innerHTML = ""; showResult(r); }
+      else renderBarLine();
+      alertIn($("app-alert"), "danger", "Could not move the bar line: " + (err.message || err));
     });
   }
 

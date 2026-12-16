@@ -67,7 +67,7 @@
 </header>
 
 <main class="site-page-main">
-  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 9 December 2026</p></section>
+  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 16 December 2026</p></section>
 
   <div class="card">
     <h2>The short version</h2>
@@ -269,13 +269,16 @@
     to send its report. Sentry keeps reports for at most 90 days.</p>
 
     <h3>Support chat, feedback and our assistant</h3>
-    <p>The chat button on our website and in the web app is <a href="https://www.intercom.com/legal/privacy">Intercom</a>&rsquo;s
+    <p>The chat button on our website, in the web app and in the Android app is <a href="https://www.intercom.com/legal/privacy">Intercom</a>&rsquo;s
     Messenger. What you write there, and anything you attach, is kept by Intercom and read by our team, who answer you
     there. When you are signed in, the Messenger is told your account&rsquo;s id, name, email address and the date you
-    joined, so we know who we are talking to; otherwise you chat as a visitor. Intercom also keeps the pages of our site
-    you open while the Messenger is loaded and sets its own cookies so the conversation stays with you (see Cookies and
-    browser storage).</p>
-    <p>The paragraphs below are about the chat in our phone app and the feedback you send. When you write to us there, our assistant, built on Anthropic&rsquo;s Claude, reads
+    joined (in the Android app, your account&rsquo;s id and email address), so we know who we are talking to; otherwise
+    you chat as a visitor. A signed-in person is vouched for by a token our server signs, so nobody else can open your
+    conversation by typing in your details. On the website Intercom also keeps the pages of our site you open while the
+    Messenger is loaded and sets its own cookies so the conversation stays with you (see Cookies and browser storage);
+    in the Android app it keeps your conversation on the phone and records the phone&rsquo;s model, its Android version
+    and the app&rsquo;s version. Intercom sends no push notifications to the app.</p>
+    <p>The paragraphs below are about the chat in versions of our phone app from before it used Intercom, and the feedback you send. When you write to us there, our assistant, built on Anthropic&rsquo;s Claude, reads
     your message, the conversation so far and a short summary of your account (your first name, when you joined, your
     country and time zone, your plan, the free transcriptions you have left, and the dates and outcomes of your latest
     transcriptions and checkouts), and usually answers within a minute in the same chat. Its answers are always shown as
@@ -337,7 +340,9 @@
     and us under its own terms. From the day pay per song starts, a number not linked to a NoteFusion account is asked
     to link one before anything it sends is transcribed. A voice note, recording, photo or PDF is read by our own servers like any other upload,
     and its audio is deleted when the transcription finishes, as always. We keep a log of the messages (what you wrote,
-    what kind of file you sent and what became of it, and a note of each reply we sent), and, if you link WhatsApp to
+    what kind of file you sent and what became of it, and a note of each reply we sent; when our assistant writes a
+    reply in its own words, such as a greeting, a thank-you or an answer to a question, we keep those words too, so its
+    next reply can follow the conversation), and, if you link WhatsApp to
     your NoteFusion account with the link we send in the chat, which account it is linked to: your sheets are then made
     on that account and kept in its library. To finish linking, you send from your number the six-digit code our website
     shows you; while we wait for it (ten minutes at most) we keep which account is waiting and a scrambled form of the
@@ -348,9 +353,10 @@
     Meta has approved; we use one to tell you a sheet you sent is ready, and one for those reminders. If you turn on
     &ldquo;Security codes on WhatsApp too&rdquo; in your account settings, the one-time codes we email you, such as a
     password reset code, are also sent to your linked WhatsApp number through Meta; we keep only a note that a code was
-    sent, never the code, and you can turn it off at any time (unlinking WhatsApp turns it off too). When you write
-    something that is not a recording, a link or a hymn&rsquo;s name, our assistant answers in the chat: to write the
-    answer, your recent messages in the chat (up to ten from the last day) and, if WhatsApp is linked, your first name
+    sent, never the code, and you can turn it off at any time (unlinking WhatsApp turns it off too). When you greet us,
+    thank us or write something that is not a recording, a link or a hymn&rsquo;s name, our assistant answers in the
+    chat: to write the answer, the recent messages in the chat (up to ten from the last day: yours, and the
+    assistant&rsquo;s own replies) and, if WhatsApp is linked, your first name
     and whether you have Pro are sent to Anthropic&rsquo;s Claude or, when it is not available, Google&rsquo;s Gemini;
     never your email address or phone number. Each processes them on our behalf under its commercial terms.</p>
     <p>A few people on the NoteFusion team can read that log, including what you wrote, to help you, to put right
@@ -502,10 +508,10 @@
       <li><strong>GeoJS</strong>: IP-to-country resolution for pricing (naira in Nigeria, dollars elsewhere).</li>
       <li><strong>Sentry</strong>: error reports from the app, the web app and our servers
       (see Error reports).</li>
-      <li><strong>Intercom</strong>: the support chat on our website and web app, what you write in it and, when you are
-      signed in, your account&rsquo;s id, name, email address and the date you joined (see Support chat, feedback and
-      our assistant).</li>
-      <li><strong>Anthropic</strong>: its Claude model reads what you write in the phone app&rsquo;s support chat and in feedback, with
+      <li><strong>Intercom</strong>: the support chat on our website, web app and Android app, what you write in it and, when
+      you are signed in, your account&rsquo;s id, name, email address and the date you joined (in the Android app, its id
+      and email address; see Support chat, feedback and our assistant).</li>
+      <li><strong>Anthropic</strong>: its Claude model reads what you write in the support chat of phone app versions from before Intercom and in feedback, with
       the account summary described above, to answer you (see Support chat, feedback and our assistant). It also reads
       a photo or PDF of a tonic solfa page you send to be transcribed when our own reader is unsure of it, your request to write a song (the idea, any words and the choices you made) to draft its words and plan it, and a
       groove&rsquo;s feel when you describe it in your own words (see Write a song and practice grooves), the words you type to find a hymn on a result,

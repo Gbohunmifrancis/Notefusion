@@ -652,8 +652,9 @@ const WORSHIP_HYMNS = [
 ];
 
 /**
- * The comparisons. What each says of the other app is what that app's own listing or website says (October 2026), and
- * each page names its source; nothing about its price or its ratings.
+ * The comparisons. What each says of the other app is what that app's own listing or website says (as of `asOf`,
+ * October 2026 unless it says otherwise), and each page names its source; nothing about its price or its ratings.
+ * `adds` (more "What NoteFusion adds" lines, HTML) and `faq` (more questions) are optional.
  */
 export const COMPARISONS = [
   {
@@ -731,6 +732,45 @@ export const COMPARISONS = [
       ["Free to try", "1 full transcription, then 1 a week, no card", "Studio free up to 10 saved songs"],
     ],
     choose: "Choose ScoreCloud on a Mac or PC if you want a full notation editor and play a MIDI keyboard. Choose NoteFusion on an Android phone or in a browser, and whenever your singers read Tonic Solfa.",
+  },
+  {
+    slug: "songscription-alternative",
+    other: "Songscription",
+    maker: "Songscription",
+    asOf: "16 December 2026",
+    title: "A Songscription Alternative with Tonic Solfa | NoteFusion",
+    description: "Looking for a Songscription alternative? NoteFusion writes singing, songs and links in Tonic Solfa and staff notation, with choir parts and a free PDF.",
+    h1: "A Songscription alternative with Tonic Solfa and a free PDF",
+    dek: "Songscription turns recordings, links and printed music into sheet music, MIDI and tabs. NoteFusion writes what you sing, hum, play or link in Tonic Solfa and staff notation together, with choir parts, and a free account downloads the PDF.",
+    source: "songscription.ai and its pricing page (plans updated 15 December 2026)",
+    theyDo: [
+      "Turns a recording, a YouTube, Instagram or TikTok link, the microphone, or a photo or PDF of printed music into sheet music and MIDI.",
+      "Shows a piano roll and writes guitar and bass tabs, for piano, guitar, bass, violin, flute, trumpet, tenor sax, drums and vocals.",
+      "Has an AI assistant that edits the score in plain words, and exports PDF, MusicXML, MIDI and Guitar Pro on its paid plans.",
+    ],
+    rows: [
+      ["Tonic Solfa (movable doh)", "Yes, the hymn-book way, beside the staff", "Not on its website"],
+      ["Staff notation", "Yes", "Yes, with a piano roll and tabs"],
+      ["Choir parts (soprano, alto, tenor, bass)", "Written under a tune, or heard from a choir", "Not on its website"],
+      ["Song links", "YouTube, Spotify, Apple Music", "YouTube, Instagram, TikTok"],
+      ["A photo or PDF of printed music", "Staff or Tonic Solfa pages", "Yes; 1 page a day on its free plan"],
+      ["Free plan", "1 full transcription, then 1 a week, no card", "The first 30 seconds of each song, per its pricing page"],
+      ["Download a PDF on the free plan", "Yes, every sheet, in the web app", "No; downloads are on its paid plans"],
+      ["Android app", "Yes, with Listen from anywhere", "Not on its website; it runs in the browser"],
+      ["On WhatsApp", "Yes: a voice note, a link or a photo", "Not on its website"],
+      ["Pay in naira", "Yes", "Not on its pricing page"],
+    ],
+    adds: [
+      `<strong>The PDF on the free plan:</strong> every sheet downloads as a PDF in the web app, solfa and staff, whatever your plan.`,
+      `<strong>WhatsApp:</strong> <a href="${WHATSAPP_PATH}">send the NoteFusion chat</a> a voice note, a song link or a photo of the page, and the solfa comes back in the chat.`,
+      `<strong>Listen from anywhere</strong> on Android: start a take from the Quick Settings tile while another app is open, and the sheet comes back to you when it is ready.`,
+      `<strong>Prices in naira</strong> in Nigeria, alongside dollar prices everywhere else.`,
+    ],
+    faq: [
+      { q: "What does Songscription's free plan include?", a: "Its pricing page (plans updated 15 December 2026) says the free plan transcribes the first 30 seconds of each song and one page of printed music a day, and its plan table lists no downloads on it: PDF, MusicXML, MIDI and Guitar Pro exports are on its paid plans." },
+      { q: "Can I download a PDF on NoteFusion's free plan?", a: "Yes. Every sheet downloads as a PDF in the web app on every plan, with the Tonic Solfa and the staff notation together. MusicXML and MIDI are part of Pro." },
+    ],
+    choose: "Choose Songscription for a piano, guitar or bass part you want as a score, a piano roll or a tab, with an assistant to edit it. Choose NoteFusion if your singers read Tonic Solfa, if you lead a choir or a worship team and want the parts, or if you want to keep the PDF of your sheet without paying, and to pay in naira or use WhatsApp.",
   },
 ];
 
@@ -817,11 +857,15 @@ ${ctaBox("tool-" + t.slug)}
   });
 }
 
+/** When a comparison's facts were read. */
+export const comparedOn = (c) => c.asOf || "October 2026";
+
 function compareFaq(c) {
   return [
     { q: `Is NoteFusion free like ${c.other}?`, a: "NoteFusion gives every free account 1 transcription with everything Pro has, then 1 a week of anything you sing, hum, play or upload (its first minute), with no card. More songs from a link need Pro, or you can buy one song on its own." },
-    { q: `Does ${c.other} write Tonic Solfa?`, a: `Its own listing and website don't mention Tonic Solfa (checked in October 2026). NoteFusion writes every transcription in movable-doh Tonic Solfa beside the staff notation.` },
+    { q: `Does ${c.other} write Tonic Solfa?`, a: `Its own listing and website don't mention Tonic Solfa (checked ${c.asOf ? `on ${c.asOf}` : "in October 2026"}). NoteFusion writes every transcription in movable-doh Tonic Solfa beside the staff notation.` },
     { q: "Can I open my sheets in MuseScore or Sibelius?", a: "Yes. NoteFusion exports MusicXML and MIDI with Pro, and a PDF on every plan." },
+    ...(c.faq || []),
   ];
 }
 
@@ -846,7 +890,7 @@ ${c.rows.map(([what, us, them]) => `    <tr><th scope="row">${escapeHtml(what)}<
   </tbody>
 </table>
 </div>
-<p class="tool-source">What this page says of ${escapeHtml(c.other)} comes from ${escapeHtml(c.source)}, as of October 2026, and may have changed since. ${escapeHtml(c.other)} is made by ${escapeHtml(c.maker)}, which has nothing to do with NoteFusion.</p>
+<p class="tool-source">What this page says of ${escapeHtml(c.other)} comes from ${escapeHtml(c.source)}, as of ${comparedOn(c)}, and may have changed since. ${c.maker === c.other ? `${escapeHtml(c.other)} has` : `${escapeHtml(c.other)} is made by ${escapeHtml(c.maker)}, which has`} nothing to do with NoteFusion.</p>
 
 <h2>What ${escapeHtml(c.other)} does well</h2>
 <ul>
@@ -859,7 +903,7 @@ ${c.theyDo.map((line) => `  <li>${escapeHtml(line)}</li>`).join("\n")}
   <li><strong>Choirs:</strong> alto, tenor and bass written under any tune, a recording of a choir read part by part, and Learn my part, with your line loud and the others soft.</li>
   <li><strong>Hymns:</strong> over 250 hymns with their words and 500 more hymn tunes in solfa and staff, and a hum to find one.</li>
   <li><strong>A fair free plan:</strong> the first transcription with everything Pro has, then 1 a week (its first minute), no card; and one song bought on its own when that is all you need.</li>
-  <li><strong>On Android and in any browser</strong>, with the same account and your sheets kept on the phone for offline.</li>
+  <li><strong>On Android and in any browser</strong>, with the same account and your sheets kept on the phone for offline.</li>${(c.adds || []).map((line) => `\n  <li>${line}</li>`).join("")}
 </ul>
 
 <h2>Which to choose</h2>
