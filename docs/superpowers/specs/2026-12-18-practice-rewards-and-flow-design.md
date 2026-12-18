@@ -41,6 +41,10 @@ transcriptions, and a few days of Pro for people who are really consistent.
 | A grade of the path is finished (Grade 1 onward, either track; never a Mastery tier) | 1 free transcription, at most one in any 30 days | `grade-<n>` |
 
 - "Streak" is the one `PracticeMath` already reads (a frozen day keeps it alive; it is the number the app shows).
+- A streak prize is earned when the streak is **at or above** its day on a recorded take, so a singer whose streak is
+  already past a prize's day collects it on their first take after this ships: someone past 60 days collects all four
+  at once (the owner's call, 18 Dec 2026: "collect all passed"). The same rule lets an account that was waiting on its
+  email collect on its next take once verified. No backfill job: prizes are granted only on a take.
 - Checked after every recorded practice session (`PracticeRecorder`, under the account's gate lock), so the take that
   reaches day 7 earns it and the answer carries it.
 - A grade is keyed by its number alone, so finishing Grade 1 on Playful and again on Focused is one prize (builder's
