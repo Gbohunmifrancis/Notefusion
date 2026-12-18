@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 
@@ -197,6 +198,9 @@ public sealed class PracticeReminderService
         var words = PracticeReminderCopy.For(
             due.Kind, candidate.Track, due.Streak, PracticeReminderCopy.Rotation(userId, candidate.LocalDate, due.Slot),
             season?.Key, song, lastNightLeft);
+        var held = (await _db.PracticePrizes.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.Key).ToListAsync(ct)).ToHashSet();
+        var track = PracticePrizeRules.Track(due.Streak, held, 0, false);
+        words = PracticeReminderCopy.WithPrize(words, due.Kind, track.DaysToNext, track.NextKind);
         var now = _clock.UtcNow;
         var claim = PracticeReminder.Claim(
             userId, candidate.LocalDate, due.Slot, due.Kind, due.Streak, words.Title, words.Body, candidate.Sound, tokens.Count, now);

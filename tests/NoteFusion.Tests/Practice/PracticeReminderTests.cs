@@ -44,6 +44,34 @@ public class PracticeReminderTests
     // Practised Monday 5 to Friday 9 October 2026: a five-day streak with the week's freeze unused.
     private static readonly string[] WorkWeek = ["2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"];
 
+    // ── The next prize ───────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(1, "transcription", PracticeReminderKind.Ordinary, "One day to a free song. Sing a drill to get there.")]
+    [InlineData(2, "transcription", PracticeReminderKind.StreakAtRisk, "Two days to a free song. Sing a drill to keep going.")]
+    [InlineData(1, "proDays", PracticeReminderKind.LastChance, "One day to a week of Pro. Sing a drill to get there.")]
+    [InlineData(2, "proDays", PracticeReminderKind.Ordinary, "Two days to a week of Pro. Sing a drill to keep going.")]
+    public void The_next_prize_one_or_two_days_away_is_named_and_the_title_kept(int days, string nextKind, PracticeReminderKind kind, string body)
+    {
+        var text = new ReminderText("Title", "Old body.");
+        var named = PracticeReminderCopy.WithPrize(text, kind, days, nextKind);
+        Assert.Equal("Title", named.Title);
+        Assert.Equal(body, named.Body);
+        Assert.True(named.Body.Length <= PracticeReminderCopy.MaxBodyLength);
+    }
+
+    [Theory]
+    [InlineData(PracticeReminderKind.StreakLost, 1, "transcription")]
+    [InlineData(PracticeReminderKind.FreezeReady, 1, "transcription")]
+    [InlineData(PracticeReminderKind.Ordinary, 3, "transcription")]
+    [InlineData(PracticeReminderKind.Ordinary, null, null)]
+    [InlineData(PracticeReminderKind.Ordinary, 1, null)]
+    public void Every_other_case_is_left_as_it_was(PracticeReminderKind kind, int? days, string? nextKind)
+    {
+        var text = new ReminderText("Title", "Old body.");
+        Assert.Equal(text, PracticeReminderCopy.WithPrize(text, kind, days, nextKind));
+    }
+
     // ── The schedule ─────────────────────────────────────────────────────────
 
     [Fact]

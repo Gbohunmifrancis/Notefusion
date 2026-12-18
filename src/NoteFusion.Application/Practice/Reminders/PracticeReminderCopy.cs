@@ -318,6 +318,22 @@ public static class PracticeReminderCopy
         return new ReminderText(Fill(pick.Title, streak, song, part), Fill(pick.Body, streak, song, part));
     }
 
+    /// <summary>
+    /// Names the next prize when it is a day or two away: the body becomes the prize line, the title is kept. Only
+    /// for a reminder about a streak still alive; everything else comes back as it was.
+    /// </summary>
+    public static ReminderText WithPrize(ReminderText text, PracticeReminderKind kind, int? daysToNext, string? nextKind)
+    {
+        if (kind is not (PracticeReminderKind.Ordinary or PracticeReminderKind.StreakAtRisk or PracticeReminderKind.LastChance)
+            || daysToNext is not (1 or 2) || nextKind is not ("transcription" or "proDays"))
+            return text;
+        var prize = nextKind == "transcription" ? "a free song" : "a week of Pro";
+        var body = daysToNext == 1
+            ? $"One day to {prize}. Sing a drill to get there."
+            : $"Two days to {prize}. Sing a drill to keep going.";
+        return text with { Body = body };
+    }
+
     /// <summary>A rotation for the account on the day: the day number, offset by the account so a cohort does not all read the same line.</summary>
     public static int Rotation(Guid userId, DateOnly localDate, PracticeReminderSlot slot)
         => localDate.DayNumber + userId.ToByteArray()[0] + (int)slot;
