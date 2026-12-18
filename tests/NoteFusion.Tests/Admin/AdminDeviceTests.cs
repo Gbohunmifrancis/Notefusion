@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Http;
+using NoteFusion.Api.Common;
 using NoteFusion.Application.Admin.Security;
 
 namespace NoteFusion.Tests.Admin;
@@ -34,10 +37,11 @@ public sealed class AdminDeviceTests
     [Fact]
     public void Describe_strips_control_bidi_and_zero_width_characters_and_clips()
     {
-        Assert.Equal("curl/8.4.0gnp.exe", AdminDevice.Describe("curl/8.4.0\u202Egnp.exe", null));
+        Assert.Equal("curl/8.4.0", AdminDevice.Describe("curl/8.4.0\u202Egnp.exe", null));
         Assert.Equal("Chrome 131 on Android (Pixel 8)", AdminDevice.Describe(PixelChrome, "model=Pixel\r\n8\u200B"));
 
-        var clipped = AdminDevice.Describe("curl/" + new string('a', 395), null)!;
+        var wide = new string('a', 40);
+        var clipped = AdminDevice.Describe("okhttp/4.12.0", $"app={wide}; os={wide}; osVersion={wide}; maker={wide}; model=b{wide}")!;
         Assert.True(clipped.Length <= AdminDevice.MaxLength);
         Assert.EndsWith("…", clipped);
     }
@@ -45,4 +49,88 @@ public sealed class AdminDeviceTests
     [Fact]
     public void Unknown_hint_keys_are_ignored()
         => Assert.Equal(AdminDevice.Describe(PixelChrome, "model=Pixel 8"), AdminDevice.Describe(PixelChrome, "evil=1; model=Pixel 8"));
+
+    [Theory]
+    [InlineData("Mozilla/5.0 ", "bot.")]
+    [InlineData("Mozilla/5.0 (", "(;")]
+    [InlineData("Mozilla/5.0 (Linux; Android ", "1.")]
+    [InlineData("Mozilla/5.0 (iPhone; CPU iPhone OS 1", "_1")]
+    [InlineData("", "bot/")]
+    public void A_long_hostile_user_agent_is_described_at_once(string start, string repeat)
+    {
+        var ua = start + string.Concat(Enumerable.Repeat(repeat, 16_000 / repeat.Length));
+        var header = string.Concat(Enumerable.Repeat("model=a;", 4000));
+        AdminDevice.Describe(ua, header);   // warm up
+
+        var clock = Stopwatch.StartNew();
+        var line = AdminDevice.Describe(ua, header);
+        clock.Stop();
+
+        Assert.True(clock.ElapsedMilliseconds < 200, $"{clock.ElapsedMilliseconds} ms");
+        Assert.True(line is null || line.Length <= AdminDevice.MaxLength);
+    }
+
+    [Fact]
+    public void A_bot_is_still_named_by_its_product_token()
+    {
+        Assert.Equal("bingbot/2.0", AdminDevice.Describe("Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)", null));
+        Assert.Equal("Web", AdminDevice.Describe("Mozilla/5.0 (compatible; a robot; +http://example.com)", null));
+    }
+
+    [Theory]
+    [InlineData("platform=http://evil.example/now")]
+    [InlineData("platform=Call +1 555 0100 now!!!")]
+    [InlineData("model=<b>Pixel</b>: http://evil.example/now")]
+    public void A_hint_keeps_no_address_markup_or_sentence_marks(string hint)
+    {
+        var line = AdminDevice.Describe(PixelChrome, hint)!;
+        Assert.DoesNotContain("/", line);
+        Assert.DoesNotContain(":", line);
+        Assert.DoesNotContain("!", line);
+        Assert.DoesNotContain("<", line);
+    }
+
+    [Fact]
+    public void Each_hint_is_narrowed_to_thirty_two_plain_characters()
+    {
+        Assert.Equal("httpevil.examplenow", AdminDevice.Narrow("http://evil.example/now"));
+        Assert.Equal("Call +1 555 0100 now", AdminDevice.Narrow("Call +1 555 0100 now!"));
+        Assert.Equal(32, AdminDevice.Narrow(new string('a', 60))!.Length);
+        Assert.Null(AdminDevice.Narrow("://!?"));
+        Assert.Equal("Chrome 131 on Android 14 (Pixel 8 Pro)", AdminDevice.Describe(PixelChrome, "model=Pixel 8 Pro; platformVersion=14.0.0"));
+    }
+
+    [Fact]
+    public void A_product_token_that_is_an_address_keeps_only_its_name()
+        => Assert.Equal("http", AdminDevice.Describe("http://evil.example/now", null));
+
+    [Fact]
+    public void Clipping_never_splits_a_surrogate_pair()
+    {
+        var value = new string('a', 8) + "\U0001F3B5" + "tail";   // the note's two halves sit at 8 and 9
+        var clipped = AdminDevice.Clean(value, 10)!;
+        Assert.Equal(new string('a', 8) + "…", clipped);
+        Assert.DoesNotContain(clipped, char.IsSurrogate);
+    }
+
+    [Fact]
+    public void An_alert_tells_the_device_as_its_own_word()
+    {
+        Assert.Equal("on a device that says it is curl/8.4.0", AdminDevice.Said("curl/8.4.0"));
+        Assert.Null(AdminDevice.Said("Unknown device"));
+        Assert.Null(AdminDevice.Said(" "));
+    }
+
+    [Fact]
+    public void The_request_s_device_reads_the_client_device_header()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers.UserAgent = PixelChrome;
+        context.Request.Headers[AdminDevice.Header] = "model=Pixel 8; platformVersion=14.0.0";
+        var app = new RequestClientApp(new HttpContextAccessor { HttpContext = context });
+
+        Assert.Equal("Chrome 131 on Android 14 (Pixel 8)", app.DeviceDetail);
+        context.Request.Headers.Remove(AdminDevice.Header);
+        Assert.Equal("Chrome 131 on Android", app.DeviceDetail);
+    }
 }

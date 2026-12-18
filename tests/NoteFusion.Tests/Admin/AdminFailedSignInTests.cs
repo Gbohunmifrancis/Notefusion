@@ -67,13 +67,60 @@ public class AdminFailedSignInTests
     }
 
     [Fact]
+    public void A_member_s_wrong_password_reads_neither_the_device_nor_the_address()
+    {
+        var log = new AdminFailedSignIns();
+        var app = new CountingClientApp();
+        var ip = new CountingClientIp();
+        var member = User.Create("Ada Obi", "ada@example.com", "hash", Now.AddDays(-9));
+
+        new AdminFailedSignInRecorder(log, ip, app).Note(member, "sign-in", Now);
+
+        Assert.Equal((0, 0), (app.DeviceReads, ip.Reads));
+        Assert.Empty(log.Recent(member.Id));
+
+        var admin = User.CreateAdmin("Francis Gbohunmi", "f@example.com", "hash", Now.AddDays(-9));
+        new AdminFailedSignInRecorder(log, ip, app).Note(admin, "sign-in", Now);
+        Assert.Equal((1, 1), (app.DeviceReads, ip.Reads));
+        Assert.Single(log.Recent(admin.Id));
+    }
+
+    private sealed class CountingClientApp : IClientApp
+    {
+        public int DeviceReads { get; private set; }
+        public string? Current => "web";
+        public string? Platform => null;
+        public string? DeviceDetail
+        {
+            get
+            {
+                DeviceReads++;
+                return "curl/8.4.0";
+            }
+        }
+    }
+
+    private sealed class CountingClientIp : IClientIpAddress
+    {
+        public int Reads { get; private set; }
+        public string? Current
+        {
+            get
+            {
+                Reads++;
+                return "185.220.101.4";
+            }
+        }
+    }
+
+    [Fact]
     public void The_lockout_push_ends_with_the_last_place_and_device_clipped_to_a_lock_screen()
     {
-        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, curl/8.4.0.",
-            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, curl/8.4.0").Body);
+        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria.",
+            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria").Body);
         // Longer than a lock screen holds: clipped with an ellipsis, never wrapped past it.
-        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria, curl…",
-            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria, curl/8.4.0").Body);
+        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria, on a…",
+            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria, on a device that says it is curl/8.4.0").Body);
         Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Was it you?",
             AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi").Body);
         var long_ = AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", new string('x', 200)).Body;
@@ -116,7 +163,7 @@ public class AdminFailedSignInTests
         {
             Assert.Contains("185.220.101.4", e.BodyHtml);
             Assert.Contains("console unlock", e.BodyHtml);
-            Assert.Contains("curl/8.4.0 &lt;script&gt;", e.BodyHtml);
+            Assert.Contains("on a device that says it is curl/8.4.0 &lt;script&gt;", e.BodyHtml);
             Assert.DoesNotContain("<script>", e.BodyHtml);
             Assert.Contains("Ikeja", e.BodyHtml);
         });

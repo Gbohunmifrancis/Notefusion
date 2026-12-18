@@ -193,7 +193,7 @@ public class AdminSignInSecurityTests
         Assert.All(mail, e =>
         {
             Assert.Contains(Elsewhere, e.BodyHtml);
-            Assert.Contains("curl/8.4.0", e.BodyHtml);
+            Assert.Contains("On a device that says it is <strong>curl/8.4.0</strong>", e.BodyHtml);
             Assert.Contains("/api/admin/&lt;script&gt;", e.BodyHtml);
             Assert.DoesNotContain("<script>", e.BodyHtml);
         });

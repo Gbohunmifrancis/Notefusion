@@ -211,7 +211,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             return null;
         var attempt = recent[0];
         var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForAddressAsync(attempt.Address, ct));
-        var parts = new[] { place, attempt.Device }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        var parts = new[] { place, AdminDevice.Said(attempt.Device) }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
@@ -227,9 +227,9 @@ public static class AdminSecurityAlertCopy
     private const string Kind = "security";
 
     /// <param name="method">The sign-in's method, with or without the activity detail's <c>method=</c> prefix.</param>
-    /// <param name="client">"phone", "web" or null (<see cref="UserActivity.Client"/>).</param>
+    /// <param name="client">The session's client: <see cref="ClientKinds.App"/>, <see cref="ClientKinds.Web"/> or null.</param>
     /// <param name="place">Where it was ("Ikeja, Nigeria"), never an address.</param>
-    /// <param name="device">The device line ("Chrome 131 on Windows 11").</param>
+    /// <param name="device">The device line ("Chrome 131 on Windows 11"), told as the device's own word; "Unknown device" is none.</param>
     public static WebPushNotification SignIn(string? fullName, string? method, string? client, string? place = null, string? device = null)
     {
         var how = (method?.StartsWith("method=", StringComparison.Ordinal) == true ? method["method=".Length..] : method) switch
@@ -240,13 +240,13 @@ public static class AdminSecurityAlertCopy
             _ => "the password",
         };
         place = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
-        device = string.IsNullOrWhiteSpace(device) ? null : device.Trim();
+        device = AdminDevice.Said(device);
         if (place is null && device is null)
         {
-            var where = client == "phone" ? "on the phone app" : "on the web";
+            var where = client == ClientKinds.App ? "on the phone app" : "on the web";
             return New("Admin sign-in", $"{First(fullName)} signed in {where} with {how}. Not you? Change the password.", "nf-security-signin");
         }
-        var body = $"{First(fullName)} signed in with {how}" + (place is null ? "" : $" from {place}") + (device is null ? "" : $", {device}") + ".";
+        var body = $"{First(fullName)} signed in with {how}" + (place is null ? "" : $" from {place}") + (device is null ? "" : place is null ? $" {device}" : $", {device}") + ".";
         const string Ask = " Not you? Change the password.";
         if (body.Length + Ask.Length <= BodyMax)
             body += Ask;
@@ -263,7 +263,7 @@ public static class AdminSecurityAlertCopy
             $"“{(string.IsNullOrWhiteSpace(name) ? "Passkey" : name.Trim())}” now opens {First(fullName)}’s console. Not you? Remove it in Settings.",
             "nf-security-passkey");
 
-    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, curl/8.4.0"), never an address.</param>
+    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, on a device that says it is curl/8.4.0"), never an address.</param>
     public static WebPushNotification LockedOut(string? fullName, string? last = null)
         => New("Wrong passwords on an admin account",
             $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. "

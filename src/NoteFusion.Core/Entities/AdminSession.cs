@@ -17,6 +17,9 @@ public sealed class AdminSession : BaseEntity
     public const int MethodMaxLength = 20;
     public const int DeviceMaxLength = 80;
     public const int DeviceDetailMaxLength = 160;
+
+    /// <summary>What <see cref="Device"/> holds when nothing named the device.</summary>
+    public const string UnknownDevice = "Unknown device";
     public const int IpMaxLength = 45;
     public const int PlaceMaxLength = 80;
     public const int NetworkMaxLength = 120;
@@ -87,7 +90,7 @@ public sealed class AdminSession : BaseEntity
             LastSeenAtUtc = utcNow,
             Method = Clip(method, MethodMaxLength) ?? "password",
             Client = Clip(client, 8),
-            Device = Clip(device, DeviceMaxLength) ?? "Unknown device",
+            Device = Clip(device, DeviceMaxLength) ?? UnknownDevice,
             DeviceDetail = Clip(deviceDetail, DeviceDetailMaxLength),
             IpAddress = Clip(ipAddress, IpMaxLength),
             AddressKey = addressKey,

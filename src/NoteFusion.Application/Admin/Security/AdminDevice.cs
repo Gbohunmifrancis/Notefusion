@@ -7,7 +7,10 @@ namespace NoteFusion.Application.Admin.Security;
 /// <summary>
 /// The device line an admin sign-in is kept and told with ("Chrome 131.0.6778.86 on Windows 11", "NoteFusion app 1.9.2 (412)
 /// on Android 14 (Google Pixel 8)"), as exact as the User-Agent and the clients' own <see cref="Header"/> hint allow.
-/// Both are the sender's words, so every value is cleaned (<see cref="Clean"/>) when read and again when it is put in an email.
+/// Both are the sender's words, so every value is cleaned (<see cref="Clean"/>) when read and again when it is put in an email,
+/// each piece a stranger could choose is narrowed to plain letters, digits and a few marks (<see cref="Narrow"/>), and every
+/// alert introduces the line with <see cref="SaysItIs"/>. Nothing here backtracks: the User-Agent is clipped to
+/// <see cref="MaxUserAgent"/> first, and the two regexes run without backtracking under a timeout.
 /// </summary>
 public static partial class AdminDevice
 {
@@ -16,7 +19,16 @@ public static partial class AdminDevice
 
     public const int MaxLength = 160;
 
-    private const int HintMaxLength = 60;
+    /// <summary>How much of a User-Agent is read; the rest is never looked at.</summary>
+    public const int MaxUserAgent = 512;
+
+    /// <summary>How much of the <see cref="Header"/> hint is read.</summary>
+    public const int MaxHeader = 512;
+
+    /// <summary>How every alert introduces the device line: it is the device's own word, never ours.</summary>
+    public const string SaysItIs = "on a device that says it is";
+
+    private const int HintMaxLength = 32;
 
     private static readonly HashSet<string> HintKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,7 +46,7 @@ public static partial class AdminDevice
     /// </summary>
     public static string? Describe(string? userAgent, string? clientDevice)
     {
-        var ua = userAgent?.Trim();
+        var ua = Clip(userAgent, MaxUserAgent)?.Trim();
         var hints = Hints(clientDevice);
         if (string.IsNullOrEmpty(ua) && hints.Count == 0)
             return null;
@@ -46,9 +58,9 @@ public static partial class AdminDevice
                           || ua.Contains("Darwin", StringComparison.Ordinal))) || hints.ContainsKey("app"))
             line = DescribeApp(ua, hints);
         else if (!mozilla)
-            line = ua.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            line = ua.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is { } first ? Product(first) : null;
         else if (UserAgentFamily.Read(ua).IsBot)
-            line = BotName().Match(ua) is { Success: true } m ? m.Value : "Web";
+            line = BotName(ua) ?? "Web";
         else
             line = DescribeBrowser(ua, hints);
         return Clean(line, MaxLength);
@@ -77,7 +89,49 @@ public static partial class AdminDevice
         }
         if (sb.Length == 0)
             return null;
-        return sb.Length <= max ? sb.ToString() : sb.ToString(0, Math.Max(0, max - 1)).TrimEnd() + "…";
+        if (sb.Length <= max)
+            return sb.ToString();
+        var keep = Math.Max(0, max - 1);
+        if (keep > 0 && char.IsHighSurrogate(sb[keep - 1]))
+            keep--;   // never half a pair
+        return sb.ToString(0, keep).TrimEnd() + "…";
+    }
+
+    /// <summary>The device line as an alert says it ("on a device that says it is Chrome 131 on Windows 11"); null when it is unknown.</summary>
+    public static string? Said(string? device)
+        => Known(device) is { } d ? $"{SaysItIs} {d}" : null;
+
+    /// <summary>The device line, or null for none or the entities' "Unknown device".</summary>
+    public static string? Known(string? device)
+    {
+        var d = device?.Trim();
+        return string.IsNullOrEmpty(d) || string.Equals(d, NoteFusion.Core.Entities.AdminSession.UnknownDevice, StringComparison.OrdinalIgnoreCase)
+            ? null : d;
+    }
+
+    /// <summary>
+    /// A piece a stranger could choose, kept to at most <paramref name="max"/> of letters, digits, spaces and <c>._()+-</c>:
+    /// no address, markup or sentence survives. Null when nothing is left.
+    /// </summary>
+    public static string? Narrow(string? value, int max = HintMaxLength)
+    {
+        if (string.IsNullOrEmpty(value))
+            return null;
+        var sb = new StringBuilder(Math.Min(value.Length, max));
+        foreach (var c in value)
+        {
+            if (sb.Length >= max)
+                break;
+            if (char.IsWhiteSpace(c))
+            {
+                if (sb.Length > 0 && sb[^1] != ' ')
+                    sb.Append(' ');
+            }
+            else if (c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '_' or '(' or ')' or '+' or '-')
+                sb.Append(c);
+        }
+        var s = sb.ToString().Trim();
+        return s.Length == 0 ? null : s;
     }
 
     internal static IReadOnlyDictionary<string, string> Hints(string? header)
@@ -85,7 +139,7 @@ public static partial class AdminDevice
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(header))
             return map;
-        foreach (var pair in header.Split(';'))
+        foreach (var pair in Clip(header, MaxHeader)!.Split(';'))
         {
             var at = pair.IndexOf('=');
             if (at <= 0)
@@ -93,7 +147,7 @@ public static partial class AdminDevice
             var key = pair[..at].Trim();
             if (!HintKeys.Contains(key))
                 continue;
-            if (Clean(pair[(at + 1)..], HintMaxLength) is { } value)
+            if (Narrow(pair[(at + 1)..]) is { } value)
                 map[key] = value;
         }
         return map;
@@ -128,10 +182,10 @@ public static partial class AdminDevice
         var frozen = false;
         string? osVersion = null, model = hints.GetValueOrDefault("model");
 
-        var android = AndroidUa().Match(ua);
+        var android = TryMatch(AndroidUa(), ua);
         if (android.Success)
         {
-            var uaModel = android.Groups[2].Success ? ModelOf(android.Groups[2].Value) : null;
+            var uaModel = android.Groups[2].Success ? Narrow(ModelOf(android.Groups[2].Value)) : null;
             frozen = uaModel is null or "K";   // Chrome's reduced UA says "Android 10; K" for every phone
             if (!frozen)
             {
@@ -139,7 +193,7 @@ public static partial class AdminDevice
                 model ??= uaModel;
             }
         }
-        var ios = IosUa().Match(ua);
+        var ios = TryMatch(IosUa(), ua);
         if (ios.Success)
         {
             osVersion = ios.Groups[1].Value.Replace('_', '.');
@@ -194,12 +248,69 @@ public static partial class AdminDevice
         return null;
     }
 
-    [GeneratedRegex(@"\b[\w.-]*bot[\w.-]*/[\d.]+", RegexOptions.IgnoreCase)]
-    private static partial Regex BotName();
+    /// <summary>At most <paramref name="max"/> characters, never half a surrogate pair.</summary>
+    private static string? Clip(string? value, int max)
+    {
+        if (value is null || value.Length <= max)
+            return value;
+        return value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];
+    }
 
-    [GeneratedRegex(@"Android (\d+(?:\.\d+)*)(?:; ([^;)]+))?")]
+    /// <summary>A product token ("curl/8.4.0") as name/version, both narrowed; "http://x" keeps only "http".</summary>
+    private static string? Product(string token)
+    {
+        var slash = token.IndexOf('/');
+        if (slash < 0)
+            return Narrow(token);
+        var name = Narrow(token[..slash]);
+        var version = Version(token, slash + 1);
+        return name is null ? null : version.Length == 0 ? name : $"{name}/{version}";
+    }
+
+    /// <summary>The first "somethingbot/1.2" in the User-Agent, by one pass over its words (what the old regex found, linearly).</summary>
+    private static string? BotName(string ua)
+    {
+        foreach (var word in ua.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            for (var slash = word.IndexOf('/'); slash > 0; slash = word.IndexOf('/', slash + 1))
+            {
+                var start = slash;
+                while (start > 0 && IsWordChar(word[start - 1]))
+                    start--;
+                var name = word[start..slash];
+                var version = Version(word, slash + 1);
+                if (version.Length > 0 && name.Contains("bot", StringComparison.OrdinalIgnoreCase))
+                    return Narrow(name) is { } n ? $"{n}/{version}" : null;
+            }
+        }
+        return null;
+    }
+
+    private static bool IsWordChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-';
+
+    private static string Version(string s, int from)
+    {
+        var end = from;
+        while (end < s.Length && end - from < 20 && (char.IsAsciiDigit(s[end]) || s[end] == '.'))
+            end++;
+        return s[from..end];
+    }
+
+    private static System.Text.RegularExpressions.Match TryMatch(Regex regex, string input)
+    {
+        try
+        {
+            return regex.Match(input);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return System.Text.RegularExpressions.Match.Empty;
+        }
+    }
+
+    [GeneratedRegex(@"Android (\d+(?:\.\d+)*)(?:; ([^;)]+))?", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 50)]
     private static partial Regex AndroidUa();
 
-    [GeneratedRegex(@"OS (\d+(?:_\d+)+) like Mac OS X")]
+    [GeneratedRegex(@"OS (\d+(?:_\d+)+) like Mac OS X", RegexOptions.NonBacktracking, matchTimeoutMilliseconds: 50)]
     private static partial Regex IosUa();
 }

@@ -47,11 +47,19 @@ public class AdminAlertPlaceTests
     [Fact]
     public void The_sign_in_push_names_the_place_and_device()
     {
-        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, Chrome 131 on Windows 11.",
+        // The device is its own word, labelled so; on a lock screen it is clipped, never unlabelled.
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on a device that says it is Chro…",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", "Ikeja, Nigeria", "Chrome 131 on Windows 11").Body);
+        Assert.Equal("Francis signed in with the password on a device that says it is Chrome 131 on Windows 11.",
+            AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", null, "Chrome 131 on Windows 11").Body);
         Assert.Equal("Francis signed in with the password from Ikeja, Nigeria. Not you? Change the password.",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", "Ikeja, Nigeria").Body);
         Assert.Equal("Francis signed in on the web with the password. Not you? Change the password.",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "method=password", "web").Body);
+        // The session's client is "app" or "web" (ClientKinds), and "Unknown device" is no device at all.
+        Assert.Equal("Francis signed in on the phone app with the password. Not you? Change the password.",
+            AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "method=password", "app", null, "Unknown device").Body);
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria. Not you? Change the password.",
+            AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "app", "Ikeja, Nigeria", "Unknown device").Body);
     }
 }

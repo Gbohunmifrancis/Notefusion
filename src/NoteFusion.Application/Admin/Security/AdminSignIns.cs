@@ -398,11 +398,17 @@ public sealed class AdminSecurityNotices
 
     private static string Enc(string s) => WebUtility.HtmlEncode(s);
 
+    /// <summary>The device row of an alert email, in the device's own words ("On a device that says it is …").</summary>
+    private static string DeviceRow(string? device)
+        => AdminDevice.Known(device) is { } d
+            ? $"<p>{char.ToUpperInvariant(AdminDevice.SaysItIs[0])}{AdminDevice.SaysItIs[1..]} <strong>{Enc(d)}</strong></p>"
+            : "<p>The device did not say what it is.</p>";
+
     /// <summary>A sign-in from a device or network the admin has not used: theirs to answer, everyone told.</summary>
     public async Task NewDeviceAsync(User owner, AdminSignIn signIn, string token, CancellationToken ct)
     {
         var session = await _db.AdminSessions.FirstOrDefaultAsync(s => s.SignInId == signIn.Id, ct);
-        var rows = new List<string> { $"<p>Device: <strong>{Enc(session?.DeviceDetail ?? session?.Device ?? signIn.Device)}</strong></p>" };
+        var rows = new List<string> { DeviceRow(session?.DeviceDetail ?? AdminDevice.Known(session?.Device) ?? signIn.Device) };
         if (!string.IsNullOrWhiteSpace(session?.IpAddress))
             rows.Add($"<p>Address: <strong>{Enc(session.IpAddress)}</strong></p>");
         if (session is not null && _places is not null)
@@ -436,8 +442,8 @@ public sealed class AdminSecurityNotices
         var rows = new List<string> { $"<p>Address: <strong>{Enc(probe.LastAddress ?? probe.Address)}</strong></p>" };
         if (AdminAlertPlaces.Long(place) is { } where)
             rows.Add($"<p>Place: <strong>{Enc(where)}</strong></p>");
-        if (!string.IsNullOrWhiteSpace(probe.LastDevice))
-            rows.Add($"<p>Device: <strong>{Enc(probe.LastDevice)}</strong></p>");
+        if (AdminDevice.Known(probe.LastDevice) is not null)
+            rows.Add(DeviceRow(probe.LastDevice));
         if (probe.Paths is { Count: > 0 })
             rows.Add("<p>Tried:</p><ul>" + string.Concat(probe.Paths.Select(p => $"<li>{Enc(p)}</li>")) + "</ul>");
         var facts = string.Concat(rows);
@@ -459,7 +465,7 @@ public sealed class AdminSecurityNotices
             ? ""
             : "<p>The wrong passwords, newest first:</p><ul>" + string.Concat(attempts.Select(a =>
             {
-                var bits = new List<string?> { a.Attempt.Address, AdminAlertPlaces.Long(a.Place), a.Attempt.Device, $"at {When(a.Attempt.AtUtc)}", $"on {a.Attempt.Where}" };
+                var bits = new List<string?> { a.Attempt.Address, AdminAlertPlaces.Long(a.Place), AdminDevice.Said(a.Attempt.Device), $"at {When(a.Attempt.AtUtc)}", $"on {a.Attempt.Where}" };
                 return $"<li>{string.Join(" · ", bits.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => Enc(b!)))}</li>";
             })) + "</ul>";
         foreach (var admin in await AdminsAsync(ct))

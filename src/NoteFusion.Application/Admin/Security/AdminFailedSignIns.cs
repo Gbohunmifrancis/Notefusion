@@ -48,9 +48,16 @@ public sealed class AdminFailedSignIns
     }
 }
 
-/// <summary>Notes a wrong password with the request's address and device (scoped: it reads the request in flight).</summary>
+/// <summary>
+/// Notes a wrong password with the request's address and device (scoped: it reads the request in flight). Only an admin's:
+/// any other account's wrong password reads neither the address nor the device.
+/// </summary>
 public sealed class AdminFailedSignInRecorder(AdminFailedSignIns log, IClientIpAddress address, IClientApp app)
 {
     public void Note(User user, string where, DateTime utcNow)
-        => log.Record(user, where, address.Current, app.DeviceDetail, utcNow);
+    {
+        if (user.Role != UserRole.Admin)
+            return;
+        log.Record(user, where, address.Current, app.DeviceDetail, utcNow);
+    }
 }
