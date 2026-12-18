@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
 using NoteFusion.Application.Practice.Prizes;
@@ -50,9 +52,12 @@ public sealed class PracticeReminderService
     private readonly IDateTimeProvider _clock;
     private readonly IPushSender _push;
     private readonly IProviderHealth _health;
+    private readonly ILogger<PracticeReminderService> _logger;
 
-    public PracticeReminderService(IApplicationDbContext db, IDateTimeProvider clock, IPushSender push, IProviderHealth? health = null)
+    public PracticeReminderService(IApplicationDbContext db, IDateTimeProvider clock, IPushSender push, IProviderHealth? health = null,
+        ILogger<PracticeReminderService>? logger = null)
     {
+        _logger = logger ?? NullLogger<PracticeReminderService>.Instance;
         _db = db;
         _clock = clock;
         _push = push;
@@ -198,9 +203,17 @@ public sealed class PracticeReminderService
         var words = PracticeReminderCopy.For(
             due.Kind, candidate.Track, due.Streak, PracticeReminderCopy.Rotation(userId, candidate.LocalDate, due.Slot),
             season?.Key, song, lastNightLeft);
-        var held = (await _db.PracticePrizes.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.Key).ToListAsync(ct)).ToHashSet();
-        var track = PracticePrizeRules.Track(due.Streak, held, 0, false);
-        words = PracticeReminderCopy.WithPrize(words, due.Kind, track.DaysToNext, track.NextKind);
+        try
+        {
+            var held = (await _db.PracticePrizes.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.Key).ToListAsync(ct)).ToHashSet();
+            var track = PracticePrizeRules.Track(due.Streak, held, 0, false);
+            words = PracticeReminderCopy.WithPrize(words, due.Kind, track.DaysToNext, track.NextKind);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The prize line is decoration: a failed read sends the plain words.
+            _logger.LogWarning("Practice reminder for {UserId}: the next prize could not be read; sending the plain words.", userId);
+        }
         var now = _clock.UtcNow;
         var claim = PracticeReminder.Claim(
             userId, candidate.LocalDate, due.Slot, due.Kind, due.Streak, words.Title, words.Body, candidate.Sound, tokens.Count, now);

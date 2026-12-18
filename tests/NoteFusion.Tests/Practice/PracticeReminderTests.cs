@@ -331,6 +331,40 @@ public class PracticeReminderTests
         Assert.Contains(expected, e => e.Item3 > 60);
     }
 
+    private static string[] DaysBefore(string last, int count)
+        => [.. Enumerable.Range(0, count).Select(i => D(last).AddDays(-i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))];
+
+    [Fact]
+    public async Task A_reminder_names_the_next_prize_when_it_is_two_days_away()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        // The week's freeze is spent on Wednesday 14th, so Saturday's reminder is StreakAtRisk, not FreezeReady.
+        var id = Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 29).Where(d => d != "2026-10-14").ToArray());
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-7", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-14", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.SaveChanges();
+
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        Assert.Equal("Two days to a week of Pro. Sing a drill to keep going.", h.Db.PracticeReminders.AsNoTracking().Single().Body);
+    }
+
+    [Fact]
+    public async Task A_prize_read_that_fails_still_sends_the_plain_reminder()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 28));
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        h.Db.Database.ExecuteSqlRaw("DROP TABLE practice_prizes");
+
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        var body = h.Db.PracticeReminders.AsNoTracking().Single().Body;
+        Assert.DoesNotContain("Two days to", body);
+        Assert.Single(h.Push.DeviceSends);
+    }
+
     // ── Idempotency and retries ──────────────────────────────────────────────
 
     [Fact]
