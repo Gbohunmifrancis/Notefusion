@@ -1823,7 +1823,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - Billing: naira plans are charged through Paystack, dollar plans through Bachs; currency routes the
   charge (`PaymentGatewayFactory.SelectForCurrency`). Flutterwave Standard is built for dollars beside Bachs
   (live with key + secret hash; each adapter is handed its own options, never one from the container) and
-  takes them only once `Billing__DefaultProvider=Flutterwave` (docs/DEPLOYMENT.md §1.2). The Android app pays through
+  takes them only once `Billing__DefaultProvider=Flutterwave` (docs/DEPLOYMENT.md §1.2). Pay with OPay (`Bachs__OPay`, `BACHS_OPAY`, docs/DEPLOYMENT.md §1.1.3): a naira plan on the web can be paid with `payWith: "opay"`, a Bachs checkout restricted to `NGN_OPAY`, one period with no auto-renew, never at an offer's price or under ₦200 (`BILLING_OPAY_NOT_AVAILABLE`); `PlanDto.payWithOpay` shows web `assets/opay.js`'s button in the signed-in plans dialog, and the terms and privacy policy say an OPay payment cannot be refunded. The Android app pays through
   Google Play Billing alone (§1.3; web unchanged): products `pro`/`choir` (auto-renewing, base plans `monthly`/`yearly`)
   and `one_song`; the app's token (`POST /api/billing/google-play/purchases`) and Google's Pub/Sub notifications (OIDC,
   `…/notifications`) only name a token — `Billing/GooglePlay/GooglePlaySync` reads Google, ties the token to one account

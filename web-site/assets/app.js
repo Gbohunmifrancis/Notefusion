@@ -8196,6 +8196,9 @@
       var cta = document.createElement("button"); cta.type = "button"; cta.className = "btn btn-primary btn-pay";
       function label(plan) { return isChoirPlan(plan) ? (isYearly(plan) ? "Choir · Yearly" : "Choir · Monthly") : isSongPack(plan) ? plan.songs + " songs" : isSinglePlan(plan) ? "Just this song" : isLifetimePlan(plan) ? "Lifetime" : isYearly(plan) ? "Yearly" : "Monthly"; }
       function per(plan) { return isSinglePlan(plan) || isLifetimePlan(plan) ? "once" : isYearly(plan) ? "a year" : "a month"; }
+      // Pay with OPay (naira one-offs, Bachs): under the usual button where the API lists it for the chosen plan.
+      var opayBtn = document.createElement("button"); opayBtn.type = "button"; opayBtn.className = "btn btn-ghost btn-pay"; opayBtn.hidden = true;
+      var opayFine = document.createElement("p"); opayFine.className = "pay-fine"; opayFine.hidden = true;
       var fine = document.createElement("p"); fine.className = "pay-fine";
       // A checkout that will not open says so here, above the button, not in the page behind the dialog.
       var payError = document.createElement("p"); payError.className = "pay-error"; payError.setAttribute("role", "alert"); payError.hidden = true;
@@ -8245,6 +8248,12 @@
           : isChoirPlan(chosen)
             ? "Secure checkout. One payment covers the whole choir for the period; nothing renews without you. You'll get an invite link for your singers."
             : "Secure checkout. One payment covers the whole period; nothing renews without you."));
+        var opay = !!(window.NfOpay && window.NfOpay.offered(chosen, offerFor(chosen)));
+        opayBtn.hidden = !opay;
+        opayBtn.textContent = "Pay with OPay";
+        // A naira plan that would renew on a card is one period through OPay: said only where the dialog speaks of renewing.
+        opayFine.hidden = !(opay && renewing);
+        opayFine.textContent = "One payment, no auto-renew.";
         payError.hidden = true;
       }
       var seats = (choirPlans[0] && choirPlans[0].choirSeats) || 25;
@@ -8356,13 +8365,17 @@
         if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
         checkout(chosen, cta, { autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
       });
+      opayBtn.addEventListener("click", function () {
+        if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
+        checkout(chosen, opayBtn, { payWith: "opay", unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
+      });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
       var foot = document.createElement("div"); foot.className = "pay-foot";
       // Who to ask and the terms, beside Pay (board m-ux-medium W3f).
       var help = document.createElement("p"); help.className = "pay-help";
       help.innerHTML = 'Help &amp; refunds: <span><a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>';
-      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
+      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(opayBtn); foot.appendChild(opayFine); foot.appendChild(fine); foot.appendChild(help);
       grid.appendChild(options); grid.appendChild(foot);
       syncOfferLine();
     }).catch(function () {
@@ -8430,6 +8443,7 @@
     var body = { planId: plan.id, client: "web" }, offerAsked = offerFor(plan) ? offerNow : null;
     if (offerAsked) body.offerKey = offerAsked.key;
     else if (opts.autoRenew) body.autoRenew = true;
+    if (opts.payWith === "opay" && window.NfOpay) body = window.NfOpay.body(body);
     // Unlock this song: the payment unlocks this job as it lands (the server checks it is this account's, locked).
     if (opts.unlockJobId) body.unlockJobId = opts.unlockJobId;
     request("/api/billing/checkout", { method: "POST", body: body })

@@ -245,6 +245,18 @@ Turned off, nothing is charged or emailed and no checkout renews; the rows stay,
 Before turning it on: confirm on the Paystack dashboard that recurring charges are allowed for the business (live
 `charge_authorization` needs it), and that the `charge.success` webhook is on (it already is for checkouts).
 
+#### 1.1.3 Pay with OPay (naira, through Bachs; off until switched)
+
+A second button under Paystack's in the web app's plans dialog, for naira one-off plans (never the phone, an offer,
+auto-renew or a price under ₦200). The checkout is Bachs's, restricted to `NGN_OPAY`; an OPay payment cannot be
+refunded, and the terms and privacy policy say so.
+
+1. In the Bachs Dashboard turn on Settings › Checkouts › Pay with OPay.
+2. Set the repository variable `BACHS_OPAY` to `true` (`Bachs__OPay`) and deploy. Off, no plan list carries
+   `payWithOpay` and the button never shows.
+3. Test one ₦200 payment end to end: the button opens Bachs's OPay checkout, the payment is applied once, and the
+   console's payment row says Bachs.
+
 ### 1.2 Flutterwave (ready for dollars, off until switched)
 
 Flutterwave Standard (`FlutterwavePaymentGateway`): a hosted page on `POST /v3/payments`, checked with
