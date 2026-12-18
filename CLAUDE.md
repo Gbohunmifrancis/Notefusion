@@ -1393,10 +1393,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   with the track as a raised "Playful ▾" button; one stats line (`PracticeTopBar`: 3D flame + days, heart, jewel + XP,
   ribbon + grade, numbers in JetBrains Mono; opens `PracticeProgress`: `components/practice/ProgressCards`, stat cards,
   week, badges); the unit as a modulator (`UnitCard`: "Grade 1 · Unit 1 of 3", a column of the scale's rungs a semitone
-  apart with the drill's own lit in soft blue, the unit's drills as rows: the current raised with a blue mic dot (a tap
-  scrolls to the drill card and starts its take), done a mint check, ahead a lock; the chest; Playful's Doh beside the
-  title); the drill card ("Today's drill · Doh is C", the notes as a hymn-book line `| m :r | d :– ||` in mono, a thin
-  mint bar, Listen and Sing it); the season card as one compact row; "Today's quests" led by the 3D chest (`QuestsCard`);
+  apart with the drill's own lit in soft blue, the unit's drills as rows: done a mint check, ahead a lock; the chest;
+  Playful's Doh beside the title; since the lesson it sits below the hero, not at the top); the drill card ("Today's
+  drill · Doh is C", the notes as a hymn-book line `| m :r | d :– ||` in mono, a thin mint bar and Sing it: the tune
+  plays before each take, there is no Listen button); the season card as one compact row; "Today's quests" led by the 3D chest (`QuestsCard`);
   the Arcade as four neutral cards with their 3D objects (`GameTiles`); "More ways to sing" as one list (`ModeList`).
   One blue for actions, mint for progress and done; the colour is the 3D objects' (Icons8 Skeuomorphism PNGs,
   `assets/practice-objects/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
@@ -1415,6 +1415,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   characters, written by Claude at low effort from the marks alone (each note's syllable, mark and cents, the take's lean) in
   the track's voice (`coach-writer.md`); web `practice-view.js`/`practice-mode-view.js` (`.pv-tip`) and phone
   `components/practice/DohTip` (under `ModeResult` and the drill's marks) show it when it comes, and nothing when it does not.
+  Practice prizes (`Application/Practice/Prizes`: `PracticePrizeRules`, `PracticePrizes`; `PracticePrizeGrant.TryAsync` after every
+  recorded drill, mode or game take, so a singer whose first take is a game still collects; `PracticePrize` rows, unique account +
+  key, keys `streak-7|14|30|60` and `grade-<tier>`, never a Mastery tier, at most one grade prize in 30 days): 7 and 14 days a
+  free transcription, 30 and 60 days 7 days of Pro, a finished grade a transcription. A streak prize is due at or above its day, so
+  a singer already past one collects every passed one on the next take (no backfill job). Collected only by a verified, active,
+  non-admin account whose phones, browsers and inbox no other account holding the key shares (`ReferralChecks.SharesADeviceAsync`,
+  `CanonicalEmail`, `DisposableEmailDomains`); an unverified email waits, a shared device or inbox never, and no reason is shown.
+  Transcriptions are counted into `TrialUsage.CountBoughtAsync` (never refunded), Pro days go through
+  `ReferralRewards.GrantProDaysAsync`; no ledger or payment row; a unique-key violation or a `Subscription` conflict never fails
+  the take (the prize comes on a later one). The reward carries `prizes`/`prizeWaiting`, progress a `prizes` track; reminders name
+  a prize 1 or 2 days away (`PracticeReminderCopy.WithPrize`); the console's Practice page shows Prizes. The lesson (phone and web
+  Practice hub): one hero, then three-drill lessons (`lib/practiceLesson` ↔ `assets/practice-lesson.js`, same tests; `lessonAfter`
+  keeps a fetched next drill when the network drops), no ad between drills and the break ad only at the lesson's summary; Home's
+  chip names a prize 3 days or less away (`homeChipPrize`).
 - Practice reminders are server pushes to phones only (`Application/Practice/Reminders`, `PracticeReminderWorker` every
   10 min, `PracticeReminders__Enabled`): never web push. The singer's clock is `users.TimeZone` (written by
   `ClientTimeZoneMiddleware` when `X-Time-Zone` changes; null = Lagos). `PracticeReminderRules`: at their hour (8–21, default
