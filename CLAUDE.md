@@ -1420,10 +1420,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   key, keys `streak-7|14|30|60` and `grade-<tier>`, never a Mastery tier, at most one grade prize in 30 days): 7 and 14 days a
   free transcription, 30 and 60 days 7 days of Pro, a finished grade a transcription. A streak prize is due at or above its day, so
   a singer already past one collects every passed one on the next take (no backfill job). Collected only by a verified, active,
-  non-admin account whose phones, browsers and inbox no other account holding the key shares (`ReferralChecks.SharesADeviceAsync`,
-  `CanonicalEmail`, `DisposableEmailDomains`); an unverified email waits, a shared device or inbox never, and no reason is shown.
+  non-admin account with no phone or browser any other account ever used (`ReferralChecks.SharesADeviceAsync`, prize or not) and
+  no other account holding the key on its `CanonicalEmail`, not a throwaway inbox (`DisposableEmailDomains`); an unverified email waits, a shared device or inbox never, and no reason is shown.
   Transcriptions are counted into `TrialUsage.CountBoughtAsync` (never refunded), Pro days go through
-  `ReferralRewards.GrantProDaysAsync`; no ledger or payment row; a unique-key violation or a `Subscription` conflict never fails
+  `ReferralRewards.GrantProDaysAsync` (a lifetime account gets no days, Google Play keeps them as gift days); no revoke action, only Suspend; no ledger or payment row; a unique-key violation or a `Subscription` conflict never fails
   the take (the prize comes on a later one). The reward carries `prizes`/`prizeWaiting`, progress a `prizes` track; reminders name
   a prize 1 or 2 days away (`PracticeReminderCopy.WithPrize`); the console's Practice page shows Prizes. The lesson (phone and web
   Practice hub): one hero, then three-drill lessons (`lib/practiceLesson` ↔ `assets/practice-lesson.js`, same tests; `lessonAfter`
