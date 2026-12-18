@@ -177,8 +177,10 @@ public class AdminRouteHardeningTests
         h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
         h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(
             admin.Id, "https://fcm.googleapis.com/fcm/send/abc", "p256dh", "auth", null, Now.AddDays(-1), WebPushSubscription.ConsoleAudience));
-        h.Db.UserActivities.Add(UserActivity.Record(admin.Id, UserActivity.SignIn, "method=password", "web", Now.AddSeconds(-20)));
-        h.Db.UserActivities.Add(UserActivity.Record(customer.Id, UserActivity.SignIn, "method=password", "web", Now.AddSeconds(-20)));
+        var session = AdminSession.Start(Guid.NewGuid(), admin.Id, null, "password", "web", "Web · Chrome on Windows", "102.89.34.17", "key", Now.AddSeconds(-20),
+            "Chrome 131 on Windows 11");
+        session.SetPlace("Ikeja", "Lagos", "Nigeria", "MTN NIGERIA", Now.AddSeconds(-19));
+        h.Db.AdminSessions.Add(session);
         h.Db.AdminTrustedBrowsers.Add(AdminTrustedBrowser.Create(admin.Id, "hash", "Chrome on Windows", Now.AddSeconds(-15)));
         h.Db.Passkeys.Add(Passkey.Register(admin.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now.AddSeconds(-10)));
         await h.Db.SaveChangesAsync();
@@ -186,15 +188,17 @@ public class AdminRouteHardeningTests
         for (var i = 0; i < 12; i++)
             probes.Record("203.0.113.9", Now.AddSeconds(-30));
         var handler = new SendAdminSecurityAlertsCommandHandler(
-            h.Db, h.WebPush, h.Push, probes, h.Clock, NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance);
+            h.Db, h.WebPush, h.Push, probes, h.Clock, NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance,
+            places: new AdminAlertPlaces(new NoteFusion.Tests.Support.FixedGeoPlaceLookup(), new AdminPlaceCache(), h.Clock));
 
         var run = (await handler.Handle(new SendAdminSecurityAlertsCommand(Now.AddSeconds(-30), Now), default)).Value;
 
         Assert.Equal(new AdminSecurityRun(1, 1, 1, 1), run);
         var titles = h.WebPush.SentToConsole.Select(s => s.Notification.Title).ToList();
         Assert.Equal(["Admin sign-in", "New browser remembered", "Passkey added", "Admin routes are being probed"], titles);
-        Assert.Equal("Francis signed in on the web with the password. Not you? Change the password.",
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, Chrome 131 on Windows 11.",
             h.WebPush.SentToConsole[0].Notification.Body);
+        Assert.DoesNotContain(h.WebPush.SentToConsole, s => s.Notification.Body.Contains("102.89.34.17"));
         Assert.Equal(4, h.Push.DeviceSends.Count);
         Assert.All(h.Push.DeviceSends, s => Assert.Equal(["ExponentPushToken[admin]"], s.Tokens));
         // The address is for the log, never a lock screen.

@@ -41,6 +41,8 @@ public static class DependencyInjection
         services.AddSingleton<Analytics.Seo.SeoSearchCache>();
         services.AddSingleton<Admin.Security.BlockedAddresses>();
         services.AddSingleton<Admin.Security.EndedAdminSessions>();
+        services.AddSingleton<Admin.Security.AdminPlaceCache>();
+        services.AddScoped<Admin.Security.AdminAlertPlaces>();
         services.AddScoped<Admin.Security.AdminSecurityNotices>();
         services.AddScoped<Admin.Security.AdminLockdown>();
         services.AddScoped<Blog.Publishing.BlogSitePublisher>();

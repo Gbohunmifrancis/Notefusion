@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Api.Auth;
 using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Auth.Services;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Outreach;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -37,15 +38,22 @@ public class AdminSignInSecurityTests
             H.Db.Users.AddRange(Admin, Other);
             H.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(
                 Other.Id, "https://fcm.googleapis.com/fcm/send/other", "p256dh", "auth", null, Now.AddDays(-1), WebPushSubscription.ConsoleAudience));
+            Geo.Places[Office] = new GeoPlace("Ikeja", "Lagos", "Nigeria", "MTN NIGERIA");
             H.Db.SaveChanges();
         }
 
-        public AdminSecurityNotices Notices => new(H.Db, H.Email, H.WebPush, H.Push, new OutreachSettings());
+        public FixedGeoPlaceLookup Geo { get; } = new();
+        public AdminAlertPlaces Places => new(Geo, new AdminPlaceCache(), H.Clock);
+        public AdminSecurityNotices Notices => new(H.Db, H.Email, H.WebPush, H.Push, new OutreachSettings(), Places);
 
         public void SignIn(string address, string device = "Web · Chrome on Windows", User? who = null, DateTime? at = null)
         {
             H.Clock.UtcNow = at ?? H.Clock.UtcNow;
-            AdminSignInRecorder.Record(H.Db, who ?? Admin, "passkey", "web", new StubClientApp("web", device), new StubClientIpAddress(address), H.Clock.UtcNow);
+            var user = who ?? Admin;
+            var signIn = AdminSignInRecorder.Record(H.Db, user, "passkey", "web", new StubClientApp("web", device), new StubClientIpAddress(address), H.Clock.UtcNow);
+            if (signIn is not null)
+                H.Db.AdminSessions.Add(AdminSession.Start(Guid.NewGuid(), user.Id, signIn.Id, "passkey", "web", device, address, "k" + address, H.Clock.UtcNow,
+                    "Chrome <b>131</b> on Windows 11"));
             H.Db.SaveChanges();
         }
 
@@ -105,7 +113,10 @@ public class AdminSignInSecurityTests
         Assert.StartsWith("https://api.notefusion.studio/api/security/sign-ins/", mine.CtaUrl);
         var theirs = Assert.Single(w.H.Email.CustomEmails, e => e.To.Email == w.Other.Email);
         Assert.Null(theirs.CtaUrl);   // only the account's admin can answer
-        Assert.DoesNotContain(Office, mine.BodyHtml);
+        Assert.Contains(Office, mine.BodyHtml);
+        Assert.Contains("Ikeja, Lagos, Nigeria", mine.BodyHtml);
+        Assert.Contains("MTN NIGERIA", mine.BodyHtml);
+        Assert.Contains("Chrome &lt;b&gt;131&lt;/b&gt; on Windows 11", mine.BodyHtml);
 
         Assert.Equal(AdminSignInStatus.Confirmed, (await w.Answer(w.LinkToken("/sign-ins/"), mine: true)).Value);
         Assert.False((await w.Answer(w.LinkToken("/sign-ins/"), mine: true)).IsSuccess);   // single use

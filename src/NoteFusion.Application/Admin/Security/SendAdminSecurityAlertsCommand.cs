@@ -43,10 +43,12 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     private readonly ILogger<SendAdminSecurityAlertsCommandHandler> _logger;
     private readonly AdminSecurityNotices? _notices;
     private readonly ISecureTokenGenerator? _tokens;
+    private readonly AdminAlertPlaces? _places;
 
     public SendAdminSecurityAlertsCommandHandler(
         IApplicationDbContext db, IWebPushSender webPush, IPushSender push, AdminProbeLog probes, IDateTimeProvider clock,
-        ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null)
+        ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null,
+        AdminAlertPlaces? places = null)
     {
         _db = db;
         _webPush = webPush;
@@ -56,6 +58,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         _logger = logger;
         _notices = notices;
         _tokens = tokens;
+        _places = places;
     }
 
     public async Task<Result<AdminSecurityRun>> Handle(SendAdminSecurityAlertsCommand request, CancellationToken ct)
@@ -63,13 +66,22 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         var (after, until) = (request.AfterUtc, request.UntilUtc);
         var admins = _db.Users.Where(u => u.Role == UserRole.Admin);
 
-        var signIns = await (
-                from a in _db.UserActivities.AsNoTracking()
+        var signInRows = await (
+                from a in _db.AdminSessions
                 join u in admins on a.UserId equals u.Id
-                where a.Name == UserActivity.SignIn && a.OccurredAtUtc > after && a.OccurredAtUtc <= until
-                orderby a.OccurredAtUtc
-                select new { u.FullName, a.Detail, a.Client })
+                where a.StartedAtUtc > after && a.StartedAtUtc <= until
+                orderby a.StartedAtUtc
+                select new { Session = a, u.FullName })
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
+        var signIns = new List<WebPushNotification>();
+        foreach (var row in signInRows)
+        {
+            var s = row.Session;
+            var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForSessionAsync(s, ct));
+            signIns.Add(AdminSecurityAlertCopy.SignIn(row.FullName, s.Method, s.Client, place, s.DeviceDetail ?? s.Device));
+        }
+        if (signInRows.Count > 0)
+            await _db.SaveChangesAsync(ct);
         var browsers = await (
                 from b in _db.AdminTrustedBrowsers.AsNoTracking()
                 join u in admins on b.UserId equals u.Id
@@ -97,7 +109,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         await EmailAsync(probes, lockouts, ct);
 
         var alerts = new List<WebPushNotification>();
-        alerts.AddRange(signIns.Select(s => AdminSecurityAlertCopy.SignIn(s.FullName, s.Detail, s.Client)));
+        alerts.AddRange(signIns);
         alerts.AddRange(browsers.Select(b => AdminSecurityAlertCopy.BrowserRemembered(b.FullName, b.Label)));
         alerts.AddRange(passkeys.Select(p => AdminSecurityAlertCopy.PasskeyAdded(p.FullName, p.Name)));
         alerts.AddRange(lockouts.Select(AdminSecurityAlertCopy.LockedOut));
@@ -188,19 +200,31 @@ public static class AdminSecurityAlertCopy
     private const string Url = "/settings";
     private const string Kind = "security";
 
-    /// <param name="detail">The sign-in's activity detail, <c>method=password</c>.</param>
+    /// <param name="method">The sign-in's method, with or without the activity detail's <c>method=</c> prefix.</param>
     /// <param name="client">"phone", "web" or null (<see cref="UserActivity.Client"/>).</param>
-    public static WebPushNotification SignIn(string? fullName, string? detail, string? client)
+    /// <param name="place">Where it was ("Ikeja, Nigeria"), never an address.</param>
+    /// <param name="device">The device line ("Chrome 131 on Windows 11").</param>
+    public static WebPushNotification SignIn(string? fullName, string? method, string? client, string? place = null, string? device = null)
     {
-        var how = detail switch
+        var how = (method?.StartsWith("method=", StringComparison.Ordinal) == true ? method["method=".Length..] : method) switch
         {
-            "method=passkey" => "with a passkey",
-            "method=google" => "with Google",
-            "method=email_code" => "with an emailed code",
-            _ => "with the password",
+            "passkey" => "a passkey",
+            "google" => "Google",
+            "email_code" => "an emailed code",
+            _ => "the password",
         };
-        var where = client == "phone" ? "on the phone app" : "on the web";
-        return New("Admin sign-in", $"{First(fullName)} signed in {where} {how}. Not you? Change the password.", "nf-security-signin");
+        place = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
+        device = string.IsNullOrWhiteSpace(device) ? null : device.Trim();
+        if (place is null && device is null)
+        {
+            var where = client == "phone" ? "on the phone app" : "on the web";
+            return New("Admin sign-in", $"{First(fullName)} signed in {where} with {how}. Not you? Change the password.", "nf-security-signin");
+        }
+        var body = $"{First(fullName)} signed in with {how}" + (place is null ? "" : $" from {place}") + (device is null ? "" : $", {device}") + ".";
+        const string Ask = " Not you? Change the password.";
+        if (body.Length + Ask.Length <= BodyMax)
+            body += Ask;
+        return New("Admin sign-in", body, "nf-security-signin");
     }
 
     public static WebPushNotification BrowserRemembered(string? fullName, string? label)

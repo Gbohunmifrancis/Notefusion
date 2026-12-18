@@ -378,9 +378,12 @@ public sealed class AdminSecurityNotices
     private readonly IWebPushSender _webPush;
     private readonly IPushSender _push;
     private readonly OutreachSettings _links;
+    private readonly AdminAlertPlaces? _places;
 
-    public AdminSecurityNotices(IApplicationDbContext db, IEmailSender email, IWebPushSender webPush, IPushSender push, OutreachSettings links)
+    public AdminSecurityNotices(IApplicationDbContext db, IEmailSender email, IWebPushSender webPush, IPushSender push, OutreachSettings links,
+        AdminAlertPlaces? places = null)
     {
+        _places = places;
         _db = db;
         _email = email;
         _webPush = webPush;
@@ -398,7 +401,19 @@ public sealed class AdminSecurityNotices
     /// <summary>A sign-in from a device or network the admin has not used: theirs to answer, everyone told.</summary>
     public async Task NewDeviceAsync(User owner, AdminSignIn signIn, string token, CancellationToken ct)
     {
-        var facts = $"<p><strong>{Enc(signIn.Device)}</strong>, signed in with {Enc(MethodWords(signIn.Method))}, {Enc(When(signIn.AtUtc))}.</p>";
+        var session = await _db.AdminSessions.FirstOrDefaultAsync(s => s.SignInId == signIn.Id, ct);
+        var rows = new List<string> { $"<p>Device: <strong>{Enc(session?.DeviceDetail ?? session?.Device ?? signIn.Device)}</strong></p>" };
+        if (!string.IsNullOrWhiteSpace(session?.IpAddress))
+            rows.Add($"<p>Address: <strong>{Enc(session.IpAddress)}</strong></p>");
+        if (session is not null && _places is not null)
+        {
+            var place = AdminAlertPlaces.Long(await _places.ForSessionAsync(session, ct));
+            if (place is not null)
+                rows.Add($"<p>Place: <strong>{Enc(place)}</strong></p>");
+            await _db.SaveChangesAsync(ct);
+        }
+        rows.Add($"<p>Signed in with {Enc(MethodWords(signIn.Method))}, {Enc(When(signIn.AtUtc))}.</p>");
+        var facts = string.Concat(rows);
         foreach (var admin in await AdminsAsync(ct))
         {
             var mine = admin.Id == owner.Id;
