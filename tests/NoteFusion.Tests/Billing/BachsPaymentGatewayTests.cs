@@ -187,6 +187,27 @@ public class BachsPaymentGatewayTests
     }
 
     [Fact]
+    public async Task A_one_off_can_be_restricted_to_one_method_and_a_recurring_one_still_offers_the_card_alone()
+    {
+        var handler = StubHttpMessageHandler.Returning(HttpStatusCode.Created, CreatedResponse());
+        var result = await Gateway(handler).InitiateAsync(
+            Initiation() with { Recurring = false, Currency = "NGN", PaymentMethodTypes = ["NGN_OPAY"] }, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        using (var body = JsonDocument.Parse(Assert.Single(handler.Requests).Body!))
+        {
+            var types = body.RootElement.GetProperty("payment_method_types");
+            Assert.Equal(1, types.GetArrayLength());
+            Assert.Equal("NGN_OPAY", types[0].GetString());
+            Assert.Equal("NGN", body.RootElement.GetProperty("pricing").GetProperty("currency").GetString());
+        }
+
+        var recurring = StubHttpMessageHandler.Returning(HttpStatusCode.Created, CreatedResponse());
+        await Gateway(recurring).InitiateAsync(Initiation() with { PaymentMethodTypes = ["NGN_OPAY"] }, CancellationToken.None);
+        using var recurringBody = JsonDocument.Parse(Assert.Single(recurring.Requests).Body!);
+        Assert.Equal("USD_CARD", recurringBody.RootElement.GetProperty("payment_method_types")[0].GetString());
+    }
+
+    [Fact]
     public async Task A_one_off_needs_no_catalog_product()
     {
         // A lifetime plan has no Bachs product and never will: a product exists to carry a billing_cycle.

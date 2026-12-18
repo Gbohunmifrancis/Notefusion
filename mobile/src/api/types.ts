@@ -1428,6 +1428,8 @@ export interface Plan {
   songsPerMonth?: number | null;
   /** "Renew automatically" may be ticked at this plan's website checkout (standard dollar Pro and choir). */
   autoRenew?: boolean;
+  /** "Pay with OPay" is offered for this plan on the website (a naira one-off through Bachs); the phone never shows it. */
+  payWithOpay?: boolean;
   /** Song credits a song purchase buys (pay per song): 1 for the one song, 5 for the pack; 1 elsewhere, absent from an older API. */
   songs?: number;
 }

@@ -79,7 +79,7 @@ public sealed class BillingController : ApiControllerBase
     [HttpPost("checkout")]
     [EnableRateLimiting(AuthRateLimiting.Billing)]
     public async Task<IActionResult> Checkout(CheckoutBody body, CancellationToken ct)
-        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey, body.AutoRenew, body.UnlockJobId), ct));
+        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey, body.AutoRenew, body.UnlockJobId, body.PayWith), ct));
 
     /// <summary>
     /// The https landing page hosted checkout returns the browser to, whose only job is to hand off to
@@ -170,7 +170,8 @@ public sealed class BillingController : ApiControllerBase
     /// purchase bought from a locked take) opens that take with one of its credits as the payment lands.
     /// </summary>
     public sealed record CheckoutBody(
-        Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null);
+        Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null,
+        string? PayWith = null);
 
     /// <summary>
     /// Body for a checkout's exit: seconds the payment page was open by the client's clock, and the one-tap reason

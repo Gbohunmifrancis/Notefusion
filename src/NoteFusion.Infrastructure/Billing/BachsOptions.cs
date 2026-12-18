@@ -53,6 +53,12 @@ public sealed class BachsOptions
     public bool AutoRenew { get; init; }
 
     /// <summary>
+    /// Offers "Pay with OPay" on the website's naira plans (<c>Bachs__OPay</c>, off unless set): a one-off Bachs checkout in naira
+    /// restricted to the <c>NGN_OPAY</c> method. Takes effect only while Bachs itself is configured.
+    /// </summary>
+    public bool OPay { get; init; }
+
+    /// <summary>
     /// How far a webhook's signed timestamp may be from our clock, in seconds. Bounds replay of a
     /// captured (validly signed) delivery; 300s matches Bachs' documented default and leaves room for
     /// ordinary clock skew.

@@ -36,6 +36,7 @@ Bachs__ProductMap__pro_yearly          BACHS__PRODUCTMAP__PRO_YEARLY
 Bachs__ProductMap__choir_monthly_usd   BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD
 Bachs__ProductMap__choir_yearly_usd    BACHS__PRODUCTMAP__CHOIR_YEARLY_USD
 Bachs__AutoRenew                       BACHS_AUTO_RENEW
+Bachs__OPay                            BACHS_OPAY
 Paystack__AutoRenew                    PAYSTACK_AUTO_RENEW
 Paystack__SecretKey                    PAYSTACK__SECRETKEY
 Paystack__BaseUrl                      PAYSTACK__BASEURL

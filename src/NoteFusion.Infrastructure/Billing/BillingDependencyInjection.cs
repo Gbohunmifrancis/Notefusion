@@ -76,6 +76,8 @@ public static class BillingDependencyInjection
         // credential (not the API key) and its plans map to catalog product ids. See BachsOptions.
         var bachs = configuration.GetSection("Bachs").Get<BachsOptions>() ?? new BachsOptions();
 
+        services.AddSingleton(new BachsOpaySettings { On = bachs.IsConfigured && bachs.OPay });
+
         if (bachs.IsConfigured)
         {
             services.AddSingleton(bachs);
