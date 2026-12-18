@@ -1361,8 +1361,8 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=25", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1", "/assets/practice-lesson.js?v=1"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=34"]);
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=25", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1", "/assets/practice-lesson.js?v=2"]
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=35"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -3235,7 +3235,7 @@
     var f = window.NfFreeWeek.free(sub);
     return { label: f.month ? "Free take this month" : "Free this week", left: f.left, total: f.total, unit: "left", back: f.back, month: !!f.month };
   }
-  /** The free meter's second line: when they come back, and any bought songs beside them. */
+  /** The free meter's second line: when they come back, and any extra songs (bought or earned in Practice) beside them. */
   function freeNote(u) {
     if (u.trial) return "Everything Pro has, songs included · then " + window.NfFreeWeek.free(sub).total + " free a week";
     // Pay per song: the month's free take, then the songs held to unlock.
@@ -3244,7 +3244,7 @@
       return (window.NfSongAccess ? window.NfSongAccess.freeTakeLine(sub) || "" : "") + (credits > 0 ? " · " + credits + " song" + (credits === 1 ? "" : "s") + " to unlock" : "");
     }
     var bought = boughtLeft();
-    return "Resets " + u.back + (bought > 0 ? " · " + bought + " bought song" + (bought === 1 ? "" : "s") + " left" : "");
+    return "Resets " + u.back + (bought > 0 ? " · " + bought + " extra song" + (bought === 1 ? "" : "s") + " left" : "");
   }
   /** Pro's songs come back on the first of the month (UTC, as the API counts them): "1 Nov". */
   function resetDate() { var now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)); }
@@ -3523,7 +3523,7 @@
     // Pay per song: every take is read whole; what shows is the free part or nothing until it is unlocked.
     if (payPerSong()) return "up to " + fmt(maxSeconds) + (sub.freeTakeAvailable ? " — this month's free take shows its first 30 seconds" : " — its sheet opens with Unlock this song");
     if (!isPro() && maxSeconds > 60 && trialLeft() > 0) return "up to " + fmt(maxSeconds) + " — one of your trial songs";
-    if (!isPro() && maxSeconds > 60 && boughtLeft() > 0) return "up to " + fmt(maxSeconds) + " — uses the song you bought";
+    if (!isPro() && maxSeconds > 60 && boughtLeft() > 0) return "up to " + fmt(maxSeconds) + " — uses one of your extra songs";
     return isPro() || maxSeconds > 60 ? "up to " + fmt(maxSeconds) + " on Pro" : "up to " + fmt(maxSeconds) + " on a free account — Pro gets six minutes";
   }
   function lookupLink(now) {
@@ -3777,7 +3777,7 @@
     }
     if (link) {
       var bought = boughtLeft();
-      if (bought > 0) return { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "A bought song transcribes up to six minutes of a linked song and never expires. It's used only when the song finishes: one that fails costs nothing" + kept };
+      if (bought > 0) return { text: "Uses 1 extra song \u00b7 " + bought + " left", why: "An extra song, bought or earned in Practice, transcribes up to six minutes of a linked song and never expires. It's used only when the song finishes: one that fails costs nothing" + kept };
       return sub.songCreditsRemaining > 0
         ? { text: "Free 1-minute preview", why: "A free account can try one song link: a preview of one minute of the song. It's used only when the preview finishes, so a link that fails costs nothing. Pro transcribes whole songs." }
         : { text: "Free preview used", out: true, why: "Your one free song-link preview has been used. Pro, or one bought song, transcribes whole songs; hums and recordings use your free transcriptions each week." };
@@ -3787,11 +3787,11 @@
     if (separatedKind(kind)) {
       // A recording with instruments has its voice isolated first: a song, which the free weekly ones do not cover.
       return bought > 0
-        ? { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "A recording with instruments has its voice isolated first, so it's a song: a bought song or Pro pays for it. A bought song never expires and is used only when it finishes: one that fails costs nothing" + kept }
+        ? { text: "Uses 1 extra song \u00b7 " + bought + " left", why: "A recording with instruments has its voice isolated first, so it's a song: an extra song or Pro pays for it. An extra song never expires and is used only when it finishes: one that fails costs nothing" + kept }
         : { text: "Songs need Pro or a bought song", out: true, why: "A recording with instruments has its voice isolated first, so it's a song: that takes Pro or a bought song. " + weekly + " Choose \u201cJust a voice\u201d (or untick \u201cInstruments are playing too\u201d) to use one of those." };
     }
     if (u.left > 0) return { text: "Uses 1 free \u00b7 " + u.left + " of " + u.total + " left this week", why: weekly + " One is used only when a transcription finishes: one that fails costs nothing" + kept };
-    if (bought > 0) return { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "This week's free transcriptions are used, so this one uses a song you bought, which never expires. " + weekly };
+    if (bought > 0) return { text: "Uses 1 extra song \u00b7 " + bought + " left", why: "This week's free transcriptions are used, so this one uses one of your extra songs, which never expire. " + weekly };
     return { text: "No free ones left until " + u.back, out: true, why: "You've used this week's " + u.total + " free transcriptions. " + weekly + " Go Pro for unlimited, or buy just this one." };
   }
   function renderStudioCredits() {

@@ -175,6 +175,7 @@
     ctx.request("/api/practice/games/grade", { method: "POST", body: { dealId: g.deal.dealId, answers: g.answers.slice(), seconds: seconds } }).then(function (grade) {
       if (my !== gen) return;
       g.grade = grade;
+      if (ctx.prizes) ctx.prizes(grade.reward && grade.reward.prizes);
       var gained = grade.counted && grade.reward ? grade.reward.xpGained : 0;
       g.xp += gained;
       var nextLevel = grade.nextLevel || was;
