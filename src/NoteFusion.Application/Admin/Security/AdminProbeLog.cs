@@ -3,7 +3,7 @@ using NoteFusion.Application.Common;
 namespace NoteFusion.Application.Admin.Security;
 
 /// <summary>Refused admin requests from one address that reached <see cref="AdminProbeLog.Threshold"/>.</summary>
-public sealed record AdminProbe(string Address, int Requests);
+public sealed record AdminProbe(string Address, int Requests, string? LastDevice = null, IReadOnlyList<string>? Paths = null);
 
 /// <summary>
 /// Counts the admin requests that were turned away (answered 404: no token, a forged one, an account that is not an
@@ -20,11 +20,15 @@ public sealed class AdminProbeLog
     /// <summary>The most addresses remembered at once; past it, new ones are not counted until the window clears some.</summary>
     public const int MaxAddresses = 5000;
 
+    /// <summary>The most distinct paths kept for one address.</summary>
+    public const int MaxPaths = 5;
+
     private readonly object _gate = new();
     private readonly Dictionary<string, Queue<DateTime>> _refused = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string? Device, List<string> Paths)> _seen = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _told = new(StringComparer.Ordinal);
 
-    public void Record(string? address, DateTime utcNow)
+    public void Record(string? address, DateTime utcNow, string? device = null, string? path = null)
     {
         var key = Subscriber(address);
         lock (_gate)
@@ -36,6 +40,13 @@ public sealed class AdminProbeLog
                 _refused[key] = times = new Queue<DateTime>();
             }
             times.Enqueue(utcNow);
+            if (!_seen.TryGetValue(key, out var seen))
+                _seen[key] = seen = (null, []);
+            if (!string.IsNullOrWhiteSpace(device))
+                _seen[key] = seen = (AdminDevice.Clean(device, 200), seen.Paths);
+            var bare = path is null ? null : AdminDevice.Clean(path.Split('?')[0], 100);
+            if (bare is not null && seen.Paths.Count < MaxPaths && !seen.Paths.Contains(bare))
+                seen.Paths.Add(bare);
             while (times.Count > Threshold * 50)
                 times.Dequeue();
         }
@@ -59,12 +70,14 @@ public sealed class AdminProbeLog
                 if (times.Count == 0)
                 {
                     _refused.Remove(key);
+                    _seen.Remove(key);
                     continue;
                 }
                 if (times.Count >= Threshold && !_told.ContainsKey(key))
                 {
                     _told[key] = utcNow;
-                    due.Add(new AdminProbe(key, times.Count));
+                    _seen.TryGetValue(key, out var seen);
+                    due.Add(new AdminProbe(key, times.Count, seen.Device, seen.Paths?.ToList()));
                 }
             }
         }

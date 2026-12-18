@@ -117,7 +117,10 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         {
             // The addresses go to the log, not to a lock screen.
             _logger.LogWarning("Admin routes probed: {Probes}.", string.Join(", ", probes.Select(p => $"{p.Requests} refused from {p.Address}")));
-            alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count));
+            var place = probes.Count == 1 && _places is not null
+                ? AdminAlertPlaces.Short(await _places.ForAddressAsync(probes[0].Address, ct))
+                : null;
+            alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count, place));
         }
         if (alerts.Count == 0)
             return AdminSecurityRun.Nothing with { Asked = asked };
@@ -184,7 +187,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             _db.BlockedAddresses.Add(BlockedAddress.Propose(key,
                 $"{probe.Requests} refused admin requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes", AdminSecurityLinks.Hash(token), now));
             await _db.SaveChangesAsync(ct);
-            await _notices.ProbedAsync(probe.Requests, token, ct);
+            await _notices.ProbedAsync(probe, _places is null ? null : await _places.ForAddressAsync(probe.Address, ct), token, ct);
         }
         foreach (var name in lockouts)
             await _notices.LockedOutAsync(name, ct);
@@ -242,9 +245,9 @@ public static class AdminSecurityAlertCopy
             $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. Was it you?",
             "nf-security-lockout");
 
-    public static WebPushNotification Probed(int requests, int addresses)
+    public static WebPushNotification Probed(int requests, int addresses, string? place = null)
         => New("Admin routes are being probed",
-            $"{requests} refused requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes from {(addresses == 1 ? "one address" : $"{addresses} addresses")}. Nothing got in.",
+            $"{requests} refused requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes from {(addresses == 1 ? place ?? "one address" : $"{addresses} addresses")}. Nothing got in.",
             "nf-security-probe");
 
     private static WebPushNotification New(string title, string body, string tag)

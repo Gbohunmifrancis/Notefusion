@@ -59,7 +59,7 @@ public class AdminSignInSecurityTests
 
         public Task<AdminSecurityRun> Alert()
             => new SendAdminSecurityAlertsCommandHandler(H.Db, H.WebPush, H.Push, Probes, H.Clock,
-                    NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance, Notices, H.Tokens)
+                    NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance, Notices, H.Tokens, Places)
                 .Handle(new SendAdminSecurityAlertsCommand(H.Clock.UtcNow.AddSeconds(-30), H.Clock.UtcNow), default)
                 .ContinueWith(t => t.Result.Value);
 
@@ -181,6 +181,25 @@ public class AdminSignInSecurityTests
     }
 
     [Fact]
+    public async Task The_probe_email_encodes_the_paths_and_device()
+    {
+        using var w = new World();
+        for (var i = 0; i < 12; i++)
+            w.Probes.Record(Elsewhere, Now.AddSeconds(-20), "curl/8.4.0", "/api/admin/<script>");
+        await w.Alert();
+
+        var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
+        Assert.Equal(2, mail.Count);
+        Assert.All(mail, e =>
+        {
+            Assert.Contains(Elsewhere, e.BodyHtml);
+            Assert.Contains("curl/8.4.0", e.BodyHtml);
+            Assert.Contains("/api/admin/&lt;script&gt;", e.BodyHtml);
+            Assert.DoesNotContain("<script>", e.BodyHtml);
+        });
+    }
+
+    [Fact]
     public async Task An_address_probing_the_admin_routes_is_emailed_with_a_block_the_admins_can_start()
     {
         using var w = new World();
@@ -190,7 +209,7 @@ public class AdminSignInSecurityTests
 
         var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
         Assert.Equal(2, mail.Count);   // every admin
-        Assert.All(mail, e => Assert.DoesNotContain(Elsewhere, e.BodyHtml));
+        Assert.All(mail, e => Assert.Contains(Elsewhere, e.BodyHtml));
         var key = AdminNetworkKeys.AddressKey(Elsewhere);
         Assert.False(await w.Blocked.IsBlockedAsync(w.H.Db, key, Now, default));   // proposed, not yet blocked
 

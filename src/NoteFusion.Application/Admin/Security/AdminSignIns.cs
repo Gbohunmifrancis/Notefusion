@@ -431,14 +431,22 @@ public sealed class AdminSecurityNotices
     }
 
     /// <summary>An address probing the admin routes, with a link to block it.</summary>
-    public async Task ProbedAsync(int requests, string token, CancellationToken ct)
+    public async Task ProbedAsync(AdminProbe probe, GeoPlace? place, string token, CancellationToken ct)
     {
+        var rows = new List<string> { $"<p>Address: <strong>{Enc(probe.Address)}</strong></p>" };
+        if (AdminAlertPlaces.Long(place) is { } where)
+            rows.Add($"<p>Place: <strong>{Enc(where)}</strong></p>");
+        if (!string.IsNullOrWhiteSpace(probe.LastDevice))
+            rows.Add($"<p>Device: <strong>{Enc(probe.LastDevice)}</strong></p>");
+        if (probe.Paths is { Count: > 0 })
+            rows.Add("<p>Tried:</p><ul>" + string.Concat(probe.Paths.Select(p => $"<li>{Enc(p)}</li>")) + "</ul>");
+        var facts = string.Concat(rows);
         foreach (var admin in await AdminsAsync(ct))
             await _email.SendAdminSecurityAsync(
                 new EmailRecipient(admin.Email, admin.FullName),
                 "Someone is trying the NoteFusion admin routes",
                 "Admin routes are being probed",
-                $"<p>{requests} requests to admin routes were turned away in {(int)AdminProbeLog.Window.TotalMinutes} minutes from one address. Nothing got in: no admin account was used.</p><p>You can keep that address away from the admin routes and every admin account for 30 days.</p>",
+                $"<p>{probe.Requests} requests to admin routes were turned away in {(int)AdminProbeLog.Window.TotalMinutes} minutes from one address. Nothing got in: no admin account was used.</p>{facts}<p>You can keep that address away from the admin routes and every admin account for 30 days.</p>",
                 "Review and block",
                 AdminSecurityLinks.Block(_links.ApiBaseUrl, token),
                 ct);

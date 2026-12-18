@@ -211,6 +211,41 @@ public class AdminRouteHardeningTests
     }
 
     [Fact]
+    public void The_probe_log_keeps_the_last_device_and_five_paths()
+    {
+        var log = new AdminProbeLog();
+        foreach (var path in new[] { "/api/admin/users", "/api/admin/users", "/api/admin/users", "/api/admin/users", "/api/admin/a",
+                     "/api/admin/b", "/api/admin/c", "/api/admin/d", "/api/admin/e", "/api/admin/users?x=1" })
+            log.Record("185.220.101.4", Now, "curl/8.4.0", path);
+        log.Record("185.220.101.4", Now, "curl/8.4.0", null);
+        var probe = Assert.Single(log.Drain(Now));
+        Assert.Equal(11, probe.Requests);
+        Assert.Equal("curl/8.4.0", probe.LastDevice);
+        Assert.Equal(new[] { "/api/admin/users", "/api/admin/a", "/api/admin/b", "/api/admin/c", "/api/admin/d" }, probe.Paths);
+    }
+
+    [Fact]
+    public async Task The_probe_middleware_records_the_device_from_the_user_agent()
+    {
+        var probes = new AdminProbeLog();
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/api/admin/users";
+        http.Request.Headers.UserAgent = "curl/8.4.0";
+        await new AdminProbeMiddleware(c => { c.Response.StatusCode = 404; return Task.CompletedTask; })
+            .InvokeAsync(http, probes, new StubClientIpAddress { Current = "203.0.113.9" }, new FixedClock(Now));
+        for (var i = 0; i < AdminProbeLog.Threshold - 1; i++)
+            probes.Record("203.0.113.9", Now);
+        Assert.Equal("curl/8.4.0", Assert.Single(probes.Drain(Now)).LastDevice);
+    }
+
+    [Fact]
+    public void The_probe_push_names_the_place_only_for_one_address()
+    {
+        Assert.Equal("12 refused requests in 10 minutes from Ikeja, Nigeria. Nothing got in.", AdminSecurityAlertCopy.Probed(12, 1, "Ikeja, Nigeria").Body);
+        Assert.Equal("12 refused requests in 10 minutes from 3 addresses. Nothing got in.", AdminSecurityAlertCopy.Probed(12, 3, null).Body);
+    }
+
+    [Fact]
     public void Every_security_alert_fits_a_lock_screen()
     {
         var all = new[]
