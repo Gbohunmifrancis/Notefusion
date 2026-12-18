@@ -8,7 +8,7 @@
  * Reduce Motion: it is simply there.
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
@@ -59,16 +59,22 @@ export function LessonBar({
   const styles = useThemedStyles(makeStyles);
   const reduceMotion = useReducedMotion();
   const rise = useSharedValue(reduceMotion ? 1 : 0);
+  /** Taps wait for the bar to have risen: while the marks land it is invisible and must not take a Continue. */
+  const [risen, setRisen] = useState(reduceMotion);
   const key = grade?.sessionId ?? (error ? `error:${error}` : "none");
 
   useEffect(() => {
     if (reduceMotion) {
       rise.value = 1;
+      setRisen(true);
       return;
     }
     rise.value = 0;
+    setRisen(false);
     const wait = grade ? Math.max(0, landsAt - Date.now()) : 0;
     rise.value = withDelay(wait, withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
+    const t = setTimeout(() => setRisen(true), wait + 280);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, reduceMotion]);
 
@@ -85,7 +91,12 @@ export function LessonBar({
     : "";
 
   return (
-    <Animated.View style={[styles.bar, { bottom }, style]} onLayout={onLayout} accessibilityLiveRegion="polite">
+    <Animated.View
+      style={[styles.bar, { bottom }, style]}
+      pointerEvents={risen ? "auto" : "none"}
+      onLayout={onLayout}
+      accessibilityLiveRegion="polite"
+    >
       {grade ? (
         <View style={styles.top} accessible accessibilityLabel={spoken}>
           <Text style={[styles.result, playful && styles.stars]}>{result}</Text>

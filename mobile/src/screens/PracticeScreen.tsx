@@ -744,9 +744,13 @@ export function PracticeScreen() {
   async function onBar() {
     if (busy || startingRef.current || !lesson) return;
     if (!grade) {
-      // The take was not marked (or not begun): send the kept one again, else sing the drill again.
+      // The take was not marked (or not begun): send the kept one again; with the next drill not read yet, read it and
+      // sing what comes; else sing the drill again.
       if (resendable) sendAgain();
-      else void sing("main", { tune: true });
+      else if (nextFailed) {
+        const d = await goNext();
+        if (d) void sing("main", { drill: d, tune: true });
+      } else void sing("main", { tune: true });
       return;
     }
     if (after === "summary" || after === "outOfHearts") {
