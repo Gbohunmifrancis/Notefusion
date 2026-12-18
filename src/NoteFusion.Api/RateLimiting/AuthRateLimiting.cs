@@ -3,6 +3,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Common;
+using NoteFusion.Infrastructure.Geo;
 
 namespace NoteFusion.Api.RateLimiting;
 
@@ -178,7 +179,7 @@ public static class AuthRateLimiting
     internal static RateLimitPartition<string> SlidingWindow(
         HttpContext context, RateLimitSettings settings, int permits, int windowSeconds)
         => RateLimitPartition.GetSlidingWindowLimiter(
-            PartitionKey(context, settings.TrustedProxyHops),
+            PartitionKey(context, settings.TrustedProxyHops, context.RequestServices.GetService<EdgeSettings>()),
             _ => new SlidingWindowRateLimiterOptions
             {
                 PermitLimit = permits,
@@ -213,15 +214,17 @@ public static class AuthRateLimiting
     /// only genuinely absent is pooled, under a name that says so.
     /// </para>
     /// </remarks>
-    internal static string PartitionKey(HttpContext context, int trustedProxyHops)
+    internal static string PartitionKey(HttpContext context, int trustedProxyHops, EdgeSettings? edge = null)
     {
         if (trustedProxyHops > 0)
         {
-            var chain = context.Request.Headers["X-Forwarded-For"].ToString()
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var chain = ClientIpAddress.Split(context.Request.Headers["X-Forwarded-For"].ToString());
 
             if (chain.Length >= trustedProxyHops)
-                return Normalise(chain[^trustedProxyHops]) ?? "unknown";
+            {
+                var vouched = edge?.Vouches(context.Request.Headers[EdgeSettings.Header].ToString()) ?? false;
+                return Normalise(ClientIpAddress.TrustedEntry(chain, trustedProxyHops, vouched)) ?? "unknown";
+            }
         }
 
         return Normalise(context.Connection.RemoteIpAddress?.ToString()) ?? "unknown";

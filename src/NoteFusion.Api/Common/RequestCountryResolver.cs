@@ -14,9 +14,11 @@ public sealed class RequestCountryResolver : ICountryResolver
     private readonly IHttpContextAccessor _http;
     private readonly IGeoIpLookup _lookup;
     private readonly GeoSettings _settings;
+    private readonly EdgeSettings? _edge;
 
-    public RequestCountryResolver(IHttpContextAccessor http, IGeoIpLookup lookup, GeoSettings settings)
+    public RequestCountryResolver(IHttpContextAccessor http, IGeoIpLookup lookup, GeoSettings settings, EdgeSettings? edge = null)
     {
+        _edge = edge;
         _http = http;
         _lookup = lookup;
         _settings = settings;
@@ -31,7 +33,8 @@ public sealed class RequestCountryResolver : ICountryResolver
         var ip = ClientIpAddress.Resolve(
             context.Request.Headers["X-Forwarded-For"].ToString(),
             context.Connection.RemoteIpAddress?.ToString(),
-            _settings.TrustedProxyHops);
+            _settings.TrustedProxyHops,
+            _edge?.Vouches(context.Request.Headers[EdgeSettings.Header].ToString()) ?? false);
 
         return ip is null ? Task.FromResult<string?>(null) : _lookup.CountryForAsync(ip, ct);
     }

@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using NoteFusion.Api.Common;
+using NoteFusion.Infrastructure.Geo;
 
 namespace NoteFusion.Api.RateLimiting;
 
@@ -21,11 +22,11 @@ public sealed class HymnIdentifyLimiter : IDisposable
 {
     private readonly PartitionedRateLimiter<HttpContext> _limiter;
 
-    public HymnIdentifyLimiter(RateLimitSettings settings)
+    public HymnIdentifyLimiter(RateLimitSettings settings, EdgeSettings? edge = null)
     {
         var minute = (settings.HymnIdentifyPermits, settings.HymnIdentifyWindowSeconds);
         var day = (settings.HymnIdentifyDailyPermits, settings.HymnIdentifyDailyWindowSeconds);
-        string Address(HttpContext c) => AuthRateLimiting.PartitionKey(c, settings.TrustedProxyHops);
+        string Address(HttpContext c) => AuthRateLimiting.PartitionKey(c, settings.TrustedProxyHops, edge);
         static string? Device(HttpContext c) => RequestDeviceFingerprint.Hash(c.Request.Headers[RequestDeviceFingerprint.HeaderName].ToString());
 
         _limiter = PartitionedRateLimiter.CreateChained(

@@ -238,6 +238,7 @@ jobs:
           WHATSAPP_CODE_TEMPLATE: ${{ vars.WHATSAPP_CODE_TEMPLATE || secrets.WHATSAPP_CODE_TEMPLATE }}
           SHEETSAGE_URL: ${{ vars.SHEETSAGE_URL || secrets.SHEETSAGE_URL }}
           STATUS_ENABLED: ${{ vars.STATUS_ENABLED || secrets.STATUS_ENABLED }}
+          EDGE_CLOUDFLARE_SECRET: ${{ vars.EDGE_CLOUDFLARE_SECRET || secrets.EDGE_CLOUDFLARE_SECRET }}
         run: python3 ops/env/sync.py ops/env/api.map "$RW_APP" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       # The worker first: the API it serves must never be newer than the worker it talks to for long.

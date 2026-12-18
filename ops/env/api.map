@@ -131,3 +131,4 @@ WhatsApp__ReminderTemplate             WHATSAPP_REMINDER_TEMPLATE
 WhatsApp__CodeTemplate                 WHATSAPP_CODE_TEMPLATE
 Status__SheetSageUrl                   SHEETSAGE_URL
 Status__Enabled                        STATUS_ENABLED
+Edge__CloudflareSecret              EDGE_CLOUDFLARE_SECRET

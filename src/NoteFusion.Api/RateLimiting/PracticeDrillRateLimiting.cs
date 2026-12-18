@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using NoteFusion.Api.Common;
+using NoteFusion.Infrastructure.Geo;
 
 namespace NoteFusion.Api.RateLimiting;
 
@@ -16,12 +17,12 @@ public sealed class PracticeDrillLimiter : IDisposable
 {
     private readonly PartitionedRateLimiter<HttpContext> _limiter;
 
-    public PracticeDrillLimiter(RateLimitSettings settings)
+    public PracticeDrillLimiter(RateLimitSettings settings, EdgeSettings? edge = null)
     {
         var deviceMinute = (settings.PracticeDrillPermits, settings.PracticeDrillWindowSeconds);
         var deviceDay = (settings.PracticeDrillDeviceDailyPermits, 86_400);
         var addressDay = (settings.PracticeDrillAddressDailyPermits, 86_400);
-        string Address(HttpContext c) => AuthRateLimiting.PartitionKey(c, settings.TrustedProxyHops);
+        string Address(HttpContext c) => AuthRateLimiting.PartitionKey(c, settings.TrustedProxyHops, edge);
         static string? Device(HttpContext c) => RequestDeviceFingerprint.Hash(c.Request.Headers[RequestDeviceFingerprint.HeaderName].ToString());
 
         _limiter = PartitionedRateLimiter.CreateChained(

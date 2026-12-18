@@ -43,12 +43,19 @@ public static class ClientIpAddress
     /// directly-exposed process must never believe a header only its caller could have written.
     /// </param>
     public static string? Resolve(string? forwardedFor, string? remoteAddress, int trustedProxyHops)
+        => Resolve(forwardedFor, remoteAddress, trustedProxyHops, edgeVouched: false);
+
+    /// <param name="edgeVouched">
+    /// True when the request carried <see cref="EdgeSettings.Header"/> equal to the configured secret
+    /// (<see cref="EdgeSettings.Vouches"/>). Only then, and only when the trusted hop is a Cloudflare address, is the
+    /// entry one further left (the address Cloudflare saw) read instead.
+    /// </param>
+    public static string? Resolve(string? forwardedFor, string? remoteAddress, int trustedProxyHops, bool edgeVouched)
     {
         if (trustedProxyHops <= 0)
             return Publicly(remoteAddress);
 
-        var chain = (forwardedFor ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var chain = Split(forwardedFor);
 
         // A chain shorter than the hops we are told to expect is not a chain we can read a position in,
         // so fall back to the socket peer — which behind a proxy is the proxy itself, and so resolves to
@@ -56,14 +63,27 @@ public static class ClientIpAddress
         if (chain.Length < trustedProxyHops)
             return Publicly(remoteAddress);
 
-        return Publicly(chain[^trustedProxyHops]);
+        return Publicly(TrustedEntry(chain, trustedProxyHops, edgeVouched));
     }
 
+    public static string[] Split(string? forwardedFor)
+        => (forwardedFor ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     /// <summary>
-    /// Normalises one entry — brackets, a trailing port, an IPv4-mapped IPv6 form — and keeps it only if
-    /// it parses and is globally routable.
+    /// The entry of a chain at least <paramref name="trustedProxyHops"/> long that holds the caller: counted from the
+    /// right, and one further left when <paramref name="edgeVouched"/> and that entry is a Cloudflare address (the
+    /// chain then ends visitor, Cloudflare, with Railway's own hops after them). One rule for every reader.
     /// </summary>
-    private static string? Publicly(string? candidate)
+    public static string TrustedEntry(string[] chain, int trustedProxyHops, bool edgeVouched)
+    {
+        if (edgeVouched && chain.Length > trustedProxyHops && CloudflareRanges.Contains(chain[^trustedProxyHops]))
+            return chain[^(trustedProxyHops + 1)];
+
+        return chain[^trustedProxyHops];
+    }
+
+    /// <summary>One entry as an address (brackets, port and IPv4-mapped form handled), or null.</summary>
+    internal static IPAddress? ParseEntry(string? candidate)
     {
         if (string.IsNullOrWhiteSpace(candidate))
             return null;
@@ -88,10 +108,17 @@ public static class ClientIpAddress
         if (!IPAddress.TryParse(value, out var ip))
             return null;
 
-        if (ip.IsIPv4MappedToIPv6)
-            ip = ip.MapToIPv4();
+        return ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
+    }
 
-        return IsRoutable(ip) ? ip.ToString() : null;
+    /// <summary>
+    /// Normalises one entry — brackets, a trailing port, an IPv4-mapped IPv6 form — and keeps it only if
+    /// it parses and is globally routable.
+    /// </summary>
+    private static string? Publicly(string? candidate)
+    {
+        var ip = ParseEntry(candidate);
+        return ip is not null && IsRoutable(ip) ? ip.ToString() : null;
     }
 
     private static bool IsRoutable(IPAddress ip)
