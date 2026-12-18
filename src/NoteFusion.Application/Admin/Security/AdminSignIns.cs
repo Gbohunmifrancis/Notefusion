@@ -433,7 +433,7 @@ public sealed class AdminSecurityNotices
     /// <summary>An address probing the admin routes, with a link to block it.</summary>
     public async Task ProbedAsync(AdminProbe probe, GeoPlace? place, string token, CancellationToken ct)
     {
-        var rows = new List<string> { $"<p>Address: <strong>{Enc(probe.Address)}</strong></p>" };
+        var rows = new List<string> { $"<p>Address: <strong>{Enc(probe.LastAddress ?? probe.Address)}</strong></p>" };
         if (AdminAlertPlaces.Long(place) is { } where)
             rows.Add($"<p>Place: <strong>{Enc(where)}</strong></p>");
         if (!string.IsNullOrWhiteSpace(probe.LastDevice))

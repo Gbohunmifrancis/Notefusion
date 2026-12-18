@@ -118,7 +118,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             // The addresses go to the log, not to a lock screen.
             _logger.LogWarning("Admin routes probed: {Probes}.", string.Join(", ", probes.Select(p => $"{p.Requests} refused from {p.Address}")));
             var place = probes.Count == 1 && _places is not null
-                ? AdminAlertPlaces.Short(await _places.ForAddressAsync(probes[0].Address, ct))
+                ? AdminAlertPlaces.Short(await _places.ForAddressAsync(probes[0].LastAddress ?? probes[0].Address, ct))
                 : null;
             alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count, place));
         }
@@ -187,7 +187,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             _db.BlockedAddresses.Add(BlockedAddress.Propose(key,
                 $"{probe.Requests} refused admin requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes", AdminSecurityLinks.Hash(token), now));
             await _db.SaveChangesAsync(ct);
-            await _notices.ProbedAsync(probe, _places is null ? null : await _places.ForAddressAsync(probe.Address, ct), token, ct);
+            await _notices.ProbedAsync(probe, _places is null ? null : await _places.ForAddressAsync(probe.LastAddress ?? probe.Address, ct), token, ct);
         }
         foreach (var name in lockouts)
             await _notices.LockedOutAsync(name, ct);

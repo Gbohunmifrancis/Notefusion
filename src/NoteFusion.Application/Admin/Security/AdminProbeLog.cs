@@ -3,7 +3,7 @@ using NoteFusion.Application.Common;
 namespace NoteFusion.Application.Admin.Security;
 
 /// <summary>Refused admin requests from one address that reached <see cref="AdminProbeLog.Threshold"/>.</summary>
-public sealed record AdminProbe(string Address, int Requests, string? LastDevice = null, IReadOnlyList<string>? Paths = null);
+public sealed record AdminProbe(string Address, int Requests, string? LastDevice = null, IReadOnlyList<string>? Paths = null, string? LastAddress = null);
 
 /// <summary>
 /// Counts the admin requests that were turned away (answered 404: no token, a forged one, an account that is not an
@@ -25,7 +25,7 @@ public sealed class AdminProbeLog
 
     private readonly object _gate = new();
     private readonly Dictionary<string, Queue<DateTime>> _refused = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (string? Device, List<string> Paths)> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string? Device, List<string> Paths, string? Address)> _seen = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _told = new(StringComparer.Ordinal);
 
     public void Record(string? address, DateTime utcNow, string? device = null, string? path = null)
@@ -41,9 +41,11 @@ public sealed class AdminProbeLog
             }
             times.Enqueue(utcNow);
             if (!_seen.TryGetValue(key, out var seen))
-                _seen[key] = seen = (null, []);
+                _seen[key] = seen = (null, [], null);
             if (!string.IsNullOrWhiteSpace(device))
-                _seen[key] = seen = (AdminDevice.Clean(device, 200), seen.Paths);
+                _seen[key] = seen = (AdminDevice.Clean(device, 200), seen.Paths, seen.Address);
+            if (!string.IsNullOrWhiteSpace(address))
+                _seen[key] = seen = (seen.Device, seen.Paths, Exact(address));
             var bare = path is null ? null : AdminDevice.Clean(path.Split('?')[0], 100);
             if (bare is not null && seen.Paths.Count < MaxPaths && !seen.Paths.Contains(bare))
                 seen.Paths.Add(bare);
@@ -55,6 +57,15 @@ public sealed class AdminProbeLog
     /// <summary>The addresses to tell the admins about now, each once per <see cref="Quiet"/>.</summary>
     /// <summary>The subscriber an address belongs to (<see cref="NetworkAddress.Subscriber"/>): a prober with a whole IPv6 /64 is one.</summary>
     public static string Subscriber(string? address) => NetworkAddress.Subscriber(address) ?? "unknown";
+
+    /// <summary>The address as it came, normalised (an IPv4-mapped one as IPv4); one that does not parse is kept trimmed.</summary>
+    private static string Exact(string address)
+    {
+        var text = address.Trim();
+        if (!System.Net.IPAddress.TryParse(text, out var ip))
+            return text;
+        return ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4().ToString() : ip.ToString();
+    }
 
     public IReadOnlyList<AdminProbe> Drain(DateTime utcNow)
     {
@@ -77,7 +88,7 @@ public sealed class AdminProbeLog
                 {
                     _told[key] = utcNow;
                     _seen.TryGetValue(key, out var seen);
-                    due.Add(new AdminProbe(key, times.Count, seen.Device, seen.Paths?.ToList()));
+                    due.Add(new AdminProbe(key, times.Count, seen.Device, seen.Paths?.ToList(), seen.Address));
                 }
             }
         }

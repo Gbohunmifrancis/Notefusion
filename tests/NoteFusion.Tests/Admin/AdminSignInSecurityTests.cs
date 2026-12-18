@@ -200,6 +200,31 @@ public class AdminSignInSecurityTests
     }
 
     [Fact]
+    public async Task The_probe_email_shows_the_last_exact_ipv6_address_and_looks_up_its_place()
+    {
+        using var w = new World();
+        const string first = "2001:db8:abcd:12::1", last = "2001:db8:abcd:12::7";
+        w.Geo.Places[last] = new GeoPlace("Abuja", "FCT", "Nigeria", "SPECTRANET");
+        for (var i = 0; i < 6; i++)
+            w.Probes.Record(first, Now.AddSeconds(-20));
+        for (var i = 0; i < 6; i++)
+            w.Probes.Record(last, Now.AddSeconds(-10));
+        await w.Alert();
+
+        var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
+        Assert.Equal(2, mail.Count);
+        Assert.All(mail, e =>
+        {
+            Assert.Contains(last, e.BodyHtml);
+            Assert.DoesNotContain("/64", e.BodyHtml);
+            Assert.Contains("Abuja", e.BodyHtml);
+        });
+        Assert.DoesNotContain(w.Geo.Asked, a => a.Contains("/64"));
+        Assert.Contains(last, w.Geo.Asked);
+        Assert.True(await w.Blocked.IsBlockedAsync(w.H.Db, AdminNetworkKeys.AddressKey(last), Now, default) == false);   // proposed on the subscriber key
+    }
+
+    [Fact]
     public async Task An_address_probing_the_admin_routes_is_emailed_with_a_block_the_admins_can_start()
     {
         using var w = new World();
