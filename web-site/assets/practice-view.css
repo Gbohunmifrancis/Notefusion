@@ -16,8 +16,6 @@
 :root[data-theme="dark"] { --pumpkin: #F28A3A; --pumpkin-soft: rgba(242, 138, 58, 0.14); --pumpkin-line: rgba(242, 138, 58, 0.34); --moon: #EDE6CF; --bat: #C9D1E0; }
 
 .pv { display: flex; flex-direction: column; gap: 14px; }
-/* Doh's confetti and hearts fly free of his box but never past the screen's edge (a phone's page would widen). */
-.pv { overflow-x: clip; }
 /* The Practice art (assets/practice-art): pictures sized by their width/height attributes, never stretched. */
 .pv-art { display: block; flex: none; max-width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .pv .card { margin: 0; }
@@ -460,6 +458,8 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 
 /* ── The hero: today's one thing (the phone's HeroCard), its one big button ── */
 .pv .pv-hero { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Doh's confetti and hearts fly free of his box, up and down, but not past the hero's sides (a phone's page would widen). */
+.pv .pv-hero { overflow-x: clip; }
 .pv-hero-head { display: flex; align-items: flex-start; gap: 8px; }
 .pv-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pv .pv-hero-title { margin: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }

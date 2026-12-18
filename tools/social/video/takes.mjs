@@ -80,10 +80,16 @@ async function openTool(d, origin, title, tool) {
   await d.page.waitForTimeout(900);
 }
 
-/** The Practice tab, its top settled. */
+/**
+ * The Practice tab, its top settled: the hero (today's lesson) drawn and the Arcade's folded row opened, so its four
+ * game cards are on the page for the scroll down to them and for a game's tap.
+ */
 async function openPractice(d, origin) {
   await d.page.goto(origin + "/app/?view=practice", { waitUntil: "load", timeout: 45_000 });
-  await d.page.waitForSelector(".pv-games", { timeout: 20_000 });
+  await d.page.waitForSelector("#pv-drill", { timeout: 20_000 });
+  await d.page.waitForSelector("#pv-fold-arcade .pv-fold-row", { timeout: 20_000 });
+  await d.page.$eval("#pv-fold-arcade .pv-fold-row", (b) => { if (b.getAttribute("aria-expanded") !== "true") b.click(); });
+  await d.page.waitForSelector("#pv-fold-arcade .pv-game-card", { timeout: 20_000 });
   await d.page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo(0, 0); });
   await d.page.evaluate(() => document.fonts && document.fonts.ready);
   await d.page.waitForTimeout(800);
@@ -297,7 +303,7 @@ export const TAKES = {
     },
   },
   "practice-path": {
-    about: "The Practice tab: the singer's level, a nine-day streak and XP across the top, the unit's banner and its path of stops with Doh the bird beside START, then scrolls down past the day's quests to the Arcade. Practice that feels like a game.",
+    about: "The Practice tab: a nine-day streak, XP and the grade across the top, today's lesson card with its drill in solfa, Doh the bird and the big Start lesson button, then scrolls down past the folded rows (today's quests, the Arcade) to the Arcade's four games. Practice that feels like a game.",
     min: 4,
     tune: null,
     async run(d, { origin, seconds }) {
