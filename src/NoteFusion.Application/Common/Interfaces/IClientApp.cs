@@ -15,4 +15,7 @@ public interface IClientApp
     /// browser and system families only, <see cref="Web.UserAgentFamily"/>); null with no request. Kept on feedback rows.
     /// </summary>
     string? Platform => null;
+
+    /// <summary>The device as exactly as the User-Agent and the client's own <c>X-Client-Device</c> hint say it (<c>AdminDevice.Describe</c>); null with no request.</summary>
+    string? DeviceDetail => null;
 }

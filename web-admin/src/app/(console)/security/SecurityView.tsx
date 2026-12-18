@@ -82,7 +82,7 @@ export function SecurityView() {
         body: (
           <>
             <p>
-              <span className="font-semibold text-foreground">{s.device}</span>
+              <span className="font-semibold text-foreground">{s.deviceDetail ?? s.device}</span>
               {s.ipAddress ? ` from ${s.ipAddress}` : ""} on {admin.fullName}&apos;s account is signed out now. Its
               next request is refused, whatever token it holds.
             </p>
@@ -101,7 +101,7 @@ export function SecurityView() {
         body: (
           <>
             <p>
-              <span className="font-semibold text-foreground">{s.device}</span> on {admin.fullName}&apos;s account is
+              <span className="font-semibold text-foreground">{s.deviceDetail ?? s.device}</span> on {admin.fullName}&apos;s account is
               signed out now, and <span className="font-mono text-foreground">{s.ipAddress}</span> can&apos;t reach the
               admin routes or any admin account for 30 days.
             </p>
@@ -315,7 +315,7 @@ function SessionRow({
       <DeviceIcon className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="min-w-0 break-words text-[13.5px] font-medium text-foreground">{s.device}</p>
+          <p className="min-w-0 break-words text-[13.5px] font-medium text-foreground">{s.deviceDetail ?? s.device}</p>
           <span className="text-[12px] text-muted-foreground">{METHOD[s.method] ?? s.method}</span>
           {s.current && <Badge tone="blue">This session</Badge>}
           {s.addressBlocked && <Badge tone="danger">Address blocked</Badge>}

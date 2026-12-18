@@ -2392,6 +2392,8 @@ export interface AdminSession {
   endedAtUtc: string | null;
   endReason: string | null;
   endedBy: string | null;
+  /** The device as exactly as the user agent and the client's hint say it; absent for older sessions. */
+  deviceDetail?: string | null;
 }
 
 export interface AdminAccountSessions {

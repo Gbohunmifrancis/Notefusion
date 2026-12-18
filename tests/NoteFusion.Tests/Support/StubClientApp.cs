@@ -9,4 +9,6 @@ public sealed class StubClientApp : IClientApp
     public string? Current { get; set; }
 
     public string? Platform { get; set; }
+
+    public string? DeviceDetail { get; set; }
 }

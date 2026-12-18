@@ -15,6 +15,7 @@ public sealed class AdminSessionConfiguration : IEntityTypeConfiguration<AdminSe
         builder.Property(s => s.Method).HasMaxLength(AdminSession.MethodMaxLength).IsRequired();
         builder.Property(s => s.Client).HasMaxLength(8);
         builder.Property(s => s.Device).HasMaxLength(AdminSession.DeviceMaxLength).IsRequired();
+        builder.Property(s => s.DeviceDetail).HasMaxLength(AdminSession.DeviceDetailMaxLength);
         builder.Property(s => s.IpAddress).HasMaxLength(AdminSession.IpMaxLength);
         builder.Property(s => s.AddressKey).HasMaxLength(AdminSession.KeyLength);
         builder.Property(s => s.City).HasMaxLength(AdminSession.PlaceMaxLength);

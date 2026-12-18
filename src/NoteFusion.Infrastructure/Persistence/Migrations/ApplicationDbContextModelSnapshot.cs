@@ -254,6 +254,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("DeviceDetail")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.Property<string>("EndReason")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

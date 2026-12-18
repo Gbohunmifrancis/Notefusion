@@ -16,6 +16,7 @@ public sealed class AdminSession : BaseEntity
 
     public const int MethodMaxLength = 20;
     public const int DeviceMaxLength = 80;
+    public const int DeviceDetailMaxLength = 160;
     public const int IpMaxLength = 45;
     public const int PlaceMaxLength = 80;
     public const int NetworkMaxLength = 120;
@@ -43,6 +44,9 @@ public sealed class AdminSession : BaseEntity
 
     /// <summary>The device as the browser or app names itself ("Chrome on Windows", "Android app").</summary>
     public string Device { get; private set; } = string.Empty;
+
+    /// <summary>The device as exactly as the User-Agent and the client's hint say it ("Chrome 131.0.6778.86 on Windows 11"); null for sessions made before it was kept.</summary>
+    public string? DeviceDetail { get; private set; }
 
     /// <summary>The address it signed in from; null when unreadable, or once forgotten.</summary>
     public string? IpAddress { get; private set; }
@@ -72,7 +76,8 @@ public sealed class AdminSession : BaseEntity
     public bool IsEnded => EndedAtUtc is not null;
 
     public static AdminSession Start(
-        Guid id, Guid userId, Guid? signInId, string method, string? client, string? device, string? ipAddress, string? addressKey, DateTime utcNow)
+        Guid id, Guid userId, Guid? signInId, string method, string? client, string? device, string? ipAddress, string? addressKey, DateTime utcNow,
+        string? deviceDetail = null)
         => new()
         {
             Id = id,
@@ -83,6 +88,7 @@ public sealed class AdminSession : BaseEntity
             Method = Clip(method, MethodMaxLength) ?? "password",
             Client = Clip(client, 8),
             Device = Clip(device, DeviceMaxLength) ?? "Unknown device",
+            DeviceDetail = Clip(deviceDetail, DeviceDetailMaxLength),
             IpAddress = Clip(ipAddress, IpMaxLength),
             AddressKey = addressKey,
             // Nothing to look up without an address.

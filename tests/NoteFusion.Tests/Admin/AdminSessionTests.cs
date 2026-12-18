@@ -49,8 +49,8 @@ public class AdminSessionTests
             H.Db.SaveChanges();
         }
 
-        public TokenIssuer Issuer(string address, string device = "Web · Chrome on Windows")
-            => new(H.Jwt, H.Tokens, H.Db, H.Clock, H.Auth, new StubClientApp("web", device), new StubClientIpAddress(address));
+        public TokenIssuer Issuer(string address, string device = "Web · Chrome on Windows", string? detail = null)
+            => new(H.Jwt, H.Tokens, H.Db, H.Clock, H.Auth, new StubClientApp("web", device) { DeviceDetail = detail }, new StubClientIpAddress(address));
 
         /// <summary>A sign-in from <paramref name="address"/>: the tokens and the session they name.</summary>
         public (string Access, string Refresh, Guid? SessionId) SignIn(User who, string address = Office, string device = "Web · Chrome on Windows")
@@ -96,6 +96,18 @@ public class AdminSessionTests
 
     private static Guid? SidOf(string token)
         => new JsonWebToken(token).TryGetClaim(AdminSession.Claim, out var c) ? Guid.Parse(c.Value) : null;
+
+    [Fact]
+    public async Task An_admin_sign_in_keeps_the_device_line()
+    {
+        using var w = new World();
+        w.Issuer(Office, "Web · Chrome on Windows", "Chrome 131.0.6778.86 on Windows 11").IssueForSignIn(w.Admin, "password");
+        w.H.Db.SaveChanges();
+
+        var session = Assert.Single(await w.H.Db.AdminSessions.ToListAsync());
+        Assert.Equal("Chrome 131.0.6778.86 on Windows 11", session.DeviceDetail);
+        Assert.Equal("Web · Chrome on Windows", session.Device);
+    }
 
     [Fact]
     public async Task An_admin_sign_in_starts_a_session_its_tokens_name_and_a_member_s_does_not()
