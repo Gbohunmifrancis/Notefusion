@@ -1012,6 +1012,9 @@ One-time setup:
    Each attaches its domain (a Workers custom domain) and smoke-checks it.
 5. **www**: Rules → Redirect Rules → the "Redirect from WWW to root" template (301 to `https://notefusion.studio`),
    with a proxied `www` record (`AAAA www 100::`), as Vercel redirected it.
+6. **The API's edge rule** (later, by hand): the `api` record is proxied, a Transform Rule stamps `X-NF-Edge`, and a WAF
+   rule blocks admin requests that carry neither a pass nor a token. The rule's text, the order of the switch, what
+   must stay open and the checks are in `ops/cloudflare/api-admin-waf.md`.
 
 ## Verify
 

@@ -78,6 +78,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   session saved, placed or ended) has the page read again. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
+  The owner row, the edge rule and `X-NF-Edge`: one `admin_console_owner` row makes only that admin an admin to every gate. The API's
+  host is proxied by Cloudflare, whose WAF rule (`Api/Auth/AdminEdgeRule`, text in `ops/cloudflare/api-admin-waf.md`, checked against the routes by a
+  test) blocks `/api/admin` requests with neither `X-Admin-Session` nor a bearer token, and whose Transform Rule stamps `X-NF-Edge`; the server reads
+  the visitor's address behind Cloudflare only when that header equals `Edge__CloudflareSecret`.
   The console's Status page (`/status`, System; `Application/Admin/Status`, `AdminStatusController` `api/admin/status`,
   docs/DEPLOYMENT.md §3.8): `ServiceStatusWorker` (every `Status__IntervalSeconds` 60, `Status__Enabled`) looks at the API's
   public `/health`, the database, the worker, YouTube links, backups, SheetSage (`Status__SheetSageUrl`), the website, /app and
