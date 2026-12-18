@@ -735,7 +735,11 @@ public sealed class GetAnalyticsExportQueryHandler : IRequestHandler<GetAnalytic
             .Sub("Badges")
             .Table(["Badge", "Earned in the window", "Earned all time"],
                 p.Badges.OrderByDescending(b => b.EarnedInWindow).ThenByDescending(b => b.EarnedAllTime)
-                    .Select(b => new[] { b.Title, Fmt.N(b.EarnedInWindow), Fmt.N(b.EarnedAllTime) }), 20);
+                    .Select(b => new[] { b.Title, Fmt.N(b.EarnedInWindow), Fmt.N(b.EarnedAllTime) }), 20)
+            .Sub("Prizes granted in the window")
+            .Facts(("Accounts that collected a prize", Fmt.N(p.PrizeAccounts)))
+            .Line()
+            .Table(["Prize", "Granted"], p.Prizes.Select(z => new[] { z.Key, Fmt.N(z.Granted) }));
     }
 
     // ── Listen from anywhere ────────────────────────────────────────────────────────────────────────────────────────

@@ -1,10 +1,12 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
 using NoteFusion.Application.Practice.Dtos;
 using NoteFusion.Application.Practice.Modes;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -174,8 +176,17 @@ public sealed class GetPracticeProgressQueryHandler : IRequestHandler<GetPractic
         var seasonPath = SeasonPaths.For(season?.Key);
         var (pro, created) = await PracticeHearts.AccountAsync(db, clock, userId, ct);
 
-        return PracticeMath.Progress(facts, earned, today, drills, track, season?.Key) with
+        var progress = PracticeMath.Progress(facts, earned, today, drills, track, season?.Key);
+        var prizeSongs = await db.PracticePrizes.AsNoTracking()
+            .Where(p => p.UserId == userId && p.Kind == PracticePrizeKind.Transcription)
+            .Select(p => p.Amount).ToListAsync(ct);
+        var bought = await TrialUsage.CountBoughtAsync(db, userId, clock.UtcNow, ct);
+        var spent = await TrialUsage.CountBoughtSpentAsync(db, userId, clock.UtcNow, ct);
+        var unused = Math.Min(prizeSongs.Sum(), Math.Max(0, bought - spent));
+
+        return progress with
         {
+            Prizes = await PracticePrizes.TrackAsync(db, userId, progress.Streak.Current, unused, ct),
             Hearts = await PracticeHearts.ReadAsync(db, userId, pro, created, clock.UtcNow, ct),
             Path = PracticePathReader.Describe(stop, reading),
             Modes = PracticeModes.Live(track, modes),

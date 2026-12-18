@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
 using NoteFusion.Application.Practice.Coach;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -36,12 +38,15 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
     private readonly IQuotaGate _gate;
     private readonly PracticeRecorder _recorder;
     private readonly PracticeCoaching? _coach;
+    private readonly ILogger<GradeDrillCommandHandler>? _logger;
 
     public GradeDrillCommandHandler(
         ITranscriptionApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeCoaching? coach = null)
+        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeCoaching? coach = null,
+        ILogger<GradeDrillCommandHandler>? logger = null)
     {
         _coach = coach;
+        _logger = logger;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -96,7 +101,10 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         // The path read again with this take on it: a milestone it reached is reported by this take alone.
         var facts = await PracticeRecorder.FactsAsync(_db, userId, cancellationToken);
         var reading = await PracticePathReader.ReadAsync(_db, userId, facts, cancellationToken);
-        var milestone = reading.ReachedBy(session.Id) is { } reached ? PracticePathReader.Describe(reached) : null;
+        var reachedMilestone = reading.ReachedBy(session.Id);
+        var milestone = reachedMilestone is { } reached ? PracticePathReader.Describe(reached) : null;
+        var prizes = await PracticePrizeGrant.TryAsync(_db, userId, reward.Streak, reachedMilestone, _clock.UtcNow, _logger, cancellationToken);
+        reward = reward with { Prizes = prizes.Granted, PrizeWaiting = prizes.Waiting };
         var coachId = _coach is null ? null
             : await _coach.KeepAsync(userId, drill.Pattern.Title, drill.Key.DohHeader(), grade, drill.Notes, cancellationToken);
         hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);

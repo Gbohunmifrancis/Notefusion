@@ -41,10 +41,7 @@
 .pv-bar { height: 8px; border-radius: 999px; background: var(--wash); overflow: hidden; margin-top: 10px; }
 .pv-bar i { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
 
-/* ── Today's drill ───────────────────────────────────────────────────────── */
-.pv-drill { display: flex; flex-direction: column; gap: 8px; }
-.pv-drill-head { display: flex; align-items: flex-start; gap: 8px; }
-.pv-drill-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+/* ── Today's drill, in the hero ──────────────────────────────────────────── */
 .pv-drill-doh { flex: none; margin: -6px -4px -14px 0; }
 /* Doh, alive (assets/doh-live.js): every move turns and squashes about his feet; the effects fly free of his box. */
 .dl-doh { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -260,7 +257,7 @@
 }
 .pv-moment canvas { display: block; width: 100%; height: 100%; }
 .pv-moment.out { opacity: 0; transform: scale(0.9); }
-/* Doh cheering in a reward moment (assets/moments.js): the drill card's own Doh steps aside, one Doh on screen. */
+/* Doh cheering in a reward moment (assets/moments.js): the hero's own Doh steps aside, one Doh on screen. */
 body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 
 .pv-mic-ic svg { display: block; width: 100%; height: 100%; }
@@ -409,7 +406,7 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .pv-track-btn::before { content: ""; position: absolute; inset: -4px; } /* a 44 px target round the 36 px button */
 .pv-track-btn .ic { width: 16px; height: 16px; }
 .pv-track-btn:hover { color: var(--ink); }
-.pv-track-btn:focus-visible, .pv-statline:focus-visible, .pv-step.is-now:focus-visible, .pv-game-card:focus-visible,
+.pv-track-btn:focus-visible, .pv-statline:focus-visible, .pv-game-card:focus-visible, .pv-fold-row:focus-visible,
 .pv-list-row:focus-visible, .pv-back:focus-visible, .pv-way-on:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 640px) {
   body.has-tabbar .pv-head .pv-h1 { display: none; }
@@ -438,61 +435,7 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
   80% { transform: translateY(0) scale(1.06, 0.94); } 100% { transform: none; }
 }
 
-/* The unit as a modulator: the scale's rungs a semitone apart in height, the drill's own lit in soft blue, beside the
-   unit's drills as rows; the chest (or, finished, the trophy) at the end. */
-.pv .pv-unit { padding: 20px 20px 16px; }
-.pv-unit-head { display: flex; align-items: flex-start; gap: 12px; }
-.pv-unit-text { flex: 1; min-width: 0; }
-.pv-unit-meta { margin: 0; font-size: 0.8125rem; line-height: 1.25; color: var(--muted); }
-.pv .pv-unit-title { margin: 4px 0 0; font-size: 1.375rem; font-weight: 500; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
-.pv-unit-head .pv-drill-doh.pv-unit-doh { margin: -8px -8px -12px 0; }
-.pv-unit-body { display: flex; gap: 16px; margin-top: 16px; }
-.pv-modulator { position: relative; flex: none; width: 40px; }
-.pv-rail { position: absolute; left: 19.5px; top: 6px; bottom: 6px; width: 1px; background: var(--line-strong); }
-.pv-rung {
-  position: absolute; left: 50%; transform: translateX(-50%); min-width: 28px; height: 20px; padding: 0 4px; border-radius: 6px;
-  display: grid; place-items: center; background: var(--surface); color: var(--muted);
-  font-family: var(--font-mono, monospace); font-size: 0.875rem; line-height: 1;
-}
-.pv-rung.is-lit { background: var(--blue-soft); color: var(--blue-dark); }
-.pv-modulator.is-filled .pv-rung { background: var(--success-soft); color: var(--success-text); }
-@media (prefers-reduced-motion: no-preference) {
-  .pv-modulator.is-filling .pv-rung { animation: pv-rung-fill 0.2s ease-out both; animation-delay: calc(0.3s + var(--i, 0) * 90ms); }
-}
-@media (prefers-reduced-motion: reduce) { .pv-modulator.is-filling .pv-rung { background: var(--success-soft); color: var(--success-text); } }
-@keyframes pv-rung-fill { to { background: var(--success-soft); color: var(--success-text); } }
-.pv-steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pv-step {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 12px;
-  border: 1px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left;
-}
-.pv-step.is-now { background: var(--wash); border-color: var(--line); box-shadow: 0 1px 0 var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-@media (prefers-reduced-motion: no-preference) { .pv-step.is-now:active { transform: scale(0.98); transition: transform 150ms ease-out; } }
-.pv-step-dot {
-  flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong);
-  display: grid; place-items: center; color: var(--muted);
-}
-.pv-step-dot .ic { width: 14px; height: 14px; }
-.pv-step-dot.is-mic { background: var(--blue-fill, var(--blue)); border-color: var(--blue-fill, var(--blue)); color: #fff; }
-.pv-step-dot.is-mic .ic { width: 15px; height: 15px; }
-.pv-step.is-done .pv-step-dot, .pv-step-dot.is-check { border-color: var(--success); background: var(--success-soft); color: var(--success-text); }
-@media (prefers-reduced-motion: no-preference) { .pv-step-dot.is-pop { animation: pv-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both; } }
-@keyframes pv-pop { 0% { transform: scale(1); } 30% { transform: scale(0.75); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
-.pv-step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pv-step-text strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.33; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-step-text span { margin-top: 2px; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-step-text .pv-step-notes { font-family: var(--font-mono, monospace); }
-.pv-step.is-locked strong { color: var(--muted); }
-.pv-chest-line { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 12px; font-size: 0.8125rem; line-height: 1.25; color: var(--muted); }
-.pv-chest-line.is-done { color: var(--success-text); font-weight: 500; }
-@media (prefers-reduced-motion: no-preference) { .pv-chest-line.is-rising { animation: pv-rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.9s both; } }
-@keyframes pv-rise { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
-
-/* Today's drill: the notes as a hymn-book line on a raised plate, a thin mint bar, Listen and the one blue action. */
-.pv .pv-drill { padding: 20px; gap: 16px; }
-.pv-drill-head-text { gap: 4px; }
-.pv-drill-head-text .pv-meta { font-size: 0.8125rem; }
-.pv .pv-drill-title { margin: 0; font-size: 1.375rem; font-weight: 500; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
+/* The drill's notes as a hymn-book line on a raised plate. */
 .pv-score { padding: 16px 12px; border-radius: 12px; background: var(--wash); border: 1px solid var(--line); text-align: center; container-type: inline-size; }
 /* The line keeps to one row while it can: its size follows its length (--len, its characters) down to 15 px, and only
    then wraps (a mono character is about 0.6 of its size wide). */
@@ -507,22 +450,137 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .pv-thin { display: block; height: 4px; border-radius: 2px; background: var(--wash); overflow: hidden; }
 .pv-thin i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
 @media (prefers-reduced-motion: no-preference) { .pv-thin i { transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); } }
-.pv-keyline { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); }
-.pv-drill .pv-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 0; }
-.pv-listen .pv-btn-ic { display: inline-flex; flex: none; width: 18px; height: 18px; }
-.pv-drill .pv-listen .pv-btn-ic svg { width: 18px; height: 18px; }
 .pv-way-on {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; padding: 0;
   border: 0; background: none; color: var(--blue-dark); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
 }
 .pv-way-on .ic { width: 16px; height: 16px; }
 
-/* A block on the page: its heading and a quiet note beside it, then its card. */
-.pv-block { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
-.pv-block:focus { outline: none; }
-.pv-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.pv-block-head .pv-section, .pv-block > .pv-section { margin: 0; }
-.pv-block-note { font-size: 0.8125rem; color: var(--muted); }
+/* ── The hero: today's one thing (the phone's HeroCard), its one big button ── */
+.pv .pv-hero { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* Doh's confetti and hearts fly free of his box, up and down, but not past the hero's sides (a phone's page would widen). */
+.pv .pv-hero { overflow-x: clip; }
+.pv-hero-head { display: flex; align-items: flex-start; gap: 8px; }
+.pv-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pv .pv-hero-title { margin: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
+.pv-hero-title:focus { outline: none; }
+.pv-hero-line { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--ink); }
+.pv-hero-where { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The unit's rungs, small, low to high under the line; the drill's own lit in soft blue. */
+.pv-hero-rungs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: -4px; }
+.pv-hero-rung {
+  display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 4px; border-radius: 6px;
+  background: var(--wash); color: var(--muted); font-family: var(--font-mono, monospace); font-size: 0.8125rem; line-height: 1;
+}
+.pv-hero-rung.is-lit { background: var(--blue-soft); color: var(--blue-dark); }
+.pv-hero-actions { display: flex; flex-direction: column; gap: 8px; }
+.pv-hero-actions .btn, .pv-lesson-bar .btn, .pv-lesson-done > .btn { width: 100%; min-height: 52px; justify-content: center; }
+.pv-hero .pv-live:empty { display: none; }
+.pv .pv-hero-go { font-size: 1.0625rem; }
+
+/* ── The reward track (the phone's PrizeTrack): four dots, 7 · 14 · 30 · 60, on a thin mint bar ── */
+.pv-prizes { padding: 14px 20px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.pv-prizes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pv-prizes-title { flex: none; font-size: 0.9375rem; font-weight: 500; line-height: 1.33; color: var(--ink); }
+.pv-prizes-line { min-width: 0; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); text-align: right; }
+/* The stops hang off the bar, their day under each; the last stop's right half sits in the card's padding. */
+.pv-prizes-road { position: relative; height: 44px; margin: 10px 11px 0 0; }
+.pv-prizes-bar { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--wash); overflow: hidden; }
+.pv-prizes-bar i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
+@media (prefers-reduced-motion: no-preference) { .pv-prizes-bar i.is-moving { transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.3s; } }
+.pv-prizes-stop { position: absolute; top: 0; width: 38px; margin-left: -19px; display: flex; flex-direction: column; align-items: center; }
+.pv-prizes-dot {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--success-text);
+}
+.pv-prizes-dot .ic { width: 12px; height: 12px; stroke-width: 3; }
+.pv-prizes-stop.is-earned .pv-prizes-dot { border-color: var(--success); background: var(--success); color: var(--bg); }
+.pv-prizes-stop.is-next .pv-prizes-dot { border-color: var(--blue); }
+.pv-prizes-day { margin-top: 4px; font-family: var(--font-mono, monospace); font-size: 0.75rem; line-height: 1.2; color: var(--muted); }
+.pv-prizes-stop.is-next .pv-prizes-day { color: var(--blue-dark); }
+@media (prefers-reduced-motion: no-preference) { .pv-prizes-dot.is-pop { animation: pv-dot-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1s both; } }
+@keyframes pv-dot-pop { 0% { transform: none; } 35% { transform: scale(1.3); } 70% { transform: scale(0.94); } 100% { transform: none; } }
+
+/* ── The folded rows under the track: a title, a note, a chevron; a tap opens the card in place ── */
+.pv-fold { display: flex; flex-direction: column; }
+.pv-fold + .pv-fold { margin-top: -6px; }
+.pv-fold-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 1px solid var(--line);
+  border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pv-fold-row:hover { background: var(--wash); }
+.pv-fold-title { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-fold-meta { flex: none; font-size: 0.8125rem; color: var(--muted); }
+.pv-fold-chev { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.pv-fold.is-open .pv-fold-chev { transform: rotate(180deg); }
+.pv-fold-body { margin-top: 10px; }
+.pv-fold-body[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-fold-chev { transition: transform 200ms ease-out; }
+  .pv-fold-row:active { transform: scale(0.98); transition: transform 150ms ease-out; }
+  .pv-fold-body.is-opening { animation: pv-fold-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+@keyframes pv-fold-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ── The lesson's result bar (the phone's LessonBar): it rises from the bottom once the marks show, over the tab bar's
+   edge, and takes no tap before it has risen ── */
+.pv.has-bar { padding-bottom: calc(var(--pv-bar-h, 160px) + 24px); }
+.pv-lesson-bar {
+  position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 45;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; border-radius: 20px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  opacity: 0; transform: translateY(80px); pointer-events: none;
+}
+.pv-lesson-bar.is-up { opacity: 1; transform: none; }
+.pv-lesson-bar.is-risen { pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-lesson-bar { transition: opacity 280ms cubic-bezier(0.33, 1, 0.68, 1), transform 280ms cubic-bezier(0.33, 1, 0.68, 1); }
+}
+.pv-bar-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pv-bar-result { font-family: var(--font-mono, monospace); font-size: 1.375rem; font-weight: 500; line-height: 1.27; color: var(--ink); }
+.pv-bar-result.is-stars { color: var(--play); letter-spacing: 2px; }
+.pv-bar-xp { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9375rem; color: var(--ink); }
+.pv-bar-where { margin-left: auto; font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
+.pv-lesson-bar .pv-heart-beat, .pv-lesson-bar .pv-error { margin: 0; }
+/* The reward toast steps up over the bar while it is up. */
+body.pv-has-bar .pv-toast { bottom: calc(26px + env(safe-area-inset-bottom) + var(--pv-bar-h, 150px)); }
+@media (max-width: 640px) {
+  body.has-tabbar .pv-lesson-bar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body.has-tabbar.pv-has-bar .pv-toast { bottom: calc(82px + env(safe-area-inset-bottom) + var(--pv-bar-h, 150px)); }
+}
+@media (min-width: 641px) {
+  .pv-lesson-bar { left: auto; right: 24px; bottom: 24px; width: min(420px, calc(100vw - 48px)); }
+  body.pv-has-bar .pv-toast { bottom: calc(34px + var(--pv-bar-h, 150px)); }
+}
+
+/* ── The lesson's summary (the phone's LessonSummary), in the hero's place ── */
+.pv .pv-lesson-done { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.pv-lesson-done:focus { outline: none; }
+.pv .pv-lesson-done-title { margin: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
+.pv-lesson-done-line { margin: -8px 0 0; font-size: 1rem; line-height: 1.45; color: var(--muted); }
+.pv-lesson-done-stats { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.pv-lesson-done-stat { display: inline-flex; align-items: center; gap: 6px; font-size: 1.0625rem; color: var(--ink); }
+.pv-lesson-done .pv-prizes { padding: 12px 16px 6px; }
+/* A prize: the chest crouches, jumps, lands and shines, then the prize rises from it (once; still with reduced motion). */
+.pv-prize { display: flex; align-items: flex-start; gap: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--success); background: var(--success-soft); }
+.pv-prize-chest { position: relative; flex: none; width: 44px; height: 44px; }
+.pv-prize-shine { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; pointer-events: none; }
+.pv-prize-shine::before {
+  content: ""; position: absolute; top: -8px; bottom: -8px; left: 0; width: 10px; background: #fff; opacity: 0;
+  transform: translateX(-44px) rotate(20deg);
+}
+.pv-prize-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pv-prize-text strong { font-size: 1rem; font-weight: 500; line-height: 1.375; color: var(--ink); }
+.pv-prize-text span { font-size: 0.875rem; line-height: 1.43; color: var(--muted); }
+.pv .pv-prize-use { align-self: flex-start; min-height: 44px; margin-top: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-prize.is-unwrapping .pv-prize-chest .pv-obj { animation: pv-chest-jump 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 500ms) both; transform-origin: 50% 100%; }
+  .pv-prize.is-unwrapping .pv-prize-shine::before { animation: pv-shine 0.48s ease-in-out calc(var(--delay, 500ms) + 560ms) both; }
+  .pv-prize.is-unwrapping .pv-prize-text { animation: pv-prize-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--delay, 500ms) + 700ms) both; }
+}
+@keyframes pv-shine { 0% { opacity: 0.55; transform: translateX(-44px) rotate(20deg); } 99% { opacity: 0.55; } 100% { opacity: 0; transform: translateX(44px) rotate(20deg); } }
+@keyframes pv-prize-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Today's quests, led by the 3D chest; each quest a line with a thin mint bar and its count in mono. */
 .pv .pv-quests-card { padding: 16px 20px; }
@@ -584,10 +642,10 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .pv-sub-head .pv-h1 { font-size: 1.5rem; }
 .pv-sub-head .pv-h1:focus { outline: none; }
 
-/* The first read's stand-in, drawn where the stats line, the unit card and the drill card will sit. */
+/* The first read's stand-in, drawn where the stats line, the hero and the track will sit. */
 .pv-skel .pv-skel-line { height: 28px; width: 70%; border-radius: 8px; }
-.pv-skel .pv-skel-unit { height: 232px; border-radius: 16px; }
-.pv-skel .pv-skel-drill { height: 240px; border-radius: 16px; }
+.pv-skel .pv-skel-hero { height: 300px; border-radius: 16px; }
+.pv-skel .pv-skel-track { height: 88px; border-radius: 16px; }
 
 @media (min-width: 641px) {
   .pv-game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

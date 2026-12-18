@@ -99,7 +99,7 @@ export function pillLine(a: ListenAllowance): string {
   if (a.isPro || !a.known) return `Up to ${cap} · sends when you stop`;
   if (a.trialLeft > 0) return `Trial: ${a.trialLeft} of ${a.trialTotal} left · up to ${cap}`;
   if (a.freeLeft > 0) return `Free: ${a.freeLeft} of ${a.freePerWeek} left this week · up to ${cap}`;
-  return `${a.boughtLeft} bought left · up to ${cap}`;
+  return `${a.boughtLeft} extra left · up to ${cap}`;
 }
 
 /** The card when a free account has none left (R3/4). */

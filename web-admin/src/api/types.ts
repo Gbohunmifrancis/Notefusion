@@ -1559,6 +1559,11 @@ export interface PracticeBadgeStat {
   earnedAllTime: number;
 }
 
+export interface PracticePrizeStat {
+  key: string;
+  granted: number;
+}
+
 export interface PracticeAnalytics {
   fromUtc: string;
   toUtc: string;
@@ -1573,6 +1578,8 @@ export interface PracticeAnalytics {
   allowance: PracticeAllowance;
   reminders: PracticeRemindersAnalytics;
   badges: PracticeBadgeStat[];
+  prizes: PracticePrizeStat[];
+  prizeAccounts: number;
 }
 
 /* ── Practice reminder log (GET /api/admin/practice-reminders) ──────────────

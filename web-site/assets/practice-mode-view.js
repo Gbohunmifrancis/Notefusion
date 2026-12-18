@@ -1293,6 +1293,7 @@
           try { m.takeUrl = URL.createObjectURL(blob); } catch (e) { m.takeUrl = null; }
           track("practice_mode_marked", "mode=" + ex.mode + ";score=" + grade.score + ";xp=" + ((grade.reward && grade.reward.xpGained) || 0));
           P().rewardEvents(grade.reward).forEach(function (e) { track(e.name, e.detail); });
+          if (ctx.prizes) ctx.prizes(grade.reward && grade.reward.prizes);
           render();
           askTip(grade, g);
           window.scrollTo({ top: 0 }); // smooth by the stylesheet, unless less motion is asked for

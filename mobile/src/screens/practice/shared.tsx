@@ -22,6 +22,8 @@ import { countInFor, takeClip } from "../../lib/modeAudio";
 import { allowanceLine } from "../../lib/practiceProgress";
 import { recordTake, refreshHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { acknowledgeGrade } from "../../lib/practiceReward";
+import { toastPrizes } from "../../lib/prizeToast";
+import { useSubscription } from "../../lib/subscription";
 import { modePath, modeSubtitle, modeTitle, takeSeconds, unitJustCompleted, type ModePath as Path } from "../../lib/practiceModes";
 import { pathSubtitle } from "../../lib/practiceLook";
 import { MicDenied, type useModeTake } from "../../lib/useModeTake";
@@ -62,6 +64,7 @@ export function useModeExercises(mode: Exclude<PracticeModeId, "warm-up">) {
  */
 export function useGrade(take: Take) {
   const [error, setError] = useState<string | null>(null);
+  const { isPro } = useSubscription();
   const sing = useCallback(async (ex: PracticeExercise, headphones = false): Promise<{ grade: PracticeModeGrade; uri: string } | null> => {
     setError(null);
     const countIn = countInFor(ex);
@@ -77,6 +80,7 @@ export function useGrade(take: Take) {
       if (!got) return null;
       recordTake(got.value.sessionId, got.value.hearts);
       acknowledgeGrade({ score: got.value.score, reward: got.value.reward });
+      toastPrizes(got.value.reward?.prizes, isPro);
       void logAnalyticsEvent("practice_mode_marked", { mode: ex.mode, exercise: ex.id, score: got.value.score });
       return { grade: got.value, uri: got.uri };
     } catch (e) {
@@ -89,7 +93,7 @@ export function useGrade(take: Take) {
       } else setError(err ? err.message : (e as Error).message);
       return null;
     }
-  }, [take]);
+  }, [take, isPro]);
   return { sing, error, setError };
 }
 

@@ -57,6 +57,7 @@ import { fonts, motion, radii, spacing, typography, type Palette, type Shadows }
 import { useThemedStyles, useColors } from '../lib/theme';
 import type { PracticeProgress, SavedTranscription } from '../api/types';
 import { streakSnapshot, xpAmount } from '../lib/practiceProgress';
+import { homeChipPrize } from '../lib/practiceLesson';
 import { rememberStreak } from '../lib/practiceReminder';
 import { refreshProfilePicture, useAccountJoinedAt } from '../lib/profilePicture';
 import { useBreath } from '../lib/breath';
@@ -152,6 +153,7 @@ export function HomeScreen({ navigation }: Props) {
   const [practice, setPractice] = useState<PracticeProgress | null>(null);
   /** This Home has an answer for this account's progress (the freshness is the app's, an account's read is not). */
   const progressRead = useRef(false);
+  const prizeCaption = homeChipPrize(practice?.prizes);
   const styles = useThemedStyles(makeStyles);
   const colors = useColors();
 
@@ -591,23 +593,30 @@ export function HomeScreen({ navigation }: Props) {
               <View style={styles.headerActions}>
                 {/* Practice: the streak and XP, a tap from the Practice tab. */}
                 {practice ? (
-                  <Touchable
-                    onPress={() => navigation.navigate('Practice')}
-                    style={styles.practiceChip}
-                    radius={radii.pill}
-                    // A 32 px chip, 48 tall to a thumb; less to the sides, where the avatar is.
-                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                    accessibilityLabel={`Practice: ${practice.streak.current}-day streak, ${xpAmount(practice.xp)}, level ${practice.level.name}`}
-                  >
-                    <Icon
-                      name="streak"
-                      size={15}
-                      color={practice.streak.current > 0 ? colors.play : colors.textMuted}
-                    />
-                    <Text style={styles.practiceChipText}>{practice.streak.current}</Text>
-                    <View style={styles.practiceChipDivider} />
-                    <Text style={styles.practiceChipText}>{xpAmount(practice.xp)}</Text>
-                  </Touchable>
+                  <View>
+                    <Touchable
+                      onPress={() => navigation.navigate('Practice')}
+                      style={styles.practiceChip}
+                      radius={radii.pill}
+                      // A 32 px chip, 48 tall to a thumb; less to the sides, where the avatar is.
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      accessibilityLabel={`Practice: ${practice.streak.current}-day streak, ${xpAmount(practice.xp)}, level ${practice.level.name}`}
+                    >
+                      <Icon
+                        name="streak"
+                        size={15}
+                        color={practice.streak.current > 0 ? colors.play : colors.textMuted}
+                      />
+                      <Text style={styles.practiceChipText}>{practice.streak.current}</Text>
+                      <View style={styles.practiceChipDivider} />
+                      <Text style={styles.practiceChipText}>{xpAmount(practice.xp)}</Text>
+                    </Touchable>
+                    {prizeCaption ? (
+                      <Text style={styles.practiceChipPrize} numberOfLines={1}>
+                        {prizeCaption}
+                      </Text>
+                    ) : null}
+                  </View>
                 ) : null}
                 {/* The account, as on every tab: the avatar (Pro's gold ring) opens Profile. */}
                 <HeaderAvatar />
@@ -915,6 +924,17 @@ const makeStyles = (c: Palette, s: Shadows) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+    },
+    // Under the chip, out of the flow: the header never moves or grows, and it stays inside the screen's edge.
+    practiceChipPrize: {
+      ...typography.caption,
+      fontSize: 11,
+      color: c.textMuted,
+      position: 'absolute',
+      top: '100%',
+      right: 0,
+      maxWidth: 160,
+      marginTop: 2,
     },
     practiceChip: {
       flexDirection: 'row',

@@ -204,6 +204,9 @@ public sealed record PracticeRemindersAnalyticsDto(
 /// <summary>A badge: how many earned it in the window and ever.</summary>
 public sealed record PracticeBadgeStatDto(string Code, string Title, int EarnedInWindow, int EarnedAllTime);
 
+/// <summary>Prizes granted in the window under one rung of the ladder (<c>grade</c> sums every grade-* key).</summary>
+public sealed record PracticePrizeStatDto(string Key, int Granted);
+
 public sealed record PracticeAnalyticsDto(
     DateTime FromUtc,
     DateTime ToUtc,
@@ -217,4 +220,6 @@ public sealed record PracticeAnalyticsDto(
     IReadOnlyList<PathTrackStatDto> Path,
     PracticeAllowanceDto Allowance,
     PracticeRemindersAnalyticsDto Reminders,
-    IReadOnlyList<PracticeBadgeStatDto> Badges);
+    IReadOnlyList<PracticeBadgeStatDto> Badges,
+    IReadOnlyList<PracticePrizeStatDto> Prizes,
+    int PrizeAccounts);

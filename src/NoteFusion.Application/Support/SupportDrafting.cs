@@ -156,7 +156,7 @@ public static class SupportAccountFacts
                 var take = await TrialUsage.ReadFreeTakeAsync(db, userId, null, now, ct);
                 var credits = await TrialUsage.CountSongCreditsAsync(db, userId, now, ct);
                 lines.Add($"This month's free take: {(take.Available ? "still to be had" : "used")}, back {take.ResetsAtUtc:ddd d MMM HH:mm} UTC.");
-                lines.Add($"Song credits left: {credits.Remaining} of {credits.Bought} bought (they never expire).");
+                lines.Add($"Song credits left: {credits.Remaining} of {credits.Bought} bought or earned in Practice (they never expire).");
                 lines.Add($"Locked takes in the last day: {take.LockedToday} of {PayPerSong.LockedPerDay}"
                           + (take.NextLockedAtUtc is { } next ? $", the next allowed {next:ddd d MMM HH:mm} UTC." : "."));
             }
@@ -166,7 +166,7 @@ public static class SupportAccountFacts
                 // The trial (FreeTrial), counted on the account and its inbox here (no device in a support thread).
                 var trialUsed = await FreeTrial.CountUsedAsync(db, await TrialUsage.MailboxAccountsAsync(db, userId, ct), null, now, ct);
                 lines.Add($"Trial transcriptions (everything Pro has) used: {Math.Min(trialUsed, FreeTrial.Transcriptions)} of {FreeTrial.Transcriptions}.");
-                lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Bought transcriptions left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
+                lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Extra transcriptions (bought or earned in Practice) left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
             }
         }
 

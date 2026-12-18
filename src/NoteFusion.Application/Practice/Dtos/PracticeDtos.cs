@@ -110,7 +110,8 @@ public sealed record PracticeProgressDto(
     IReadOnlyList<string>? Modes = null,
     PracticeSeasonDto? Season = null,
     DailyQuestsDto? Quests = null,
-    HeartsDto? Hearts = null);
+    HeartsDto? Hearts = null,
+    PrizeTrackDto? Prizes = null);
 
 /// <summary>
 /// The day's three quests (the same for everyone that day), how far today's marked takes have got with each, and the
@@ -189,7 +190,9 @@ public sealed record PracticeRewardDto(
     bool LevelUp,
     LevelDto Level,
     int Streak,
-    IReadOnlyList<BadgeDto> NewBadges);
+    IReadOnlyList<BadgeDto> NewBadges,
+    IReadOnlyList<PracticePrizeDto>? Prizes = null,
+    bool PrizeWaiting = false);
 
 /// <summary>
 /// GET /api/practice/drills/next (and its old name, /drills/today): the next drill on the singer's practice path — a
@@ -234,3 +237,21 @@ public sealed record DrillDto(
 /// them silently).
 /// </summary>
 public sealed record PracticeRemindersDto(bool Enabled, int Hour, bool Sound);
+
+/// <summary>
+/// A prize just collected on a recorded take. <c>Kind</c>: "transcription" or "proDays". <c>ProUntilUtc</c>: when the
+/// Pro days run to (null for a transcription).
+/// </summary>
+public sealed record PracticePrizeDto(string Key, string Kind, int Amount, string Title, string Line, DateTime? ProUntilUtc);
+
+/// <summary>
+/// One rung of the reward track. <c>Kind</c>: "transcription" or "proDays". <c>State</c>: "earned", "next" (the first
+/// rung not held) or "ahead".
+/// </summary>
+public sealed record PrizeStepDto(string Key, int Day, string Kind, int Amount, string State);
+
+/// <summary>
+/// The reward track: the streak's rungs, the days to the next one and its kind, the free transcriptions earned and not
+/// yet used, and whether a prize is waiting (on a verified email).
+/// </summary>
+public sealed record PrizeTrackDto(IReadOnlyList<PrizeStepDto> Steps, int? DaysToNext, string? NextKind, int UnusedTranscriptions, bool Waiting);

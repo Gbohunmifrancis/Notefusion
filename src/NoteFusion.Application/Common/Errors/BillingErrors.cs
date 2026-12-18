@@ -113,10 +113,10 @@ public static class BillingErrors
         return Error.Forbidden("BILLING_FREE_TIER_LIMIT",
             (free == 1
                 ? bought > 0
-                    ? $"You've used this week's free transcription and the {bought} you bought. The free one comes back on {back}. "
+                    ? $"You've used this week's free transcription and the {bought} extra you had. The free one comes back on {back}. "
                     : $"You've used this week's free transcription. It comes back on {back}. "
                 : bought > 0
-                    ? $"You've used this week's {free} free transcriptions and the {bought} you bought. The free ones come back on {back}. "
+                    ? $"You've used this week's {free} free transcriptions and the {bought} extra you had. The free ones come back on {back}. "
                     : $"You've used this week's {free} free transcriptions. They come back on {back}. ")
             + "Buy just this song, or upgrade to Pro for unlimited transcriptions.");
     }

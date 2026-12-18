@@ -45,6 +45,8 @@ import { logAnalyticsEvent } from "../../lib/analytics";
 import { leadInPlan } from "../../lib/practice";
 import { allowanceLine, rewardMoment } from "../../lib/practiceProgress";
 import { acknowledgeGrade } from "../../lib/practiceReward";
+import { toastPrizes } from "../../lib/prizeToast";
+import { useSubscription } from "../../lib/subscription";
 import { badgeArt, celebrationFor, playfulRewardLine, seasonConfettiArt, starsFor } from "../../lib/practiceTrack";
 import { MODE_TAIL_SEC, TUNE_LEVEL, takeSound } from "../../lib/practiceModes";
 import {
@@ -91,6 +93,7 @@ export function SeasonPathScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, "SeasonPath">>();
   const reduceMotion = useReducedMotion();
+  const { isPro } = useSubscription();
   const take = useModeTake({ marked: true });
   const { hearts, out: heartsOut } = useHeartsOut();
   const season: SeasonName = route.params?.season === "halloween" ? "halloween" : "christmas";
@@ -219,6 +222,7 @@ export function SeasonPathScreen() {
         const line = playful ? playfulRewardLine(result.reward) : moment?.line ?? rewardMoment(result.reward)?.line;
         if (how !== "quiet" && line) showToast(line);
       }
+      toastPrizes(result.reward?.prizes, isPro);
       void load(true);
     } catch (e) {
       if (!live.current) return;

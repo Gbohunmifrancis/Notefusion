@@ -136,6 +136,7 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
         var allowance = await BuildAllowance(w, windowTakes, ct);
         var reminders = await BuildReminders(w, sessions, ct);
         var badges = await BuildBadges(w, daily, ct);
+        var (prizes, prizeAccounts) = await BuildPrizes(w, ct);
 
         return new PracticeAnalyticsDto(
             range.FromUtc,
@@ -150,7 +151,9 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
             path,
             allowance,
             reminders,
-            badges);
+            badges,
+            prizes,
+            prizeAccounts);
     }
 
     // ── Headline ────────────────────────────────────────────────────────────
@@ -723,5 +726,23 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
             .. allTime.Keys.Where(c => !known.Contains(c)).Order(StringComparer.Ordinal).Select(c => new PracticeBadgeStatDto(
                 c, c, recent.Count(a => a.Code == c), allTime[c])),
         ];
+    }
+
+    // ── Prizes ──────────────────────────────────────────────────────────────
+
+    private static readonly string[] PrizeLadder = ["streak-7", "streak-14", "streak-30", "streak-60"];
+
+    private async Task<(IReadOnlyList<PracticePrizeStatDto>, int)> BuildPrizes(Window w, CancellationToken ct)
+    {
+        var granted = await _db.RealPracticePrizes().AsNoTracking()
+            .Where(p => p.GrantedAtUtc >= w.Range.FromUtc && p.GrantedAtUtc < w.Range.ToUtc)
+            .Select(p => new { p.UserId, p.Key })
+            .ToListAsync(ct);
+        IReadOnlyList<PracticePrizeStatDto> rows =
+        [
+            .. PrizeLadder.Select(k => new PracticePrizeStatDto(k, granted.Count(p => p.Key == k))),
+            new("grade", granted.Count(p => p.Key.StartsWith("grade-", StringComparison.Ordinal))),
+        ];
+        return (rows, granted.Select(p => p.UserId).Distinct().Count());
     }
 }

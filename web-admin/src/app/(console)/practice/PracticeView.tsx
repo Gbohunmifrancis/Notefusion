@@ -50,6 +50,7 @@ const SECTIONS = [
   { id: "allowance", label: "Drill allowance" },
   { id: "reminders", label: "Reminders" },
   { id: "badges", label: "Badges" },
+  { id: "prizes", label: "Prizes" },
 ] as const;
 
 const TRACKS = [
@@ -219,6 +220,7 @@ function PracticeBody({ d }: { d: PracticeAnalytics }) {
       <AllowanceSection d={d} />
       <RemindersSection d={d} />
       <BadgesSection d={d} />
+      <PrizesSection d={d} />
     </div>
   );
 }
@@ -831,6 +833,33 @@ function BadgesSection({ d }: { d: PracticeAnalytics }) {
           />
         </div>
       </div>
+    </Section>
+  );
+}
+
+// ── Prizes ──────────────────────────────────────────────────────────────────
+
+const PRIZE_WORDS: Record<string, string> = {
+  "streak-7": "7-day streak · free song",
+  "streak-14": "14-day streak · free song",
+  "streak-30": "30-day streak · 7 days of Pro",
+  "streak-60": "60-day streak · 7 days of Pro",
+  grade: "Grade finished · free song",
+};
+
+function PrizesSection({ d }: { d: PracticeAnalytics }) {
+  return (
+    <Section id="prizes" title="Prizes" description="Given once each, when the take that earned one is recorded.">
+      <ChartCard
+        title="Prizes"
+        info="Prizes granted in these dates. Grades finished are summed into one row."
+        table={<DataTable head={["Prize", "Granted"]} rows={d.prizes.map((p) => [PRIZE_WORDS[p.key] ?? p.key, p.granted])} />}
+      >
+        <DataTable head={["Prize", "Granted"]} rows={d.prizes.map((p) => [PRIZE_WORDS[p.key] ?? p.key, p.granted])} />
+        <p className="mt-3 text-sm text-muted-foreground">
+          {formatCount(d.prizeAccounts)} {d.prizeAccounts === 1 ? "account" : "accounts"} collected a prize
+        </p>
+      </ChartCard>
     </Section>
   );
 }

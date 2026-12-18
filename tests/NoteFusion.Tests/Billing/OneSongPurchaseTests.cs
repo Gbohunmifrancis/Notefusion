@@ -91,7 +91,7 @@ public class OneSongPurchaseTests
         Assert.Equal(0, after.BoughtTranscriptionsRemaining);
         var refused = await SubmitUpload(h, user, api);
         Assert.Equal("BILLING_FREE_TIER_LIMIT", refused.Error.Code);
-        Assert.Contains("the 1 you bought", refused.Error.Message);
+        Assert.Contains("the 1 extra you had", refused.Error.Message);
     }
 
     [Fact]

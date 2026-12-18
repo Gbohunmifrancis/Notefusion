@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Dtos;
 using NoteFusion.Application.Practice.Games;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Application.Practice.Queries;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -33,11 +35,13 @@ public sealed class GradePracticeGameCommandHandler : IRequestHandler<GradePract
     private readonly IClientTimeZone _timeZone;
     private readonly IQuotaGate _gate;
     private readonly PracticeRecorder _recorder;
+    private readonly ILogger<GradePracticeGameCommandHandler>? _logger;
 
     public GradePracticeGameCommandHandler(
         IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IClientTimeZone timeZone, IQuotaGate gate,
-        PracticeRecorder recorder)
+        PracticeRecorder recorder, ILogger<GradePracticeGameCommandHandler>? logger = null)
     {
+        _logger = logger;
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
@@ -74,6 +78,8 @@ public sealed class GradePracticeGameCommandHandler : IRequestHandler<GradePract
                 userId, PracticeKind.Game, mark.Score, mark.Right, 0, mark.Answered - mark.Right, deal.Rounds.Count - mark.Answered,
                 seconds, _clock.UtcNow, today, drillId: deal.DealId);
             reward = await _recorder.RecordAsync(session, cancellationToken);
+            var prizes = await PracticePrizeGrant.TryAsync(_db, userId, reward.Streak, null, _clock.UtcNow, _logger, cancellationToken);
+            reward = reward with { Prizes = prizes.Granted, PrizeWaiting = prizes.Waiting };
         }
 
         return new PracticeGameGradeDto(

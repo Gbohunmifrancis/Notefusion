@@ -49,7 +49,7 @@ const TITLES: Record<RecordingKind, string> = {
 };
 
 function boughtLine(n: number): string {
-  return n === 1 ? "Uses your last bought song" : `Uses 1 of your ${n} bought songs`;
+  return n === 1 ? "Uses your last extra song" : `Uses 1 of your ${n} extra songs`;
 }
 
 function trialLine(n: number): string {

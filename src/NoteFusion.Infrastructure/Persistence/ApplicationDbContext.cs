@@ -44,6 +44,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Choir> Choirs => Set<Choir>();
     public DbSet<ChoirMember> ChoirMembers => Set<ChoirMember>();
     public DbSet<ReferralWeek> ReferralWeeks => Set<ReferralWeek>();
+    public DbSet<PracticePrize> PracticePrizes => Set<PracticePrize>();
 
     public DbSet<Plan> Plans => Set<Plan>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();

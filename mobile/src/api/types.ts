@@ -595,6 +595,8 @@ export interface PracticeProgress {
   quests?: DailyQuests | null;
   /** The singer's practice hearts (C# `HeartsDto`); null from an older server. */
   hearts?: Hearts | null;
+  /** The reward track (C# `PrizeTrackDto`); null from an older server. */
+  prizes?: PrizeTrack | null;
 }
 
 /**
@@ -987,6 +989,39 @@ export interface PracticeReward {
   level: PracticeLevel;
   streak: number;
   newBadges: PracticeBadge[];
+  /** Prizes this take earned (mirrors PracticePrizeDto), once each per account ever. */
+  prizes?: PracticePrize[] | null;
+  /** A prize is held back only until the email is verified. */
+  prizeWaiting?: boolean;
+}
+
+/** A practice prize granted by a take: a free transcription or days of Pro. */
+export interface PracticePrize {
+  key: string;
+  kind: "transcription" | "proDays";
+  amount: number;
+  title: string;
+  line: string;
+  /** Where the Pro days run to (null for a transcription). */
+  proUntilUtc: string | null;
+}
+
+/** One rung of the reward track. */
+export interface PrizeStep {
+  key: string;
+  day: number;
+  kind: "transcription" | "proDays";
+  amount: number;
+  state: "earned" | "next" | "ahead";
+}
+
+/** The reward track on the progress read. */
+export interface PrizeTrack {
+  steps: PrizeStep[];
+  daysToNext: number | null;
+  nextKind: "transcription" | "proDays" | null;
+  unusedTranscriptions: number;
+  waiting: boolean;
 }
 
 /**

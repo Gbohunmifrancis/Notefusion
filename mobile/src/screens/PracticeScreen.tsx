@@ -12,15 +12,16 @@
  * Focused — the exact score and cents, the take's overall tuning, "Replay my take", and less fuss. The server picks
  * each track's drills; XP, levels, streaks and badges are the same on both.
  *
- * Game-coloured, as the web's hub (web-site/assets/practice-view.js; board s-practice-fun/s1 after c-practice/6a): a top
- * bar of level, streak, XP and the day's quests (`PracticeTopBar`; the first three open "Your progress",
- * `PracticeProgress`: the stat cards, the week and the badges); the unit's banner and its drills as a winding path of
- * stops (`PathMap`: START opens the drill card's own main action, the card under it); the season's card; the day's
- * quests and their chest (`QuestsCard`, read off `progress.quests`); the arcade (`PracticeGame`: the quick games, tapped
- * not sung, stage after stage at the level kept on this phone, `lib/arcadeStore`); and "More ways to practise" (Playful:
- * "More ways to play") — the modes the server says are live (`progress.modes`), each pushing `PracticeMode`. One Doh on
- * screen: Playful's beside START (in the drill card when there is no path; the track pill takes an icon), Focused's one
- * small Doh beside the modes.
+ * One hero, three-drill lessons and the prize track (docs/superpowers/specs/2026-12-18-practice-rewards-and-flow-design.md):
+ * a top bar of streak, hearts, XP and grade (`PracticeTopBar`; it opens "Your progress", `PracticeProgress`); the hero
+ * (`HeroCard`: today's one thing in words, the drill as a hymn-book line, "Start lesson ▶"), the reward track
+ * (`PrizeTrack`: 7 · 14 · 30 · 60 days); then the season's card, the day's quests, the choir's league, the arcade and the
+ * modes, each a folded row (`FoldedRow`) that opens in place. A lesson is three drills of the path in a row
+ * (lib/practiceLesson): Start lesson plays the drill's tune, the count-in, then listens; once the marks land the result
+ * bar rises (`LessonBar`), and Continue starts the next drill's take at once. After the third (or when a free singer's
+ * hearts run out) the summary (`LessonSummary`: XP, the streak, the track moving, each prize unwrapped) takes the hero's
+ * place, and only on leaving it may the break's ad be offered; never between a lesson's drills. One Doh on screen:
+ * Playful's beside the hero's heading.
  *
  * A tab (board a-core/04), reached from the tab bar, Home's streak chip and every practice reminder. A tab stays
  * mounted, so leaving it mid-take stops the take, as leaving the old pushed screen did.
@@ -62,7 +63,7 @@ import { choirApi, practiceApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import type { AxiosError } from "axios";
 import { classifySendFailure } from "../lib/sendQueue";
-import type { ChoirLeague, Drill, GradeResult, PracticeProgress, PracticeSeason, PracticeTrack } from "../api/types";
+import type { ChoirLeague, Drill, GradeResult, PracticePrize, PracticeProgress, PracticeSeason, PracticeTrack } from "../api/types";
 import { fonts, nightFonts, radii, spacing, typography, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
 import { leadInFor, noteDueAt, partSeconds } from "../lib/take";
@@ -73,10 +74,6 @@ import { rememberStreak } from "../lib/practiceReminder";
 import {
   allowanceLine,
   canTakeMarked,
-  nextAction,
-  pathLine,
-  unitBarFraction,
-  unitLine,
   streakSnapshot,
 } from "../lib/practiceProgress";
 import {
@@ -101,25 +98,46 @@ import { ChoirLeagueCard } from "../components/practice/ChoirLeagueCard";
 import { GameTiles } from "../components/practice/GameTiles";
 import { PracticeTopBar } from "../components/practice/PracticeTopBar";
 import { OutOfHearts } from "../components/practice/OutOfHearts";
-import { DoubleXp } from "../components/practice/DoubleXp";
-import { useBreakAd } from "../lib/useBreakAd";
-import { HeartLoss } from "../components/practice/HeartLoss";
+import { useBreakAd, type BreakTake } from "../lib/useBreakAd";
 import { marksMayStart, recordTake, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
 import { QuestsCard } from "../components/practice/QuestsCard";
-import { UnitCard } from "../components/practice/UnitCard";
+import { HeroCard } from "../components/practice/HeroCard";
+import { LessonBar } from "../components/practice/LessonBar";
+import { LessonSummary } from "../components/practice/LessonSummary";
+import { PrizeTrack } from "../components/practice/PrizeTrack";
+import { FoldedRow } from "../components/practice/FoldedRow";
+import { heroLine, lessonAfter, refusedForGood } from "../lib/practiceLesson";
+import { useSubscription } from "../lib/subscription";
 import { Object3d } from "../components/practice/Object3d";
-import { chestJustOpened, pathStops, type ArcadeKept } from "../lib/practiceArcade";
+import { chestJustOpened, type ArcadeKept } from "../lib/practiceArcade";
 import { recallAllArcade } from "../lib/arcadeStore";
 import type { PracticeGameId } from "../api/types";
 import { MarkingBar } from "../components/practice/MarkingBar";
 import { MARK_STEP_MS } from "../components/practice/useMarkReveal";
 import { hubModes } from "../lib/practiceModes";
-import { drillOf, hymnLine } from "../lib/practiceLook";
+import { questsDone } from "../lib/practiceLook";
 import { momentsFor, type MomentPiece } from "../lib/practiceMoments";
 import type { RootStackParams } from "../navigation/types";
 import { useRecorderWatched } from "../lib/micLive";
 
-type Phase = "idle" | "leadin" | "singing" | "grading";
+/** `tune`: the drill played once before its count-in, what the singer matches. */
+type Phase = "idle" | "tune" | "leadin" | "singing" | "grading";
+
+/** The lesson running: its drills marked so far, what they earned, and the last take (for the summary's break). */
+interface Lesson {
+  done: number;
+  xp: number;
+  scores: number[];
+  prizes: PracticePrize[];
+  /** A take's prize is held back until the email is verified. */
+  waiting: boolean;
+  /** The streak when the lesson began, where the summary's track starts moving from. */
+  fromStreak: number;
+  lastTake: BreakTake | null;
+}
+
+/** The folded rows under the reward track. */
+type Fold = "season" | "quests" | "league" | "arcade" | "modes";
 
 /** A practice take: the voice at 32 kbps, a third of the upload for the same marks (lib/recordingPreset). */
 const RECORDING = { ...RecordingPresets.HIGH_QUALITY, ...PRACTICE_PROFILE };
@@ -130,6 +148,10 @@ const MIC_REFUSED = "Microphone permission is needed to sing the drill.";
 /** A take still not marked after this long: "Still marking — slow connection". */
 const SLOW_MARK_MS = 8000;
 const MARKING_LINE = { upload: "Listening back…", check: "Checking each note…", slow: "Still marking — slow connection" } as const;
+/** The quiet between the drill's tune and its count-in. */
+const TUNE_GAP_SEC = 0.4;
+/** The next drill could not be read after a take (the lesson's bar says it, with Retry). */
+const NEXT_FAILED = "Couldn't get your next drill. Check your connection, then try again.";
 
 export function PracticeScreen() {
   const colors = useColors();
@@ -163,6 +185,24 @@ export function PracticeScreen() {
   const [micBlocked, setMicBlocked] = useState(false);
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const breakAd = useBreakAd(setProgress);
+  /** The lesson running, or null. */
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  /** The lesson as last drawn, for a take's answer that lands after the render that started it. */
+  const lessonRef = useRef<Lesson | null>(null);
+  lessonRef.current = lesson;
+  /** The lesson's summary in the hero's place: after its drills, or early when the hearts ran out. */
+  const [summary, setSummary] = useState<"summary" | "outOfHearts" | null>(null);
+  /** A summary has been shown this session (until another lesson starts): the hero says "Lesson done". */
+  const [lessonDone, setLessonDone] = useState(false);
+  /** The next drill could not be read after the last take. */
+  const [nextFailed, setNextFailed] = useState(false);
+  /** The last take was turned down for good (lib/practiceLesson `refusedForGood`): the bar ends the lesson, no Retry. */
+  const [refused, setRefused] = useState(false);
+  const { isPro } = useSubscription();
+  /** Which folded rows are open (all closed at first). */
+  const [folds, setFolds] = useState<Partial<Record<Fold, boolean>>>({});
+  /** The result bar's height, so the toast and the page's end sit above it. */
+  const [barH, setBarH] = useState(0);
   /** While a take is marked (board s-practice-fun/s2): sending it, the server checking it, or a slow connection's wait. */
   const [marking, setMarking] = useState<"upload" | "check" | "slow">("upload");
 
@@ -176,8 +216,6 @@ export function PracticeScreen() {
 
   /** The reward line, with the level's emblem or the badge's sticker beside it when it is one. */
   const [toast, setToast] = useState<{ line: string; art: ArtName | null } | null>(null);
-  /** The marked take's reward line went up in the toast, so the marks do not say it a second time. */
-  const [rewardToasted, setRewardToasted] = useState(false);
   /** When the latest take's marks have landed (ms since the epoch): the stats, the unit card and the chest move then. */
   const [landsAt, setLandsAt] = useState(0);
   const toastAnim = useRef(new Animated.Value(0)).current;
@@ -187,6 +225,8 @@ export function PracticeScreen() {
   const player = useRef<AudioPlayer | null>(null);
   const audioFile = useRef<File | null>(null);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Ends the wait for the drill's tune: true once heard, false when the take is stopped first. */
+  const tuneWait = useRef<((heard: boolean) => void) | null>(null);
   const stopAt = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedAt = useRef(0);
   const live = useRef(true);
@@ -205,8 +245,7 @@ export function PracticeScreen() {
   /** Each quick game's level kept on this phone (the arcade's tiles). */
   const [arcade, setArcade] = useState<Partial<Record<PracticeGameId, ArcadeKept>> | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
-  /** Where the drill card and the arcade sit in the scroll, for the unit card's current row and "Play the Arcade". */
-  const drillY = useRef<number | null>(null);
+  /** Where the arcade's row sits in the scroll, for "Play the Arcade". */
   const arcadeY = useRef<number | null>(null);
 
   const load = useCallback(async () => {
@@ -221,6 +260,7 @@ export function PracticeScreen() {
       if (drillRef.current?.id !== d.id) {
         setGrade(null);
         setNext(null);
+        setNextFailed(false);
         setTakeUri(null);
       }
       setDrill(d);
@@ -243,7 +283,7 @@ export function PracticeScreen() {
     useCallback(() => {
       void load();
       return () => {
-        if (phaseRef.current === "leadin" || phaseRef.current === "singing") stop();
+        if (phaseRef.current === "tune" || phaseRef.current === "leadin" || phaseRef.current === "singing") stop();
         else if (phaseRef.current === "idle") cleanup();
       };
       // `stop` and `cleanup` only touch refs and setters.
@@ -266,6 +306,8 @@ export function PracticeScreen() {
     if (stopAt.current) clearTimeout(stopAt.current);
     tick.current = null;
     stopAt.current = null;
+    tuneWait.current?.(false);
+    tuneWait.current = null;
     try { player.current?.remove(); } catch { /* already released */ }
     player.current = null;
     try { if (audioFile.current?.exists) audioFile.current.delete(); } catch { /* already gone */ }
@@ -300,23 +342,6 @@ export function PracticeScreen() {
     toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }
 
-  /** Plays the drill once on the synth, at its tempo: what the singer is about to sing. */
-  function hear() {
-    if (!drill || phase !== "idle") return;
-    cleanup();
-    try {
-      const file = new File(Paths.cache, `notefusion-drill-${Date.now()}.wav`);
-      file.write(synthesizeMelodyWavBase64(drill.notes, drill.tempoBpm), { encoding: "base64" });
-      audioFile.current = file;
-      void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
-      player.current = createAudioPlayer({ uri: file.uri });
-      player.current.play();
-    } catch (e) {
-      if (__DEV__) console.warn("[practice] hear failed", e);
-      setError("Could not play the drill. Please try again.");
-    }
-  }
-
   /**
    * Saves the track, then loads the drill it offers (each track keeps its own place on the path). The picker closes at
    * once, with the drill card's stand-in until the track's drill is here; a refusal puts both back and reopens it.
@@ -329,8 +354,11 @@ export function PracticeScreen() {
     setPicking(false);
     setProgress((p) => (p ? { ...p, track: next } : p));
     setNext(null);
+    setNextFailed(false);
     setGrade(null);
     setTakeUri(null);
+    setLesson(null);
+    setSummary(null);
     let saved: PracticeProgress | null = null;
     try {
       saved = await practiceApi.setTrack(next);
@@ -370,7 +398,12 @@ export function PracticeScreen() {
     }
   }
 
-  async function sing(from: "main" | "again" = "main") {
+  /**
+   * A take of the drill (`opts.drill`, else the one on screen): with `tune`, the drill is played once first, what the
+   * singer matches, then the count-in and the listening, as a lesson's Start and Continue do.
+   */
+  async function sing(from: "main" | "again" = "main", opts: { drill?: Drill; tune?: boolean } = {}) {
+    const drill = opts.drill ?? drillRef.current;
     if (!drill || phase !== "idle" || startingRef.current) return;
     // At zero hearts (or under a practice ad) the microphone stays shut; the out-of-hearts card stands in the card.
     if (!marksMayStart()) return;
@@ -378,6 +411,7 @@ export function PracticeScreen() {
     setStarting(from);
     cleanup();
     setError(null);
+    setRefused(false);
     setGrade(null);
     setTakeUri(null);
     setUnsent(null);
@@ -387,6 +421,23 @@ export function PracticeScreen() {
         setError(MIC_REFUSED);
         setMicBlocked(onlySettingsCanGrant(perm));
         return;
+      }
+      if (opts.tune) {
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        const tune = new File(Paths.cache, `notefusion-drill-${Date.now()}.wav`);
+        tune.write(synthesizeMelodyWavBase64(drill.notes, drill.tempoBpm), { encoding: "base64" });
+        audioFile.current = tune;
+        player.current = createAudioPlayer({ uri: tune.uri });
+        player.current.play();
+        setPhase("tune");
+        void logAnalyticsEvent("drill_tune_played", { drill: drill.id });
+        const heard = await new Promise<boolean>((resolve) => {
+          tuneWait.current = resolve;
+          stopAt.current = setTimeout(() => resolve(true), (partSeconds(drill.notes, drill.tempoBpm) + TUNE_GAP_SEC) * 1000);
+        });
+        tuneWait.current = null;
+        if (!heard || !live.current) return;
+        cleanup();
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldRouteThroughEarpiece: false });
       const lead = leadInFor(drill.notes, drill.tempoBpm, drill.timeSignature);
@@ -464,6 +515,25 @@ export function PracticeScreen() {
       if (!live.current) return;
       recordTake(result.sessionId, result.hearts);
       setGrade(result);
+      setLesson((l) =>
+        l
+          ? {
+              ...l,
+              done: l.done + 1,
+              xp: l.xp + (result.reward?.xpGained ?? 0),
+              scores: [...l.scores, result.score],
+              prizes: [...l.prizes, ...(result.reward?.prizes ?? [])],
+              waiting: l.waiting || !!result.reward?.prizeWaiting,
+              lastTake: {
+                score: result.score,
+                sessionId: result.sessionId,
+                doubleXp: result.doubleXp,
+                hearts: result.hearts,
+                totalXp: result.reward?.xp ?? null,
+              },
+            }
+          : l,
+      );
       setTakeUri(uri);
       setPhase("idle");
       void logAnalyticsEvent("drill_completed", { drill: sung.id, score: result.score, xp: result.reward?.xpGained ?? 0 });
@@ -485,7 +555,6 @@ export function PracticeScreen() {
           earnedMoments.forEach((m) => void logAnalyticsEvent("practice_moment", { piece: m.piece }));
         }
       }, landed);
-      setRewardToasted(toasted);
       const line = result.milestone?.title ?? earned;
       // Android's live regions already read the toast and the milestone; iOS hears the line here.
       AccessibilityInfo.announceForAccessibility(
@@ -502,7 +571,9 @@ export function PracticeScreen() {
         setProgress(fresh);
         setDrill((d) => (d ? { ...d, allowance: fresh.drills } : d));
       }
+      // Kept when it came, so Continue goes on even if the connection drops now; none, and the bar offers Retry.
       setNext(upcoming);
+      setNextFailed(!upcoming);
     } catch (e) {
       clearTimeout(slow);
       if (!live.current) return;
@@ -514,6 +585,23 @@ export function PracticeScreen() {
         void refreshHearts().then((p) => { if (!p && live.current) setError(err.message); });
         return;
       }
+      // The day's marked drills are spent: say so on the hero ("Done for today") and end the lesson at its summary,
+      // never a Retry that sings a whole drill only to be refused again.
+      if (err.code === "PRACTICE_DAILY_LIMIT") {
+        setProgress((p) => (p ? { ...p, drills: { ...p.drills, used: p.drills.limit } } : p));
+        setDrill((d) => (d ? { ...d, allowance: { ...d.allowance, used: d.allowance.limit } } : d));
+        if (lessonRef.current) openSummary("summary");
+        else setError(err.message);
+        return;
+      }
+      // Turned down for good in any other way (the drill is gone): the API's sentence, and the bar's Done ends the
+      // lesson; the next lesson reads a fresh drill.
+      if (refusedForGood(err.code)) {
+        setError(err.message);
+        setRefused(true);
+        setNextFailed(true);
+        return;
+      }
       setError(err.message);
       if (classifySendFailure(err.code, (e as AxiosError)?.response?.status) !== "refused") {
         setUnsent({ uri, drill: sung, leadIn: lead });
@@ -521,22 +609,33 @@ export function PracticeScreen() {
     }
   }
 
-  /** On along the path: the drill fetched after the take (or fetched now), its marks cleared. */
-  async function goNext() {
-    if (phase !== "idle" || startingRef.current) return;
+  /**
+   * On along the path: the drill fetched after the take (or fetched now), its marks cleared; the drill, or null when it
+   * could not be read (the error is kept and the drill on screen stays, never a blank hero).
+   */
+  async function goNext(): Promise<Drill | null> {
+    if (phase !== "idle" || startingRef.current) return null;
     startingRef.current = true;
     if (!next) setStarting("main");
     cleanup();
     setError(null);
+    setRefused(false);
     try {
       const upcoming = next ?? (await practiceApi.nextDrill());
-      if (!live.current) return;
+      if (!live.current) return null;
       setDrill(upcoming);
+      drillRef.current = upcoming;
       setNext(null);
+      setNextFailed(false);
       setGrade(null);
       setTakeUri(null);
+      return upcoming;
     } catch (e) {
-      if (live.current) setError(toApiError(e).message);
+      if (live.current) {
+        setError(toApiError(e).message);
+        setNextFailed(true);
+      }
+      return null;
     } finally {
       startingRef.current = false;
       if (live.current) setStarting(null);
@@ -563,17 +662,15 @@ export function PracticeScreen() {
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null;
   const limitLine = allowance ? allowanceLine(allowance) : null;
   const hearts = storedHearts ?? progress?.hearts ?? null;
-  /** Out of hearts with no take in hand: the out-of-hearts card takes the drill card's place (its marks stay). */
+  /** Out of hearts with no take in hand: the out-of-hearts card takes the hero's button's place. */
   const outIdle = !!hearts && !canTakeMarked(hearts, new Date()) && phase === "idle";
   const track = progress?.track ?? null;
   const playful = track === "playful";
   const focused = track === "focused";
   const showPicker = !!progress && (track == null || picking);
-  const where = drill ? pathLine(drill) : null;
-  const onward = drill && grade ? nextAction(drill, next, track) : null;
-  /** Nothing left to mark today and nothing to move on to: the main button is the day's end. */
-  const doneForToday = left === 0 && !(onward && !onward.same);
-  /** The kept take, while its drill is the one on screen: the main button sends it again. */
+  /** Nothing left to mark today: the hero's button is the day's end. */
+  const doneForToday = left === 0;
+  /** The kept take, while its drill is the one on screen: Retry marks it without singing again. */
   const resendable = !!unsent && !!drill && unsent.drill.id === drill.id && !grade;
   // Doh's mood and line (Playful only): singing along, cheering, encouraging, worried, sleepy or waving.
   const scene = { picking: showPicker, recording: busy, grade, hasDrill: !!drill, drillsLeft: left };
@@ -597,11 +694,11 @@ export function PracticeScreen() {
   }, [drill]);
   // More ways to practise: the live modes in the track's words (a phone has no live pitch meter: no needle promised).
   const modeRows = progress ? hubModes(progress.modes, track, false) : [];
-  // The season's path, only while its season is on for the singer: one card under today's drill — the carols' pine
+  // The season's path, only while its season is on for the singer: one folded row under the track — the carols' pine
   // card (board d-christmas/03) or the Midnight path's pumpkin one (board j-halloween/03). Doh wears the season's
   // costume in Practice then (the cap, the witch hat), and there is still one Doh on screen. Christmas: on Focused
-  // the card's, so the modes' steps aside, and on Playful the buddy's, so the card has none. Halloween: on Playful
-  // the card's, with Boo beside him, so the buddy steps aside; Focused's card has neither Doh nor Boo.
+  // the card's, and on Playful the buddy's, so the card has none. Halloween: on Playful the card's, with Boo beside him,
+  // so the buddy steps aside; Focused's card has neither Doh nor Boo.
   const seasonFlag = useSeason();
   const seasonPath = progress?.season ?? null;
   const pathSeason = seasonPath ? seasonOf(seasonPath.season) : null;
@@ -609,19 +706,35 @@ export function PracticeScreen() {
   const cardDoh = !!seasonPath && !showPicker && (pathSeason === "halloween" ? playful : !playful);
   // A reward moment's Doh is the one Doh on screen while it cheers.
   const buddyShown = playful && !showPicker && !!drill && !(cardDoh && pathSeason === "halloween") && momentPiece !== "doh";
-  // The unit as the modulator card above its drill card (rows of 52 px, so every drill of the unit is listed): Playful's
-  // Doh stands beside its title then, and the drill card's steps aside (one Doh on screen). A drill with no place on a
-  // path draws none.
-  const stops = drill && !showPicker && !savingTrack ? pathStops(drill) : [];
-  /** The take just marked moves the path on: the unit card ticks its drill, and a milestone means the unit is done. */
-  const movedOn = !!grade && !!onward && !onward.same;
-  const line = drill ? hymnLine(drill.notes, drill.timeSignature) : null;
-  const drillCount = drill ? drillOf(drill) : null;
-  const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : "Sing it";
+
+  // The lesson's bar: up while a lesson runs and its last take was marked, or could not be (or its next drill could
+  // not be read), until the summary takes the hero's place.
+  const after =
+    lesson
+      ? lessonAfter({
+          done: lesson.done,
+          heartsLeft: hearts ? hearts.hearts : null,
+          pro: !!hearts?.unlimited,
+          marksLeftToday: left ?? Number.MAX_SAFE_INTEGER,
+          nextReady: !!next,
+          error: nextFailed,
+          refused,
+        })
+      : null;
+  const barShown = !!lesson && !summary && phase === "idle" && (!!grade || !!error);
+  const barError = grade ? (after === "retry" ? error ?? NEXT_FAILED : null) : error;
+  const barLabel = !grade
+    ? after === "summary" ? "Done" : "Retry"
+    : after === "retry" ? "Retry" : after === "next" ? "Continue" : "See how it went";
+  const hero = progress ? heroLine(progress.streak, lessonDone) : null;
+  // The waiting line comes from the track; a take that said so counts even when the progress read lagged.
+  const prizeTrack = progress?.prizes ? (lesson?.waiting ? { ...progress.prizes, waiting: true } : progress.prizes) : null;
+  const barBottom = Math.max(insets.bottom, spacing.sm) + spacing.xs + 64 + spacing.sm;
+  const toastBottom = barShown ? barBottom + barH + spacing.sm : Math.max(insets.bottom, spacing.sm) + spacing.xs + 64 + spacing.lg;
 
   // Android back (audit L56): mid-take it stops the take, which the singer sees end, rather than leaving the tab and
   // throwing it away unseen; with the style picker open over a chosen track it closes the picker. Otherwise it leaves.
-  const takeLive = phase === "leadin" || phase === "singing";
+  const takeLive = phase === "tune" || phase === "leadin" || phase === "singing";
   const pickerClosable = picking && !!track;
   useFocusEffect(
     useCallback(() => {
@@ -637,31 +750,110 @@ export function PracticeScreen() {
     }, [takeLive, pickerClosable]),
   );
 
-  /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
-  function mainAction() {
-    if (resendable) sendAgain();
-    else if (onward && !onward.same) {
-      // A break on the way to the next drill: a free singer may be shown the rewarded interstitial's intro first.
-      const take = grade
-        ? { score: grade.score, sessionId: grade.sessionId, doubleXp: grade.doubleXp, hearts: grade.hearts, totalXp: grade.reward?.xp ?? null }
-        : null;
-      breakAd.before(take, () => void goNext());
-    } else void sing();
+  // A take refused for want of hearts mid-lesson (nothing marked, nothing to continue): the summary comes early.
+  useEffect(() => {
+    if (lesson && !summary && !grade && phase === "idle" && outIdle) openSummary("outOfHearts");
+    // `openSummary` only touches setters and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson, summary, grade, phase, outIdle]);
+
+  /** Start lesson / Another lesson: a new lesson of three, its first drill's tune, count-in and take at once. */
+  async function startLesson() {
+    if (busy || startingRef.current || !progress) return;
+    setLesson({ done: 0, xp: 0, scores: [], prizes: [], waiting: false, fromStreak: progress.streak.current, lastTake: null });
+    setSummary(null);
+    setLessonDone(false);
+    void logAnalyticsEvent("practice_lesson_started", {});
+    // A drill fetched after the last lesson (or one that could not be) is the one to sing now.
+    const d = next || nextFailed ? await goNext() : drill;
+    if (d) void sing("main", { drill: d, tune: true });
   }
 
-  /** START: the drill card comes into view (its notes are what is sung) and its main action starts. */
-  function startFromPath() {
-    if (busy) return;
-    scrollToY(drillY.current);
-    if (!doneForToday) mainAction();
+  /** The bar's button: on to the next drill (sung at once), the summary, or Retry. */
+  async function onBar() {
+    if (busy || startingRef.current || !lesson) return;
+    if (!grade) {
+      // Turned down for good, or nothing left to mark today: the lesson ends here, never another take.
+      if (after === "summary") {
+        openSummary("summary");
+        return;
+      }
+      // The take was not marked (or not begun): send the kept one again; with the next drill not read yet, read it and
+      // sing what comes; else sing the drill again.
+      if (resendable) sendAgain();
+      else if (nextFailed) {
+        const d = await goNext();
+        if (d) void sing("main", { drill: d, tune: true });
+      } else void sing("main", { tune: true });
+      return;
+    }
+    if (after === "summary" || after === "outOfHearts") {
+      openSummary(after);
+      return;
+    }
+    // "next", or "retry" (no next drill in hand): read it (kept if it came) and sing it straight away.
+    const d = await goNext();
+    if (d) void sing("main", { drill: d, tune: true });
   }
+
+  /** The summary in the hero's place; the drill already fetched comes onto the hero for another lesson. */
+  function openSummary(kind: "summary" | "outOfHearts") {
+    setSummary(kind);
+    setLessonDone(true);
+    setGrade(null);
+    setTakeUri(null);
+    setError(null);
+    setRefused(false);
+    setUnsent(null);
+    if (next) {
+      setDrill(next);
+      drillRef.current = next;
+      setNext(null);
+    }
+    scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+    void logAnalyticsEvent("practice_lesson_summary", { drills: lesson?.done ?? 0, kind });
+  }
+
+  /**
+   * Done on the summary: only here may the break's ad be offered (never between a lesson's drills), counting the
+   * lesson's marked takes, so it comes as often as it did between drills (once in three marked takes).
+   */
+  function closeSummary() {
+    const take = summary === "summary" ? lesson?.lastTake ?? null : null;
+    breakAd.before(take, () => {
+      setSummary(null);
+      setLesson(null);
+    }, lesson?.done ?? 1);
+  }
+
+  // A next drill read only after the summary opened (or the lesson ended) goes onto the hero, so it never shows the
+  // drill just sung.
+  useEffect(() => {
+    if (!next || phase !== "idle" || !(summary || (lessonDone && !lesson))) return;
+    setDrill(next);
+    drillRef.current = next;
+    setNext(null);
+  }, [next, phase, summary, lessonDone, lesson]);
+
+  const toggle = (f: Fold) => setFolds((o) => ({ ...o, [f]: !o[f] }));
+
+  /** The hero's one button, while no take runs and the lesson's bar does not lead. */
+  const heroAction =
+    busy || barShown || outIdle
+      ? null
+      : {
+          label: doneForToday ? "Done for today" : lesson ? "Sing it ▶" : lessonDone ? "Another lesson" : "Start lesson ▶",
+          onPress: () => void (lesson ? sing("main", { tune: true }) : startLesson()),
+          loading: starting === "main",
+          disabled: doneForToday,
+        };
 
   return (
     <View style={styles.flex}>
       <Screen
         scroll
         scrollRef={scrollRef}
-        contentStyle={styles.screen}
+        contentStyle={barShown ? { ...styles.screen, paddingBottom: 120 + barH } : styles.screen}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />}
       >
         <TabHeader title="Practice" quiet>
@@ -728,180 +920,104 @@ export function PracticeScreen() {
               />
             ) : null}
 
-
-            {/* ── Today's drill (its stand-in while a new track's drill comes) ── */}
+            {/* ── The hero: today's one thing (its stand-in while a new track's drill comes), or the lesson's summary ── */}
             {savingTrack && !showPicker ? (
-              <>
-                <PathSkeleton styles={styles} />
-                <DrillSkeleton styles={styles} />
-              </>
-            ) : drill && !showPicker ? (
-              // A fragment, not a view: the card's layout is then its place in the scroll, where START scrolls to.
-              <>
-                {stops.length > 0 ? (
-                  <UnitCard
-                    drill={drill}
-                    stops={stops}
-                    startLabel={resendable ? "Send it again" : mainLabel}
-                    done={doneForToday && !resendable}
-                    sung={movedOn}
-                    unitDone={movedOn && !!grade?.milestone}
-                    landsAt={landsAt}
-                    onStart={startFromPath}
-                    doh={
-                      buddyShown ? (
-                        <LiveDoh mood={liveMood} line={buddy.line} size={64} costume={costume} dohMidi={dohMidi} tappable={false} />
-                      ) : null
-                    }
+              <DrillSkeleton styles={styles} />
+            ) : summary && lesson && !showPicker ? (
+              <LessonSummary
+                xp={lesson.xp}
+                scores={lesson.scores}
+                playful={playful}
+                streak={progress.streak.current}
+                fromStreak={lesson.fromStreak}
+                track={prizeTrack}
+                prizes={lesson.prizes}
+                outOfHearts={summary === "outOfHearts" && hearts ? hearts : null}
+                lastTake={summary === "summary" ? lesson.lastTake : null}
+                pro={isPro}
+                onProgress={setProgress}
+                onUseIt={() => {
+                  void logAnalyticsEvent("practice_prize_use", {});
+                  nav.navigate("Tabs", { screen: "Record" });
+                }}
+                onDone={closeSummary}
+              />
+            ) : drill && hero && !showPicker ? (
+              <HeroCard
+                title={hero.title}
+                line={hero.line}
+                drill={drill}
+                due={due}
+                doh={buddyShown ? <LiveDoh mood={liveMood} line={buddy.line} size={60} costume={costume} dohMidi={dohMidi} /> : null}
+                action={heroAction}
+              >
+                {phase === "tune" || phase === "leadin" || phase === "singing" ? (
+                  <View style={styles.live}>
+                    <Text style={styles.liveLabel}>
+                      {phase === "tune" ? "Listen to the tune…" : phase === "leadin" ? `Starting note… sing in ${countdown}` : "Sing now"}
+                    </Text>
+                    <Button label="Stop" variant="secondary" icon="stop" onPress={stop} />
+                  </View>
+                ) : phase === "grading" ? (
+                  <>
+                    <Button label={MARKING_LINE[marking]} icon="waiting" loading />
+                    <MarkingBar />
+                    {/* Marking takes up to a minute and the button shows only its spinner, so the line under it says so. */}
+                    <Text style={styles.allowance} accessibilityLiveRegion="polite">
+                      {marking === "slow" ? "Your take is safe. On a slow connection it can take up to a minute." : "Marking your take, note by note."}
+                    </Text>
+                  </>
+                ) : null}
+                {outIdle && hearts && !lesson ? <OutOfHearts hearts={hearts} onProgress={setProgress} /> : null}
+                {grade?.milestone ? (
+                  <View style={styles.milestone} accessibilityLiveRegion="polite">
+                    <Text style={styles.milestoneTitle}>{grade.milestone.title}</Text>
+                    <Text style={styles.meta}>{grade.milestone.description}</Text>
+                  </View>
+                ) : null}
+                {/* The take's note-by-note marks; what it earned is the bar's (and the toast's) to say. */}
+                {grade && playful ? <StarGrade grade={grade} notes={drill.notes} showEarned={false} fresh /> : null}
+                {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} showEarned={false} fresh /> : null}
+                {grade ? <DohTip coachId={grade.coachId} /> : null}
+                {grade && focused ? (
+                  <View style={styles.focusRow}>
+                    <Text style={styles.focusTuning}>{tuningLine(grade.tuningCents)}</Text>
+                    {takeUri ? (
+                      <Button label="Replay my take" icon="play" variant="secondary" onPress={replay} disabled={busy} />
+                    ) : null}
+                  </View>
+                ) : null}
+                {/* Only once the day's marked takes are all sung (the ceiling is never shown as a rule): good news in a sentence. */}
+                {phase === "idle" && limitLine ? <Text style={styles.body}>{limitLine}</Text> : null}
+                {/* The day's drills done is not the day's play done (audit L54): the arcade still earns XP. */}
+                {doneForToday && phase === "idle" && !barShown ? (
+                  <Button
+                    label="Play the Arcade"
+                    icon="next"
+                    variant="text"
+                    size="sm"
+                    onPress={() => {
+                      setFolds((o) => ({ ...o, arcade: true }));
+                      scrollToY(arcadeY.current);
+                    }}
+                    accessibilityLabel="Play the Arcade: quick games that still earn XP today"
+                    style={styles.wayOn}
                   />
                 ) : null}
-                <View onLayout={(e) => { drillY.current = e.nativeEvent.layout.y; }}>
-                  {outIdle && hearts ? <OutOfHearts hearts={hearts} onProgress={setProgress} /> : null}
-                  {outIdle && !grade ? null : (
-                  <Card style={styles.drillCard}>
-                    <View style={styles.drillHead}>
-                      <View style={styles.drillHeadText}>
-                        <Text style={styles.meta}>Today's drill · {drill.dohHeader}</Text>
-                        <Text style={styles.drillTitle} accessibilityRole="header">
-                          {drill.title}
-                        </Text>
-                      </View>
-                      {buddyShown && stops.length === 0 ? (
-                        <LiveDoh mood={liveMood} line={buddy.line} size={60} costume={costume} dohMidi={dohMidi} />
-                      ) : null}
-                    </View>
-
-                    {/* The drill as a hymn book prints a line (| m :r | d :– ||), the note due underlined while it is
-                        sung; spaced syllables when it would not sit on one line. */}
-                    <View style={styles.score} accessible accessibilityLabel={`Sing: ${drill.notes.map((n) => n.solfa + n.octaveMark).join(" ")}`}>
-                      {line ? (
-                        <Text style={styles.scoreLine}>
-                          {line.map((p, i) => (
-                            <Text key={i} style={p.note == null ? styles.scoreMark : due === p.note ? styles.scoreOn : undefined}>
-                              {p.text}
-                            </Text>
-                          ))}
-                        </Text>
-                      ) : (
-                        <View style={styles.spaced}>
-                          {drill.notes.map((n, i) => (
-                            <Text key={i} style={[styles.spacedSyl, due === i && styles.scoreOn]}>{n.solfa}{n.octaveMark}</Text>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-
-                    {where ? (
-                      <View accessible accessibilityLabel={where}>
-                        <View style={styles.unitBar}>
-                          <View style={[styles.unitBarFill, { width: `${Math.round(unitBarFraction(drill) * 100)}%` }]} />
-                        </View>
-                        <View style={styles.keyline}>
-                          <Text style={styles.meta}>{drillCount ?? unitLine(drill) ?? where}</Text>
-                          <Text style={styles.meta}>
-                            {focused ? `${drill.key} · ${drill.tempoBpm} BPM` : `${drill.notes.length} notes`}
-                          </Text>
-                        </View>
-                      </View>
-                    ) : null}
-
-                    {phase === "leadin" || phase === "singing" ? (
-                      <View style={styles.live}>
-                        <Text style={styles.liveLabel}>{phase === "leadin" ? `Starting note… sing in ${countdown}` : "Sing now"}</Text>
-                        <Button label="Stop" variant="secondary" icon="stop" onPress={stop} />
-                      </View>
-                    ) : phase === "grading" ? (
-                      <>
-                        <Button label={MARKING_LINE[marking]} icon="waiting" loading />
-                        <MarkingBar />
-                      </>
-                    ) : outIdle ? null : (
-                      // The main action takes two parts of the row and Hear it one (board n-ux-low Q2a b).
-                      <View style={styles.actions}>
-                        <Button label="Listen" icon="headphones" variant="secondary" onPress={hear} style={styles.action} snug />
-                        {resendable ? (
-                          <Button label="Send it again" icon="retry" onPress={sendAgain} style={styles.actionMain} />
-                        ) : (
-                          <Button
-                            // The day's marked drills all sung: the button says the day is done, not a greyed "Sing it".
-                            label={mainLabel}
-                            icon={doneForToday ? "check" : onward && !onward.same ? "next" : "mic"}
-                            onPress={mainAction}
-                            loading={starting === "main"}
-                            disabled={doneForToday || starting === "again"}
-                            // The one primary: the unit card's current row is a quiet row, not a second START.
-                            variant="primary"
-                            style={styles.actionMain}
-                          />
-                        )}
-                      </View>
-                    )}
-                    {phase === "idle" && !outIdle && ((onward && !onward.same) || resendable) ? (
-                      <Button label="Sing it again" icon="mic" variant="secondary" onPress={() => void sing("again")} loading={starting === "again"} disabled={left === 0 || starting === "main"} />
-                    ) : null}
-
-                    {/* Marking takes up to a minute and the button shows only its spinner, so the line under it says so. */}
-                    {phase === "grading" ? (
-                      <Text style={styles.allowance} accessibilityLiveRegion="polite">
-                        {marking === "slow" ? "Your take is safe. On a slow connection it can take up to a minute." : "Marking your take, note by note."}
-                      </Text>
-                    ) : limitLine ? (
-                      // Only once the day's marked takes are all sung (the ceiling is never shown as a rule): good news in a sentence.
-                      <Text style={styles.body}>{limitLine}</Text>
-                    ) : null}
-                    {/* The day's drills done is not the day's play done (audit L54): the arcade and the quests still earn XP,
-                        so the card's end points on to them. */}
-                    {doneForToday && phase === "idle" && !resendable ? (
-                      <Button
-                        label="Play the Arcade"
-                        icon="next"
-                        variant="text"
-                        size="sm"
-                        onPress={() => scrollToY(arcadeY.current)}
-                        accessibilityLabel="Play the Arcade: quick games that still earn XP today"
-                        style={styles.wayOn}
-                      />
-                    ) : null}
-                    {error ? <ProblemNote sentence>{error}</ProblemNote> : null}
-                    {error === MIC_REFUSED && micBlocked ? (
-                      <Button
-                        label="Open settings"
-                        variant="text"
-                        size="sm"
-                        onPress={() => void Linking.openSettings().catch(() => undefined)}
-                        style={styles.settingsLink}
-                      />
-                    ) : null}
-                    {grade?.milestone ? (
-                      <View style={styles.milestone} accessibilityLiveRegion="polite">
-                        <Text style={styles.milestoneTitle}>{grade.milestone.title}</Text>
-                        <Text style={styles.meta}>{grade.milestone.description}</Text>
-                      </View>
-                    ) : null}
-                    {grade && playful ? <StarGrade grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
-                    {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
-                    {grade ? <DohTip coachId={grade.coachId} /> : null}
-                    {grade ? <HeartLoss sessionId={grade.sessionId} hearts={grade.hearts} /> : null}
-                    {grade ? (
-                      <DoubleXp
-                        take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, doubleXp: grade.doubleXp, totalXp: grade.reward?.xp ?? null }}
-                        onProgress={setProgress}
-                      />
-                    ) : null}
-                    {grade && focused ? (
-                      <View style={styles.focusRow}>
-                        <Text style={styles.focusTuning}>{tuningLine(grade.tuningCents)}</Text>
-                        {takeUri ? (
-                          <Button label="Replay my take" icon="play" variant="secondary" onPress={replay} disabled={busy} />
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </Card>
-                  )}
-                </View>
-              </>
+                {/* Outside a lesson a problem is said here; inside one, the bar says it with Retry. */}
+                {error && !barShown ? <ProblemNote sentence>{error}</ProblemNote> : null}
+                {error === MIC_REFUSED && micBlocked ? (
+                  <Button
+                    label="Open settings"
+                    variant="text"
+                    size="sm"
+                    onPress={() => void Linking.openSettings().catch(() => undefined)}
+                    style={styles.settingsLink}
+                  />
+                ) : null}
+              </HeroCard>
             ) : null}
-            {!drill && !showPicker && !savingTrack ? (
+            {!drill && !showPicker && !savingTrack && !summary ? (
               <EmptyState
                 art="empty-no-drill"
                 title="No drill yet"
@@ -911,37 +1027,50 @@ export function PracticeScreen() {
               />
             ) : null}
 
+            {/* ── The reward track: the streak's prizes, 7 · 14 · 30 · 60 days (the summary draws its own, moving) ── */}
+            {!showPicker && !summary ? <PrizeTrack track={prizeTrack} streak={progress.streak.current} /> : null}
+
             {/* ── The season's path: a short side-path with its own place, never the main path's ── */}
             {seasonPath && pathSeason && !showPicker ? (
-              <SeasonPathCard
-                season={seasonPath}
-                doh={cardDoh && momentPiece !== "doh"}
-                costume={costume}
-                styles={styles}
-                c={colors}
-                onOpen={() => {
-                  if (busy) return;
-                  void logAnalyticsEvent(seasonWords(pathSeason).opened, { sung: seasonPath.sung });
-                  nav.navigate("SeasonPath", { season: pathSeason, track });
-                }}
-              />
+              <FoldedRow title={seasonCard(seasonPath).title} open={!!folds.season} onToggle={() => toggle("season")}>
+                <SeasonPathCard
+                  season={seasonPath}
+                  doh={cardDoh && momentPiece !== "doh"}
+                  costume={costume}
+                  styles={styles}
+                  c={colors}
+                  onOpen={() => {
+                    if (busy) return;
+                    void logAnalyticsEvent(seasonWords(pathSeason).opened, { sung: seasonPath.sung });
+                    nav.navigate("SeasonPath", { season: pathSeason, track });
+                  }}
+                />
+              </FoldedRow>
             ) : null}
 
             {/* ── The day's three quests and the chest they open ── */}
             {progress.quests && progress.quests.quests.length > 0 && !showPicker ? (
-              <QuestsCard quests={progress.quests} landsAt={landsAt} />
+              <FoldedRow title={`Today's quests · ${questsDone(progress.quests)}`} open={!!folds.quests} onToggle={() => toggle("quests")}>
+                <QuestsCard quests={progress.quests} landsAt={landsAt} />
+              </FoldedRow>
             ) : null}
 
             {/* ── The choir's league this week, for a choir's director and singers ── */}
-            {league && league.entries.length > 1 && !showPicker ? <ChoirLeagueCard league={league} /> : null}
+            {league && league.entries.length > 1 && !showPicker ? (
+              <FoldedRow title="Choir league" open={!!folds.league} onToggle={() => toggle("league")}>
+                <ChoirLeagueCard league={league} />
+              </FoldedRow>
+            ) : null}
 
             {/* ── The arcade: the quick games, tapped not sung, stage after stage with no end (board s-practice-fun/s3) ── */}
             {!showPicker ? (
-              <View style={styles.games} onLayout={(e) => { arcadeY.current = e.nativeEvent.layout.y; }}>
-                <View style={styles.gamesHead}>
-                  <Text style={styles.sectionTitle} accessibilityRole="header">Arcade</Text>
-                  <Text style={styles.gamesNote}>Harder each level</Text>
-                </View>
+              <FoldedRow
+                title="Arcade"
+                meta="Harder each level"
+                open={!!folds.arcade}
+                onToggle={() => toggle("arcade")}
+                onLayoutY={(y) => { arcadeY.current = y; }}
+              >
                 <GameTiles
                   track={track}
                   kept={arcade}
@@ -951,13 +1080,12 @@ export function PracticeScreen() {
                     nav.navigate("PracticeGame", { game, track });
                   }}
                 />
-              </View>
+              </FoldedRow>
             ) : null}
 
             {/* ── More ways to practise: the modes the server says are live ── */}
             {modeRows.length > 0 && !showPicker ? (
-              <View style={styles.modes}>
-                <Text style={styles.sectionTitle} accessibilityRole="header">More ways to sing</Text>
+              <FoldedRow title="More ways to sing" open={!!folds.modes} onToggle={() => toggle("modes")}>
                 <ModeList
                   rows={modeRows}
                   onOpen={(mode) => {
@@ -966,13 +1094,27 @@ export function PracticeScreen() {
                     nav.navigate("PracticeMode", { mode, track });
                   }}
                 />
-              </View>
+              </FoldedRow>
             ) : null}
 
           </>
         ) : null}
       </Screen>
 
+      {barShown && lesson ? (
+        <LessonBar
+          grade={grade}
+          playful={playful}
+          done={lesson.done}
+          error={barError}
+          buttonLabel={barLabel}
+          onPress={() => void onBar()}
+          loading={starting === "main"}
+          landsAt={landsAt}
+          bottom={barBottom}
+          onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+        />
+      ) : null}
       {breakAd.intro}
       <Confetti burst={burst} reduceMotion={reduceMotion} />
       <Moments batch={moments} reduceMotion={reduceMotion} onPlaying={setMomentPiece} />
@@ -983,7 +1125,7 @@ export function PracticeScreen() {
           accessibilityLiveRegion="polite"
           style={[
             styles.toast,
-            { bottom: Math.max(insets.bottom, spacing.sm) + spacing.xs + 64 + spacing.lg },
+            { bottom: toastBottom },
             {
               opacity: toastAnim,
               transform: [{ translateY: reduceMotion ? 0 : toastAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
@@ -1065,31 +1207,12 @@ function PracticeSkeleton({ styles }: { styles: Styles }) {
           <Skeleton key={i} width={w} height={22} radius={radii.sm} />
         ))}
       </View>
-      <PathSkeleton styles={styles} />
       <DrillSkeleton styles={styles} />
     </View>
   );
 }
 
-/** The unit card while it comes: its heading, the modulator column and three rows, as UnitCard draws them. */
-function PathSkeleton({ styles }: { styles: Styles }) {
-  return (
-    <Card style={styles.skeletonPath}>
-      <Skeleton width="45%" height={12} radius={radii.sm} />
-      <Skeleton width="60%" height={22} radius={radii.sm} />
-      <View style={styles.skeletonRoad}>
-        <Skeleton width={40} height={180} radius={radii.sm} />
-        <View style={styles.skeletonRows}>
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} height={52} radius={12} />
-          ))}
-        </View>
-      </View>
-    </Card>
-  );
-}
-
-/** The path card's stand-in: the first read's, and a new track's while its drill comes. */
+/** The hero's stand-in: the first read's, and a new track's while its drill comes. */
 function DrillSkeleton({ styles }: { styles: Styles }) {
   return (
     <Card style={styles.card}>
@@ -1122,9 +1245,6 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     refreshNote: { marginBottom: spacing.md },
     skeletonTopBar: { flexDirection: "row", gap: 14, minHeight: 44, alignItems: "center", marginBottom: spacing.md },
-    skeletonPath: { marginBottom: spacing.md, gap: spacing.sm },
-    skeletonRoad: { flexDirection: "row", gap: spacing.lg, marginTop: spacing.sm },
-    skeletonRows: { flex: 1, gap: spacing.sm },
     flex: { flex: 1, backgroundColor: c.bg },
     /** Clears the floating tab bar. */
     screen: { paddingBottom: 120 },
@@ -1142,10 +1262,7 @@ const makeStyles = (c: Palette) =>
     },
     trackButtonText: { fontFamily: fonts.medium, fontSize: 14, color: c.textMuted },
 
-    drillHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-    drillHeadText: { flex: 1, minWidth: 0, gap: spacing.xs },
     card: { marginBottom: spacing.md, gap: spacing.sm },
-    drillCard: { marginBottom: spacing.md, gap: spacing.lg, padding: 20, borderRadius: 16, shadowOpacity: 0, elevation: 0 },
     /** The card's own gap, inside the stand-in's one accessible element. */
     skeletonCard: { gap: spacing.sm },
     // Sentences are 16 px, meta and labels 13, and nothing is under 12 (board m-ux-medium P5c).
@@ -1153,29 +1270,7 @@ const makeStyles = (c: Palette) =>
 
 
     cardTitle: { ...typography.label, color: c.text, fontSize: 16, fontFamily: fonts.bold },
-    /** The drill's name, on both tracks: above the 18 px section titles round it (board n-ux-low Q2b f). */
-    drillTitle: { fontFamily: fonts.medium, fontSize: 22, lineHeight: 28, color: c.text },
     meta: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 13, lineHeight: 18 },
-    /** The drill as a line from a hymn book, in mono on a raised plate. */
-    score: {
-      paddingVertical: spacing.lg,
-      paddingHorizontal: spacing.md,
-      borderRadius: 12,
-      backgroundColor: c.surfaceAlt,
-      borderWidth: 1,
-      borderColor: c.border,
-      alignItems: "center",
-    },
-    scoreLine: { fontFamily: nightFonts.mono, fontSize: 24, lineHeight: 32, color: c.text, textAlign: "center" },
-    scoreMark: { color: c.textMuted },
-    // The note being sung is more than a colour (audit L55): blue and underlined, so it reads to a colour-blind singer.
-    scoreOn: { color: c.accent, textDecorationLine: "underline" },
-    spaced: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 4 },
-    spacedSyl: { fontFamily: nightFonts.mono, fontSize: 22, lineHeight: 30, color: c.text },
-    // A thin mint bar for the unit behind the singer, the drill and its notes under it.
-    unitBar: { height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt, overflow: "hidden" },
-    unitBarFill: { height: 4, borderRadius: 2, backgroundColor: c.success },
-    keyline: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm, marginTop: spacing.md },
     milestone: { gap: 2, padding: spacing.sm, borderRadius: radii.sm, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surfaceAlt },
     milestoneTitle: { ...typography.label, color: c.text, fontFamily: fonts.bold },
     actions: { flexDirection: "row", gap: spacing.sm },
@@ -1215,12 +1310,6 @@ const makeStyles = (c: Palette) =>
     carolsSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt },
     carolsNext: { ...typography.caption, color: c.textMuted, fontSize: 13 },
 
-    games: { marginTop: spacing.xl },
-    gamesHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm },
-    gamesNote: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 13 },
-    modes: { marginTop: spacing.xl, marginBottom: spacing.lg },
-    /** A section's heading on the page: Geist medium, sentence case. */
-    sectionTitle: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: c.text },
 
 
 

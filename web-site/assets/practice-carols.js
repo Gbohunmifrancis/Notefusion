@@ -451,6 +451,7 @@
       c.heartBeat = ctx.hearts ? ctx.hearts.took(result.hearts) : null;
       track(W().marked, "drill=" + d.drill.id + ";score=" + result.score);
       P().rewardEvents(result.reward).forEach(function (e) { track(e.name, e.detail); });
+      if (ctx.prizes) ctx.prizes(result.reward && result.reward.prizes);
       render();
       if (P().earnedSeasonBadge(result.reward && result.reward.newBadges, c.path && c.path.season.badgeCode)) {
         celebrate(result);

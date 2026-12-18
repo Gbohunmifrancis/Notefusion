@@ -1,25 +1,29 @@
 /* Practice on the web: the daily habit, as the phone's Practice screen has it (mobile/src/screens/PracticeScreen.tsx).
  *
- * The practice path's next free solfa drill (hear it, a count-in, sing it, marked note by note, then "Continue" —
- * grades, units and milestones on the way), the streak, XP toward the next sol-fa level, the weekly goal, the last
- * seven days and the badges. Every number is the server's
- * (GET /api/practice/progress), read off the takes it has marked; the browser never reports a score. A marked
- * take comes back with what it earned, celebrated with one short line — without motion when the reader asks
- * for reduced motion.
+ * One hero, three-drill lessons and the prize track (docs/superpowers/specs/2026-12-18-practice-rewards-and-flow-design.md;
+ * the words and rules in practice-lesson.js, a port of the phone's lib/practiceLesson.ts): the stats line, then the hero
+ * (today's one thing in words, "1 drill keeps your 6-day streak"; where the drill sits; the drill as a hymn-book line with
+ * the unit's rungs small under it; one big button, "Start lesson ▶" or "Another lesson"), then the reward track ("Next
+ * prize", 7 · 14 · 30 · 60 days), then the season's path, the day's quests, the choir's league, the arcade and the modes,
+ * each a folded row that opens in place. A lesson is three drills of the path in a row: Start lesson plays the drill's
+ * tune, the count-in, then listens; once the marks show, the result bar rises from the bottom (the score or stars, the
+ * XP, a heart lost, "Drill 2 of 3", Continue), and Continue sings the next drill at once. After the third (or when a free
+ * singer's hearts run out, or the day's marked takes) the summary takes the hero's place: the XP, how it went, the
+ * streak, the track filling, each prize the lesson earned unwrapped (a free song's Use it now opens Record). When the
+ * next drill cannot be read, the bar says so with Retry, which reads it again; a drill already read is kept. Every
+ * number is the server's (GET /api/practice/progress), read off the takes it has marked; the browser never reports a
+ * score. No ads on the web.
  *
  * Two tracks, chosen by style (never by age) on the first visit and changeable any time (practice-track.js):
  * Playful — stars and a friendly word instead of the number, a practice buddy, stickers, a confetti burst; and
  * Focused — the exact score and cents, the take's overall tuning, "Replay my take", and less fuss. The server picks
  * each track's drills (ids are opaque, e.g. "…~gentle"); XP, levels, streaks and badges are the same on both.
  *
- * The hub wears the phone's quiet look (the unslopped redesign; shapes and words in practice-look.js, a port of the
- * phone's lib/practiceLook.ts): "Practice" with the track as a raised "Playful ▾" button; one stats line (the 3D flame
- * and days, heart, jewel and XP, ribbon and grade, numbers in JetBrains Mono) that opens "Your progress" (the stat
- * cards, the week and the badges, a page of its own in the view's place); the unit as a modulator card (the scale's
- * rungs with the drill's own lit, its drills as rows, the chest); the drill card (the notes as a hymn-book line, a thin
- * mint bar, Listen and Sing it); "Today's quests" led by the 3D chest; the Arcade as neutral cards with their 3D
- * objects; and "More ways to sing" as one list. One blue for actions, mint for progress and done; the colour is the
- * 3D objects' (/assets/practice-objects/, never in the nav). Each mode opens its own screen in the view's place
+ * The hub wears the phone's quiet look (shapes and words in practice-look.js, a port of the phone's lib/practiceLook.ts):
+ * "Practice" with the track as a raised "Playful ▾" button; one stats line (the 3D flame and days, heart, jewel and XP,
+ * ribbon and grade, numbers in JetBrains Mono) that opens "Your progress" (the stat cards, the week and the badges, a
+ * page of its own in the view's place). One blue for actions, mint for progress and done; the colour is the 3D
+ * objects' (/assets/practice-objects/, never in the nav). Each mode opens its own screen in the view's place
  * (assets/practice-mode-view.js, with the live pitch meter assets/pitch-track.js and practice-modes.css, loaded the
  * first time a mode is opened through `loadAsset`), and each quick game too (board s-practice-fun/s3; Which note?,
  * Staff to solfa, Name that hymn, Which scale?, tapped not sung: assets/practice-game-view.js and practice-games.css,
@@ -27,22 +31,24 @@
  *
  * The hearts (the progress's and every marked take's `hearts`; practice-progress.js reads them): the count beside the
  * streak ("∞" on Pro), "Hearts start on …" over Your progress in the account's first week, a quiet "−1 ♥︎ · 3 left" with
- * the marks of a take that cost one, and at none the out-of-hearts card in the drill card's place and a marked mode's
+ * the marks of a take that cost one, and at none the out-of-hearts card in the hero's button's place and a marked mode's
  * start: "Unlimited with Pro" (the plans) and the next heart's clock. No ad on the web. The microphone never opens for a
  * marked take at none; the modes and the season's path are lent the same hearts (`hearts` in their context).
  *
- * While a season is on for the singer (the progress carries `season`): one card under today's drill opening the season's
+ * While a season is on for the singer (the progress carries `season`): one folded row under the track opening the season's
  * path (assets/practice-carols.js and .css, loaded on its first open), and Doh in the season's costume — at Christmas
  * the pine "Carols for Christmas" card and the cap (board d-christmas/03), at Halloween the pumpkin "The Midnight path"
  * card, the witch hat and Boo beside Doh (board j-halloween/03). Off, none of it is drawn or downloaded.
  *
  * Loaded by app.js the first time the view is opened (never on the app's first load), with practice-progress.js,
- * practice-track.js, practice-modes.js and practice-look.js (the arithmetic and wording) and practice-view.css.
+ * practice-track.js, practice-modes.js, practice-look.js and practice-lesson.js (the arithmetic and wording) and
+ * practice-view.css.
  * app.js hands over its API client, analytics, the rehearsal piano (assets/choir.js) and its asset loader:
  *
- *   NfPracticeView.open(rootEl, { request, track, choir, onProgress, loadAsset, show, upgrade })   — show it (fresh numbers;
- *                                                                        show: "season" opens on the season's path;
- *                                                                        upgrade() opens the plans)
+ *   NfPracticeView.open(rootEl, { request, track, choir, onProgress, loadAsset, show, upgrade, record })   — show it
+ *                                                                        (fresh numbers; show: "season" opens on the season's
+ *                                                                        path; upgrade() opens the plans; record() the app's
+ *                                                                        Record view, for a prize's "Use it now")
  *   NfPracticeView.leave()                                               — another view: stop sound and mic
  *   NfPracticeView.reset()                                               — signed out: forget everything
  */
@@ -63,7 +69,7 @@
   var STILL_DIR = "/assets/practice-art-3d/", STILL_V = "?v=1";
   var STILL = /^(level-\d|badge-|flame-|freeze$|stars-\d)/;
   var LEVELS = 8;
-  /** Playful's Doh beside the unit's title (the phone's 64), or in the drill card's corner when it has no unit. */
+  /** Playful's Doh beside the hero's heading. */
   var DOH_SIZE = 64;
 
   var ctx = null, root = null;
@@ -71,10 +77,13 @@
   var s = {
     gen: 0, progress: null, drill: null, next: null, loading: false, loadError: null, offline: false, phase: "idle", grade: null, error: null,
     picking: false, savingTrack: null, trackError: null, takeUrl: null, mode: null,
-    hearts: null, heartBeat: null
+    hearts: null, heartBeat: null,
+    // The lesson (three drills in a row, practice-lesson.js): what it has marked, its summary in the hero's place, and
+    // whether one was shown (the hero then says "Lesson done"). nextFailed: the drill after a take could not be read.
+    lesson: null, summary: null, lessonDone: false, nextFailed: false, nextPending: false, nextAsk: 0, advancing: false,
+    gradeSeq: 0, bar: null, summaryDrawn: false, folds: {}
   };
   var take = null;   // the take being recorded: { stream, recorder, audio, timer, stopAt, t0, lead, cancelled }
-  var hear = null;   // the player "Hear it" uses, made on the first press
   var replayAudio = null; // Focused's "Replay my take"
   var toastEl = null, toastTimer = null;
 
@@ -150,6 +159,8 @@
     return track;
   }
   function track(name, detail) { try { if (ctx && ctx.track) ctx.track(name, detail); } catch (e) { /* never in the way */ } }
+  /** A Pro member (app.js's word): a song prize is kept for later, with no Use it now. */
+  function isPro() { return !!(ctx && ctx.isPro && ctx.isPro()); }
 
   // ── Loading ─────────────────────────────────────────────────────────────
   function load() {
@@ -161,6 +172,12 @@
     return Promise.all([ctx.request("/api/practice/progress"), ctx.request("/api/practice/drills/next"), league]).then(function (pair) {
       if (gen !== s.gen) return;
       s.progress = pair[0]; s.drill = pair[1]; s.league = pair[2]; s.next = null; s.loadError = null; s.offline = false;
+      // A lesson's prizes not yet unwrapped (its summary never drawn) are said now, rather than lost with the lesson.
+      var unseen = s.lesson && !(s.summary && s.summaryDrawn) ? s.lesson.prizes : null;
+      // A fresh read is a fresh start: no lesson half-way, no marks of a drill no longer on screen.
+      s.lesson = null; s.summary = null; s.grade = null; s.heartBeat = null; s.error = null; s.nextFailed = false; s.nextPending = false; s.nextAsk++;
+      s.refused = false;
+      if (unseen && unseen.length) sayPrizes(unseen, 0);
       keepHearts(s.progress && s.progress.hearts);
       if (ctx.onProgress) ctx.onProgress(s.progress);
     }, function (err) {
@@ -321,7 +338,7 @@
    * The modes' screens and the live pitch meter: loaded the first time a mode is opened, never with the view.
    * practice-modes.js (the words and arithmetic) comes with the view, for the hub's list.
    */
-  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=11"];
+  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=12"];
   /** The modes' icons, drawn inline (24 × 24, stroked): the app's sprite has none of these. */
   var MODE_ICONS = {
     "warm-up": '<circle cx="12" cy="4.6" r="1.9"/><path d="M4.5 9l7.5 1.6L19.5 9M12 10.6V15m0 0l-3.6 6M12 15l3.6 6"/>',
@@ -434,121 +451,373 @@
     shown.frame = requestAnimationFrame(step);
   }
 
+  // ── The hero, the reward track, the lesson's bar and its summary (practice-lesson.js; the phone's HeroCard,
+  // PrizeTrack, LessonBar, LessonSummary and FoldedRow) ────────────────────────────────────────────────────────
+  function LS() { return window.NfPracticeLesson; }
+  /** The quiet between the drill's tune and its count-in. */
+  var TUNE_GAP_SEC = 0.4;
+  /** The bar rises this long after the marks show, over this long; it takes no tap before it has risen. */
+  var BAR_WAIT_MS = 450, BAR_RISE_MS = 280;
+  /** Each prize unwraps this long after the one before it. */
+  var PRIZE_STEP_MS = 900;
+  var NEXT_FAILED = "Couldn't get your next drill. Check your connection, then try again.";
+
   /**
-   * The unit as a modulator (the phone's UnitCard): "Grade 1 · Unit 1 of 3" over the unit's title, then a narrow column
-   * of the scale's steps the drill sings, a semitone apart in height, the drill's own lit in soft blue, beside the
-   * unit's drills as rows: the one to sing now raised, its blue dot holding the mic (a tap brings the drill card into
-   * view and starts it); those done a mint check; those ahead a lock. The unit's chest ends it. Playful's Doh stands
-   * beside the title. A drill just passed turns its dot to a mint check, and a unit finished fills the column from doh
-   * upward and raises its trophy.
+   * Today's one thing (the phone's HeroCard), in the unit card's and the drill card's place: the heading and line
+   * ("1 drill keeps your 6-day streak", "Lesson done"), where the drill sits ("Grade 2 · Unit 1 of 3 · Doh is C"), the
+   * drill as a hymn book prints a line (the note sounding or due lit), the unit's rungs small under it, then the take's
+   * state and marks, and the one big button: "Start lesson ▶", "Sing it ▶" (a lesson's drill not begun), "Another
+   * lesson". `out`: no heart left and no lesson running: the out-of-hearts card stands in the button's place.
    */
-  var UNIT_RUNG_H = 20, SEMITONE_MAX = 24, SEMITONE_MIN = 10, COLUMN_MAX = 216;
-  function unitCard(d, stops, doh, state) {
-    var Lk = L(), heading = Lk.unitHeading(d), rungs = Lk.modulatorRungs(d.notes);
-    var card = el("section", "card pv-unit");
-    card.setAttribute("aria-labelledby", "pv-unit-title");
-    var head = el("div", "pv-unit-head"), text = el("div", "pv-unit-text");
-    if (heading) text.appendChild(el("p", "pv-unit-meta", heading.meta));
-    var h = el("h2", "pv-unit-title", heading ? heading.title : d.title); h.id = "pv-unit-title";
+  function heroCard(d, P, doh, out) {
+    var tr = currentTrack(), playful = tr === "playful", focused = tr === "focused", Lk = L();
+    var words = LS().heroLine(s.progress.streak, s.lessonDone), heading = Lk.unitHeading(d), barUp = barShown();
+    var card = el("section", "card pv-hero");
+    card.id = "pv-drill";
+    card.setAttribute("aria-labelledby", "pv-hero-title");
+    var head = el("div", "pv-hero-head"), text = el("div", "pv-hero-text");
+    var h = el("h2", "pv-hero-title", words.title); h.id = "pv-hero-title";
     text.appendChild(h);
+    text.appendChild(el("p", "pv-hero-line", words.line));
+    text.appendChild(el("p", "pv-hero-where", (heading ? heading.meta + " · " : "") + d.dohHeader));
     head.appendChild(text);
-    if (doh) { doh.classList.add("pv-unit-doh"); head.appendChild(doh); }
+    if (doh) head.appendChild(doh);
     card.appendChild(head);
 
-    var body = el("div", "pv-unit-body");
-    if (rungs.length) {
-      var span = Math.max(1, rungs[rungs.length - 1].below);
-      var px = Math.max(SEMITONE_MIN, Math.min(SEMITONE_MAX, (COLUMN_MAX - UNIT_RUNG_H) / span));
-      var col = el("div", "pv-modulator" + (state.unitDone ? (state.animate ? " is-filling" : " is-filled") : ""));
-      col.setAttribute("aria-hidden", "true");
-      col.style.height = Math.round(span * px + UNIT_RUNG_H) + "px";
-      col.appendChild(el("span", "pv-rail"));
-      rungs.forEach(function (r, i) {
-        var rung = el("span", "pv-rung" + (r.lit ? " is-lit" : ""), r.label);
-        rung.style.top = Math.round(r.below * px) + "px";
-        rung.style.setProperty("--i", String(rungs.length - 1 - i));
-        col.appendChild(rung);
+    // The drill as a hymn book prints a line; the note sounding (the tune) or due (the take) lit and underlined.
+    var score = el("div", "pv-score");
+    score.setAttribute("role", "img");
+    score.setAttribute("aria-label", d.title + ". Sing: " + Lk.syllables(d.notes));
+    var line = Lk.hymnLine(d.notes, d.timeSignature);
+    if (line) {
+      var p0 = el("p", "pv-score-line");
+      p0.style.setProperty("--len", String(line.map(function (part) { return part.text; }).join("").length));
+      line.forEach(function (part) {
+        var sp = el("span", part.note == null ? "pv-score-mark" : null, part.text);
+        if (part.note != null) sp.setAttribute("data-note", String(part.note));
+        p0.appendChild(sp);
       });
-      body.appendChild(col);
+      score.appendChild(p0);
+    } else {
+      var spaced = el("p", "pv-score-spaced");
+      d.notes.forEach(function (n, i) {
+        var sp = el("span", null, (n.solfa || "") + (n.octaveMark || ""));
+        sp.setAttribute("data-note", String(i));
+        spaced.appendChild(sp);
+      });
+      score.appendChild(spaced);
     }
-    var list = el("ol", "pv-steps");
-    stops.forEach(function (stop) {
-      var li = el("li");
-      if (stop.kind === "chest") {
-        li.className = "pv-chest-line";
-        if (state.unitDone) {
-          li.classList.add("is-done");
-          if (state.animate) li.classList.add("is-rising");
-          li.setAttribute("role", "status");
-          li.appendChild(obj("trophy", 32));
-          li.appendChild(el("span", null, "Unit " + d.unitIndex + " done"));
-        } else {
-          li.appendChild(obj("chest", 28));
-          li.appendChild(el("span", null, Lk.chestAfter(d.drillCount)));
+    card.appendChild(score);
+    // The unit's rungs, small, low to high, the drill's own lit in soft blue.
+    var rungs = Lk.modulatorRungs(d.notes).slice().reverse();
+    if (rungs.length) {
+      var row = el("div", "pv-hero-rungs"); row.setAttribute("aria-hidden", "true");
+      rungs.forEach(function (r) { row.appendChild(el("span", "pv-hero-rung" + (r.lit ? " is-lit" : ""), r.label)); });
+      card.appendChild(row);
+    }
+
+    var allowance = (s.progress && s.progress.drills) || d.allowance, left = P.drillsLeft(allowance), dayDone = left === 0;
+    var live = el("div", "pv-live"); live.setAttribute("aria-live", "polite");
+    var actions = el("div", "pv-hero-actions");
+    if (s.phase === "starting") {
+      live.appendChild(document.createTextNode("Getting ready…"));
+      actions.appendChild(button("btn-ghost pv-wide", "/assets/icons.svg#i-x", "Cancel", function () { cancelTake(); }));
+    } else if (s.phase === "tune") {
+      live.appendChild(document.createTextNode("Listen to the tune…"));
+      actions.appendChild(button("btn-ghost pv-wide", "/assets/icons.svg#i-stop", "Stop", function () { cancelTake(); }));
+    } else if (s.phase === "leadin" || s.phase === "singing") {
+      live.appendChild(el("span", "pv-dot"));
+      live.appendChild(el("span", "pv-live-text", liveText()));
+      actions.appendChild(button("btn-ghost pv-wide", "/assets/icons.svg#i-stop", s.phase === "leadin" ? "Cancel" : "Stop and mark it", function () {
+        if (s.phase === "leadin") cancelTake(); else finishTake();
+      }));
+    } else if (s.phase === "grading") {
+      live.appendChild(document.createTextNode("Marking your take…"));
+      var wait = button("btn-primary pv-wide", "/assets/icons.svg#i-clock", "Marking your take…", function () {});
+      wait.disabled = true; actions.appendChild(wait);
+    } else {
+      live.hidden = true;
+      // The one button, while no take runs and the lesson's bar does not lead.
+      if (!barUp && !(out && !s.lesson)) {
+        var go = button("btn-primary pv-wide pv-hero-go", null,
+          dayDone ? "Done for today" : s.lesson ? "Sing it ▶" : s.lessonDone ? "Another lesson" : "Start lesson ▶",
+          function () { if (s.lesson) sing(true); else startLesson(); });
+        go.id = "pv-sing";
+        if (dayDone || s.advancing) go.disabled = true;
+        if (s.advancing) go.setAttribute("aria-busy", "true");
+        actions.appendChild(go);
+      }
+    }
+    card.appendChild(live);
+    if (actions.firstChild) card.appendChild(actions);
+    if (out && !s.lesson && s.phase === "idle") card.appendChild(heartsCard(render));
+    if (s.grade && s.grade.milestone && s.phase === "idle") {
+      var ms = el("div", "pv-milestone"); ms.setAttribute("role", "status");
+      ms.appendChild(el("strong", null, s.grade.milestone.title));
+      ms.appendChild(el("p", null, s.grade.milestone.description));
+      card.appendChild(ms);
+    }
+    if (s.grade && s.phase === "idle") {
+      // The take's note-by-note marks; what it earned is the bar's (and the toast's) to say.
+      card.appendChild(playful ? starGrade(s.grade, d.notes, PT(), true) : gradeMarks(s.grade, d.notes, P, true));
+      if (!s.lesson) { var beat = heartBeatLine(s.heartBeat); if (beat) card.appendChild(beat); }
+      if (s.grade.tip) card.appendChild(tipCard(s.grade.tip));
+      if (focused) {
+        var frow = el("div", "pv-focus-row");
+        frow.appendChild(el("span", "pv-tuning", PT().tuningLine(s.grade.tuningCents)));
+        if (s.takeUrl) {
+          var rb = button("btn-ghost", "/assets/icons.svg#i-play", "Replay my take", replay);
+          rb.id = "pv-replay";
+          frow.appendChild(rb);
         }
-        list.appendChild(li);
-        return;
+        card.appendChild(frow);
       }
-      var words = Lk.drillRow(stop, d);
-      if (stop.kind === "current") {
-        var b = el("button", "pv-step is-now"); b.type = "button";
-        b.setAttribute("aria-label", state.startLabel + ": drill " + d.drillIndex + " of " + d.drillCount + ", " + d.title);
-        var checked = state.sung || state.dayDone;
-        var dot = el("span", "pv-step-dot" + (checked ? " is-check" + (state.animate && state.sung ? " is-pop" : "") : " is-mic"));
-        dot.appendChild(icon(checked ? "/assets/icons.svg#i-check" : "/assets/icons.svg#i-mic"));
-        b.appendChild(dot);
-        var t = el("span", "pv-step-text");
-        t.appendChild(el("strong", null, words.title));
-        t.appendChild(el("span", "pv-step-notes", words.line));
-        b.appendChild(t);
-        b.addEventListener("click", startFromPath);
-        li.appendChild(b);
-      } else {
-        var done = stop.kind === "done", row = el("div", "pv-step" + (done ? " is-done" : " is-locked"));
-        row.setAttribute("aria-hidden", "true");
-        var d2 = el("span", "pv-step-dot");
-        d2.appendChild(icon(done ? "/assets/icons.svg#i-check" : "/assets/icons.svg#i-lock"));
-        row.appendChild(d2);
-        var t2 = el("span", "pv-step-text");
-        t2.appendChild(el("strong", null, words.title));
-        t2.appendChild(el("span", null, words.line));
-        row.appendChild(t2);
-        li.appendChild(row);
-      }
-      list.appendChild(li);
-    });
-    body.appendChild(list);
-    card.appendChild(body);
+    }
+    var allowLine = P.allowanceLine(allowance);
+    if (allowLine && s.phase === "idle") card.appendChild(el("p", "pv-allow", allowLine));
+    // The day's drills done is not the day's play done: the arcade and the quests still earn XP.
+    if (dayDone && s.phase === "idle" && !out && !barUp && window.NfPracticeGames) {
+      var way = el("button", "pv-way-on"); way.type = "button";
+      way.setAttribute("aria-label", "Play the Arcade: quick games that still earn XP today");
+      way.appendChild(document.createTextNode("Play the Arcade"));
+      way.appendChild(icon("/assets/icons.svg#i-arrow-right"));
+      way.addEventListener("click", function () {
+        s.folds.arcade = true; render();
+        var games = root && root.querySelector("#pv-fold-arcade");
+        if (games) games.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+      });
+      card.appendChild(way);
+    }
+    // Outside a lesson a problem is said here; inside one, the bar says it with Retry.
+    if (s.error && !barUp) { var err = el("p", "pv-error", s.error); err.setAttribute("role", "alert"); card.appendChild(err); }
     return card;
   }
 
-  /** The unit card's current row: the drill card comes into view and its main action starts (the phone's START). */
-  function startFromPath() {
-    if (s.phase !== "idle" || !root) return;
-    var out = root.querySelector("#pv-hearts-out"), target = out || root.querySelector("#pv-drill");
-    if (target) target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
-    if (out) { out.focus({ preventScroll: true }); return; }
-    var next = root.querySelector("#pv-next"), sing0 = root.querySelector("#pv-sing");
-    if (next) next.click();
-    else if (sing0 && !sing0.disabled) sing0.click();
-    else if (sing0) sing0.focus({ preventScroll: true });
+  /** How far along the track's bar a streak sits: each prize's dot a quarter further, the days between spread evenly. */
+  function trackFilled(days, streak) {
+    if (!days.length) return 0;
+    var from = 0;
+    for (var i = 0; i < days.length; i++) {
+      var to = days[i];
+      if (streak < to) return (i + Math.max(0, streak - from) / Math.max(1, to - from)) / days.length;
+      from = to;
+    }
+    return 1;
+  }
+  /** The track as the view reads it: a take that said a prize waits on the email counts even when the progress lags. */
+  function prizeTrackNow() {
+    var t = s.progress && s.progress.prizes;
+    if (!t) return null;
+    return s.lesson && s.lesson.waiting ? Object.assign({}, t, { waiting: true }) : t;
   }
 
   /**
-   * "Today's quests" with "n of 3 done" beside it, then one card led by the 3D chest ("Open today's chest", "Finish all
-   * three for +20 XP"), each quest a line with a thin mint bar and its count in mono. The chest jumps when it opens.
+   * The reward track (the phone's PrizeTrack): "Next prize" and its one line ("1 day to a free song"), four dots for the
+   * streak's prizes (7 · 14 · 30 · 60), a thin mint bar filled to the streak. An earned dot is mint with a check, the next
+   * one ringed in blue. None from an older server. `from` (the summary, once): the bar fills from the streak the lesson
+   * began on to where it stands, and the dot it reached pops. Reduced motion: the end state, still.
+   */
+  function prizeTrackCard(trk, streak, from) {
+    if (!trk || !trk.steps || !trk.steps.length) return null;
+    var line = LS().prizeLine(trk), days = trk.steps.map(function (st) { return st.day; });
+    var to = trackFilled(days, streak), moving = from != null && !reducedMotion(), start = moving ? trackFilled(days, from) : to;
+    var sec = el("section", "pv-prizes");
+    sec.setAttribute("aria-label", ("Next prize. " + (line || "")).trim());
+    var head = el("div", "pv-prizes-head");
+    head.appendChild(el("strong", "pv-prizes-title", "Next prize"));
+    if (line) head.appendChild(el("span", "pv-prizes-line", line));
+    sec.appendChild(head);
+    var road = el("div", "pv-prizes-road"); road.setAttribute("aria-hidden", "true");
+    var barEl = el("span", "pv-prizes-bar"), fill = el("i");
+    fill.style.width = (start * 100).toFixed(1) + "%";
+    barEl.appendChild(fill); road.appendChild(barEl);
+    trk.steps.forEach(function (st, i) {
+      var reached = moving && st.state === "earned" && st.day === streak && from < st.day;
+      var stop = el("span", "pv-prizes-stop" + (st.state === "earned" ? " is-earned" : st.state === "next" ? " is-next" : ""));
+      stop.style.left = ((i + 1) / trk.steps.length * 100).toFixed(1) + "%";
+      var dot = el("span", "pv-prizes-dot" + (reached ? " is-pop" : ""));
+      if (st.state === "earned") dot.appendChild(icon("/assets/icons.svg#i-check"));
+      stop.appendChild(dot);
+      stop.appendChild(el("span", "pv-prizes-day", String(st.day)));
+      road.appendChild(stop);
+    });
+    sec.appendChild(road);
+    if (moving && start !== to) {
+      fill.classList.add("is-moving");
+      requestAnimationFrame(function () { requestAnimationFrame(function () { fill.style.width = (to * 100).toFixed(1) + "%"; }); });
+    }
+    return sec;
+  }
+
+  /** The bar is up while a lesson runs and its last take was marked, or could not be, until the summary comes. */
+  function barShown() { return !!s.lesson && !s.summary && s.phase === "idle" && (!!s.grade || !!s.error); }
+  /** What follows the lesson's last mark: "next", "summary", "outOfHearts" or "retry" (practice-lesson.js). */
+  function lessonNext(P) {
+    var allowance = (s.progress && s.progress.drills) || (s.drill && s.drill.allowance), left = P.drillsLeft(allowance);
+    return LS().lessonAfter({
+      done: s.lesson.done, heartsLeft: s.hearts ? s.hearts.hearts : null, pro: !!(s.hearts && s.hearts.unlimited),
+      marksLeftToday: left == null ? Number.MAX_SAFE_INTEGER : left, nextReady: !!s.next, error: !!s.nextFailed,
+      refused: !!s.refused
+    });
+  }
+
+  /**
+   * The lesson's result bar (the phone's LessonBar): once a take's marks show it slides up from the bottom, over the tab
+   * bar's edge, with the take's result (Playful's stars, Focused's score), the XP it earned, the heart it cost if one,
+   * "Drill 2 of 3", and the one button: Continue (the next drill's tune, count-in and take at once), "See how it went"
+   * after the lesson's last, or Retry with what stopped it. No tap reaches it before it has risen.
+   */
+  function lessonBar(P) {
+    var g = s.grade, T = PT(), playful = currentTrack() === "playful", after = lessonNext(P);
+    var said = g ? (after === "retry" ? s.error || NEXT_FAILED : null) : s.error;
+    var label = !g ? (after === "summary" ? "Done" : "Retry") : after === "retry" ? "Retry" : after === "next" ? "Continue" : "See how it went";
+    var key = g ? "g" + s.gradeSeq : "e:" + (s.error || ""), now = Date.now();
+    if (!s.bar || s.bar.key !== key) {
+      var up = now + (g && !reducedMotion() ? BAR_WAIT_MS : 0);
+      s.bar = { key: key, upAt: up, risenAt: up + (reducedMotion() ? 0 : BAR_RISE_MS) };
+    }
+    var bar = el("div", "pv-lesson-bar");
+    bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Your take");
+    bar.setAttribute("data-key", key);
+    if (g) {
+      var stars = T.starsFor(g.score), xp = (g.reward && g.reward.xpGained) || 0, n = Math.min(s.lesson.done, LS().LESSON_DRILLS);
+      var top = el("div", "pv-bar-top");
+      top.setAttribute("role", "status");
+      top.setAttribute("aria-label", (playful ? stars + " of 3 stars" : "Score " + Math.round(g.score)) + (xp > 0 ? ", " + xp + " XP" : "") +
+        ". Drill " + n + " of " + LS().LESSON_DRILLS + ".");
+      var res = el("strong", "pv-bar-result" + (playful ? " is-stars" : ""), playful ? "★★★".slice(0, stars) + "☆☆☆".slice(0, 3 - stars) : String(Math.round(g.score)));
+      res.setAttribute("aria-hidden", "true");
+      top.appendChild(res);
+      if (xp > 0) {
+        var x = el("span", "pv-bar-xp"); x.setAttribute("aria-hidden", "true");
+        x.appendChild(obj("jewel", 18)); x.appendChild(el("span", "pv-num", "+" + xp + " XP"));
+        top.appendChild(x);
+      }
+      var where = el("span", "pv-bar-where", "Drill " + n + " of " + LS().LESSON_DRILLS); where.setAttribute("aria-hidden", "true");
+      top.appendChild(where);
+      bar.appendChild(top);
+      var beat = heartBeatLine(s.heartBeat);
+      if (beat) bar.appendChild(beat);
+    }
+    if (said) { var err = el("p", "pv-error", said); err.setAttribute("role", "alert"); bar.appendChild(err); }
+    var b = button("btn-primary pv-wide pv-bar-go", null, label, onBar);
+    b.id = "pv-continue";
+    if (s.advancing) { b.disabled = true; b.setAttribute("aria-busy", "true"); }
+    bar.appendChild(b);
+    // Up and taking taps by the bar's own clock, so a redraw while it rises never leaves it down or lets a tap in early.
+    if (now >= s.bar.risenAt) bar.classList.add("is-up", "is-risen");
+    else {
+      if (now >= s.bar.upAt) bar.classList.add("is-up");
+      else setTimeout(function () { var e = barNow(key); if (e) e.classList.add("is-up"); }, s.bar.upAt - now);
+      setTimeout(function () { var e = barNow(key); if (e) e.classList.add("is-up", "is-risen"); }, s.bar.risenAt - now);
+    }
+    return bar;
+  }
+  function barNow(key) { return root && root.querySelector('.pv-lesson-bar[data-key="' + key.replace(/["\\]/g, "") + '"]'); }
+  function barRisen() { return !!s.bar && Date.now() >= s.bar.risenAt; }
+  /** The bar's place on the page: the toast and the chat button step out of its way while it is up. */
+  function barOnPage(on) {
+    var b = document.body;
+    b.classList.toggle("pv-has-bar", on);
+    // The chat button steps aside on a phone, as it does for a game (support.js), so it never covers Continue.
+    if (on) b.classList.add("nf-in-game"); else if (s.mode !== "game") b.classList.remove("nf-in-game");
+  }
+
+  /**
+   * The lesson's summary in the hero's place (the phone's LessonSummary): "Lesson done" (or "Out of hearts" when a free
+   * singer's ran out), how many drills and how they went, the XP and the streak, the reward track filling once, each
+   * prize the lesson earned unwrapped in turn (the chest jumps, a shine crosses it, the prize rises: Use it now opens
+   * Record), the out-of-hearts card where a next drill would be, and Done. No ad on the web.
+   */
+  function summaryCard(P, T) {
+    var l = s.lesson, playful = currentTrack() === "playful", outKind = s.summary === "outOfHearts";
+    var first = !s.summaryDrawn, animate = first && !reducedMotion();
+    s.summaryDrawn = true;
+    var n = l.scores.length, total = LS().LESSON_DRILLS;
+    var how = n === 0 ? "No drill marked this time"
+      : playful ? l.scores.reduce(function (a, x) { return a + T.starsFor(x); }, 0) + " of " + n * 3 + " stars"
+      : "Average score " + Math.round(l.scores.reduce(function (a, x) { return a + x; }, 0) / n);
+    var card = el("section", "card pv-lesson-done");
+    card.id = "pv-summary"; card.tabIndex = -1;
+    card.setAttribute("aria-labelledby", "pv-summary-title");
+    var h = el("h2", "pv-lesson-done-title", outKind ? "Out of hearts" : "Lesson done"); h.id = "pv-summary-title";
+    card.appendChild(h);
+    card.appendChild(el("p", "pv-lesson-done-line", n + " of " + total + " drills sung · " + how));
+    var stats = el("div", "pv-lesson-done-stats"), streak = s.progress.streak.current;
+    var xs = el("span", "pv-lesson-done-stat"); xs.setAttribute("aria-label", l.xp + " XP this lesson");
+    xs.appendChild(obj("jewel", 24)); xs.appendChild(el("span", "pv-num", "+" + l.xp + " XP"));
+    var fs = el("span", "pv-lesson-done-stat"); fs.setAttribute("aria-label", streak + "-day streak");
+    fs.appendChild(obj("fire", 24)); fs.appendChild(el("span", "pv-num", streak + " " + (streak === 1 ? "day" : "days")));
+    stats.appendChild(xs); stats.appendChild(fs);
+    card.appendChild(stats);
+    var trk = prizeTrackCard(prizeTrackNow(), streak, first ? l.fromStreak : null);
+    if (trk) card.appendChild(trk);
+    l.prizes.forEach(function (prize, i) { card.appendChild(prizeBox(prize, i, animate)); });
+    if (animate && l.prizes.length) setTimeout(function () { if (s.summary) burst(); }, 500 + 700);
+    if (outKind) card.appendChild(heartsCard(render));
+    card.appendChild(button((outKind ? "btn-ghost" : "btn-primary") + " pv-wide", null, "Done", closeSummary));
+    return card;
+  }
+  /** One prize: the chest crouches, jumps, lands and shines, then the prize rises from it (once; still with reduced motion). */
+  function prizeBox(prize, i, animate) {
+    var w = LS().prizeUnwrap(prize, isPro());
+    var box = el("div", "pv-prize" + (animate ? " is-unwrapping" : ""));
+    box.style.setProperty("--delay", (500 + i * PRIZE_STEP_MS) + "ms");
+    var chest = el("span", "pv-prize-chest"); chest.setAttribute("aria-hidden", "true");
+    chest.appendChild(obj("chest", 44));
+    chest.appendChild(el("span", "pv-prize-shine"));
+    box.appendChild(chest);
+    var text = el("div", "pv-prize-text"); text.setAttribute("role", "status");
+    text.appendChild(el("strong", null, w.title));
+    text.appendChild(el("span", null, w.line));
+    if (w.action === "record" && w.actionLabel) {
+      text.appendChild(button("btn-ghost pv-prize-use", "/assets/icons.svg#i-mic", w.actionLabel, function () {
+        track("practice_prize_use", "");
+        if (ctx && ctx.record) ctx.record();
+      }));
+    }
+    box.appendChild(text);
+    return box;
+  }
+
+  /**
+   * One folded row under the track (the season's path, the day's quests, the choir's league, the arcade, the modes): its
+   * title, a note and a chevron, closed by default; a tap opens its card in place under it (drawn the first time it is
+   * opened). The view keeps which are open.
+   */
+  function foldRow(key, title, meta, build) {
+    var open = !!s.folds[key];
+    var sec = el("section", "pv-fold" + (open ? " is-open" : ""));
+    sec.id = "pv-fold-" + key;
+    var b = el("button", "pv-fold-row"); b.type = "button";
+    b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-controls", "pv-fold-body-" + key);
+    b.appendChild(el("span", "pv-fold-title", title));
+    if (meta) b.appendChild(el("span", "pv-fold-meta", meta));
+    b.appendChild(icon("/assets/icons.svg#i-chev-down", "pv-fold-chev"));
+    var body = el("div", "pv-fold-body"); body.id = "pv-fold-body-" + key;
+    if (open) body.appendChild(build()); else body.hidden = true;
+    b.addEventListener("click", function () {
+      var on = !s.folds[key];
+      s.folds[key] = on;
+      if (on && !body.firstChild) body.appendChild(build());
+      body.hidden = !on;
+      body.classList.toggle("is-opening", on);
+      b.setAttribute("aria-expanded", String(on));
+      sec.classList.toggle("is-open", on);
+    });
+    sec.appendChild(b); sec.appendChild(body);
+    return sec;
+  }
+
+  /**
+   * The day's quests under their folded row ("Today's quests · 2 of 3 done"): one card led by the 3D chest ("Open
+   * today's chest", "Finish all three for +20 XP"), each quest a line with a thin mint bar and its count in mono. The
+   * chest jumps when it opens.
    */
   function questsCard(quests) {
     var A = window.NfPracticeArcade, Lk = L(), lead = Lk.chestLead(quests);
-    var sec = el("section", "pv-block pv-quests");
-    sec.id = "pv-quests"; sec.tabIndex = -1;
-    sec.setAttribute("aria-labelledby", "pv-quests-title");
-    var head = el("div", "pv-block-head");
-    var h = el("h2", "pv-section", "Today's quests"); h.id = "pv-quests-title";
-    head.appendChild(h);
-    head.appendChild(el("span", "pv-block-note", Lk.questsDone(quests)));
-    sec.appendChild(head);
     var card = el("div", "card pv-quests-card");
+    card.id = "pv-quests";
     var top = el("div", "pv-chest-lead");
     top.setAttribute("aria-label", quests.chestOpened ? "Chest opened, " + quests.chestXp + " XP" : "Chest: " + quests.chestXp + " XP for all three");
     var chest = el("span", "pv-chest-obj" + (s.chestJump ? " is-jump" : ""));
@@ -574,24 +843,20 @@
       list.appendChild(li);
     });
     card.appendChild(list);
-    sec.appendChild(card);
-    return sec;
+    return card;
   }
 
   /**
-   * "More ways to sing": one list card of the modes the server says are live, each a 52 px row of a muted line icon,
-   * the mode's name and a chevron (what it asks is read out with it). A list, never a wall of tiles: the unit card stays
-   * the hero above it. Live Tonic Solfa (Pro, the app's live view) closes it; a free account's row says Pro.
+   * "More ways to sing", under its folded row: one list card of the modes the server says are live, each a 52 px row of
+   * a muted line icon, the mode's name and a chevron (what it asks is read out with it). A list, never a wall of tiles.
+   * Live Tonic Solfa (Pro, the app's live view) closes it; a free account's row says Pro. Null when there is none.
    */
   function modesSection(p, tr) {
     var M = window.NfPracticeModes, rows = M.hubModes(p.modes, tr, true);
     var live = !!(ctx && ctx.openLive);
     if (!rows.length && !live) return null;
-    var sec = el("section", "pv-block pv-modes");
-    sec.setAttribute("aria-labelledby", "pv-modes-title");
-    var h = el("h2", "pv-section", "More ways to sing"); h.id = "pv-modes-title";
-    sec.appendChild(h);
     var list = el("ul", "pv-list");
+    list.setAttribute("aria-label", "More ways to sing");
     function row(id, title, said, value, onClick) {
       var li = el("li"), b = el("button", "pv-list-row"); b.type = "button";
       if (id) b.setAttribute("data-mode", id);
@@ -613,29 +878,23 @@
         ctx.openLive();
       });
     }
-    sec.appendChild(list);
-    return sec;
+    return list;
   }
 
   // ── Quick games (board s-practice-fun/s3), tapped not sung ──────────────
   /** A game's screen and styles: loaded the first time a game is opened, never with the view. */
-  var GAME_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-games.css?v=3", "/assets/practice-game-view.js?v=3"];
+  var GAME_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-games.css?v=3", "/assets/practice-game-view.js?v=4"];
   /** Each game's 3D object (the phone's GameTiles): the piano, the clef, the hymn book, the note. */
   var GAME_OBJECT = { "which-note": "piano", staff: "clef", hymn: "book", "which-scale": "note" };
 
   /**
-   * The arcade: the quick games as neutral cards two by two, each with its 3D object top right, its name and its level
-   * kept in this browser ("Level 4", or with the best when higher). No tints or lips: the objects carry the colour.
+   * The arcade, under its folded row ("Arcade · Harder each level"): the quick games as neutral cards two by two, each
+   * with its 3D object top right, its name and its level kept in this browser ("Level 4", or with the best when higher).
+   * No tints or lips: the objects carry the colour.
    */
   function arcadeSection(tr) {
-    var A = window.NfPracticeArcade, sec = el("section", "pv-block pv-games"), head = el("div", "pv-block-head");
-    sec.id = "pv-games";
-    sec.setAttribute("aria-labelledby", "pv-games-title");
-    var h = el("h2", "pv-section", "Arcade"); h.id = "pv-games-title";
-    head.appendChild(h);
-    head.appendChild(el("span", "pv-block-note", "Harder each level"));
-    sec.appendChild(head);
-    var grid = el("div", "pv-game-grid");
+    var A = window.NfPracticeArcade, grid = el("div", "pv-game-grid");
+    grid.id = "pv-games";
     window.NfPracticeGames.gameTiles(tr).forEach(function (t) {
       var kept = A ? A.recall(t.id, tr) : null;
       var b = el("button", "pv-game-card"); b.type = "button"; b.setAttribute("data-game", t.id);
@@ -646,8 +905,7 @@
       b.addEventListener("click", function () { openGame(t.id); });
       grid.appendChild(b);
     });
-    sec.appendChild(grid);
-    return sec;
+    return grid;
   }
 
   /** Opens a game in the view's place, as a mode's screen opens (its script loads the first time); back returns to the hub. */
@@ -667,7 +925,7 @@
       if (gen !== s.gen || s.mode !== "game" || !root) return;
       window.NfPracticeGameView.open(root, {
         request: ctx.request, track: ctx.track, choir: ctx.choir, game: id, practiceTrack: currentTrack(),
-        art: art, burst: burst, back: closeMode
+        art: art, burst: burst, back: closeMode, prizes: sayPrizes
       });
     }, function () {
       if (gen !== s.gen || s.mode !== "game") return;
@@ -676,7 +934,10 @@
   }
 
   /** A mode's screen is a pushed screen: the view's own heading steps aside while it is open. */
-  function inMode(on) { if (root && root.parentNode) root.parentNode.classList.toggle("pv-in-mode", on); }
+  function inMode(on) {
+    if (on) barOnPage(false);
+    if (root && root.parentNode) root.parentNode.classList.toggle("pv-in-mode", on);
+  }
 
   /** The browser's Back closes an open mode's screen too (assets/back.js), as its own back button does. */
   var modeLayer = null;
@@ -697,7 +958,7 @@
       if (gen !== s.gen || s.mode !== id || !root) return;
       window.NfPracticeModeView.open(root, {
         request: ctx.request, track: ctx.track, choir: ctx.choir, mode: id, practiceTrack: currentTrack(),
-        icon: modeIcon, art: art, back: closeMode, moment: rewardMoment, burst: burst, hearts: heartsApi
+        icon: modeIcon, art: art, back: closeMode, moment: rewardMoment, burst: burst, hearts: heartsApi, prizes: sayPrizes
       });
     }, function () {
       if (gen !== s.gen || s.mode !== id) return;
@@ -719,7 +980,7 @@
 
   // ── The season's path (boards d-christmas/03, j-halloween/03), only while its season is on for the singer ─────
   /** The path's screen (either season's): its script and styles load the first time it is opened, never with the view. */
-  var SEASON_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-carols.css?v=2", "/assets/practice-carols.js?v=8"];
+  var SEASON_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-carols.css?v=2", "/assets/practice-carols.js?v=9"];
   // Three tiny still bats in the Midnight path card's corner: [left, top, width, degrees] (the phone's CARD_BATS).
   var CARD_BATS = [[4, 10, 14, -10], [58, 0, 11, 8], [80, 30, 9, -4]];
   var BAT_PATH = "M20 8L18.4 4.8L17.4 8.6C14.5 4.4 8.5 3.2 1.5 7.2C4.6 8.2 5.8 10.8 5.6 13.8C7.6 12 9.8 12 11 14C12.6 12 14.8 12.1 15.8 15C17 13.2 18.6 13.4 20 15.6C21.4 13.4 23 13.2 24.2 15C25.2 12.1 27.4 12 29 14C30.2 12 32.4 12 34.4 13.8C34.2 10.8 35.4 8.2 38.5 7.2C31.5 3.2 25.5 4.4 22.6 8.6L21.6 4.8Z";
@@ -788,7 +1049,7 @@
       window.NfPracticeCarols.open(root, {
         season: season, request: ctx.request, track: ctx.track, choir: ctx.choir, practiceTrack: currentTrack(),
         art: art, dohArt: dohArt, icon: icon, modeIcon: modeIcon, starGrade: starGrade, gradeMarks: gradeMarks,
-        toast: toast, burst: burst, back: closeMode, hearts: heartsApi
+        toast: toast, burst: burst, back: closeMode, hearts: heartsApi, prizes: sayPrizes
       });
     }, function () {
       if (gen !== s.gen || s.mode !== "season") return;
@@ -797,13 +1058,11 @@
   }
 
   // ── Drawing ─────────────────────────────────────────────────────────────
-  /** The choir's league this week: the top five and the singer's own place, XP from marked takes since Monday. */
+  /** The choir's league this week, under its folded row: the top five and the singer's own place, XP from marked takes since Monday. */
   function leagueCard(league, P) {
     var card = el("section", "card pv-league");
-    card.setAttribute("aria-labelledby", "pv-league-title");
+    card.setAttribute("aria-label", "Choir league");
     var head = el("div", "pv-quests-head");
-    var h = el("h2", "pv-section", "Choir league"); h.id = "pv-league-title";
-    head.appendChild(h);
     head.appendChild(el("span", "pv-league-choir", league.choirName));
     card.appendChild(head);
     card.appendChild(el("p", "pv-league-headline", P.leagueHeadline(league.entries)));
@@ -829,6 +1088,7 @@
     ownHead(true);
     root.setAttribute("aria-busy", String(!!(s.loading && !s.progress)));
     if (!s.progress) {
+      barOnPage(false);
       var wrap = el("div", "pv");
       wrap.appendChild(hubHead(null, PT()));
       if (s.loadError && s.offline) {
@@ -839,55 +1099,59 @@
         failed.appendChild(button("btn-ghost", "/assets/icons.svg#i-restart", "Try again", function () { s.loadError = null; load(); }));
         wrap.appendChild(failed);
       } else {
-        // The page as it comes: the stats line, the unit card and the drill card, so nothing jumps when they land.
+        // The page as it comes: the stats line, the hero and the track, so nothing jumps when they land.
         var sk = el("div", "pv-skel");
         sk.appendChild(el("div", "skel pv-skel-line"));
-        sk.appendChild(el("div", "skel pv-skel-unit"));
-        sk.appendChild(el("div", "skel pv-skel-drill"));
+        sk.appendChild(el("div", "skel pv-skel-hero"));
+        sk.appendChild(el("div", "skel pv-skel-track"));
         wrap.appendChild(sk);
       }
       root.appendChild(wrap);
       return;
     }
+    // A lesson's take refused for want of hearts (nothing marked, nothing to continue): its summary comes early.
+    if (s.lesson && !s.summary && !s.grade && s.phase === "idle" && !take && !s.advancing && heartsOut()) openSummary("outOfHearts");
     var p = s.progress, P = PP(), T = PT(), tr = currentTrack(), playful = tr === "playful", focused = tr === "focused";
-    var box = el("div", "pv" + (playful ? " is-playful" : focused ? " is-focused" : ""));
+    var picker = showPicker(), barUp = barShown() && !picker;
+    var box = el("div", "pv" + (playful ? " is-playful" : focused ? " is-focused" : "") + (barUp ? " has-bar" : ""));
     // The heading with the style chosen (a tap changes it), then one quiet line of the numbers (a tap: Your progress).
     box.appendChild(hubHead(tr, T));
     box.appendChild(statsLine(p));
-    // The season's path, while its season is on for the singer: one card under today's drill. Doh wears the season's
+    // The season's path, while its season is on for the singer: one folded row under the track. Doh wears the season's
     // costume and there is still one Doh on screen. Christmas: on Focused the card's, on Playful the buddy's. Halloween:
     // on Playful the card's, with Boo beside him, so the buddy steps aside; Focused's card has neither.
     var pathSeason = p.season ? P.seasonOf(p.season.season) : null;
-    var cardDoh = !!p.season && !showPicker() && (pathSeason === "halloween" ? playful : !playful);
-    // Playful's Doh stands beside the unit's title (or in the drill card when it has no unit): one Doh on screen, not
-    // while the Midnight path's card has him.
-    var withBuddy = playful && !showPicker() && !!s.drill && !(cardDoh && pathSeason === "halloween");
-    if (playful && !showPicker() && s.drill) warmConfetti();
-    if (showPicker()) box.appendChild(trackPicker(tr, T));
-    // The unit as the modulator card above its drill card.
-    var stops = s.drill && !showPicker() && window.NfPracticeArcade ? window.NfPracticeArcade.pathStops(s.drill) : [];
-    if (stops.length) {
-      var d = s.drill, allowance = p.drills || d.allowance, dayDone = P.drillsLeft(allowance) === 0;
-      var onward = s.grade ? P.nextAction(d, s.next, tr) : null, movedOn = !!onward && !onward.same;
-      var animate = !!s.grade && !s.grade.drawnOnUnit;
-      if (s.grade) s.grade.drawnOnUnit = true;
-      box.appendChild(unitCard(d, stops, withBuddy ? buddy(p, T) : null, {
-        startLabel: dayDone ? "Done for today" : onward ? onward.label : "Sing it",
-        dayDone: dayDone, sung: movedOn, unitDone: movedOn && !!(s.grade && s.grade.milestone), animate: animate && !reducedMotion()
-      }));
+    var cardDoh = !!p.season && !picker && (pathSeason === "halloween" ? playful : !playful);
+    // Playful's Doh stands beside the hero's heading: one Doh on screen, not while the Midnight path's card has him.
+    var withBuddy = playful && !picker && !!s.drill && !s.summary && !(cardDoh && pathSeason === "halloween");
+    if (playful && !picker && s.drill) warmConfetti();
+    if (picker) box.appendChild(trackPicker(tr, T));
+    // The hero: today's one thing, or the lesson's summary in its place.
+    var out = !!s.drill && !picker && s.phase === "idle" && heartsOut();
+    if (s.summary && s.lesson && !picker) box.appendChild(summaryCard(P, T));
+    else if (s.drill && !picker) box.appendChild(heroCard(s.drill, P, withBuddy ? buddy(p, T) : null, out));
+    if (!s.drill && !picker && !s.summary) box.appendChild(emptyState("empty-no-drill", "No drill yet", "Today's drill isn't here yet. Try again in a moment.", function () { load(); }));
+    if (!picker) {
+      // The reward track (the summary draws its own, moving), then the rest folded, one row each.
+      var trk = s.summary ? null : prizeTrackCard(prizeTrackNow(), p.streak.current, null);
+      if (trk) box.appendChild(trk);
+      if (p.season) box.appendChild(foldRow("season", P.seasonCard(p.season).title, null, function () { return seasonPathCard(p.season, cardDoh); }));
+      if (p.quests && p.quests.quests && p.quests.quests.length) {
+        box.appendChild(foldRow("quests", "Today's quests · " + L().questsDone(p.quests), null, function () { return questsCard(p.quests); }));
+        if (!s.folds.quests) s.chestJump = false; // the chest jumps when its opening is seen, never later
+      }
+      if (s.league && s.league.entries && s.league.entries.length > 1) box.appendChild(foldRow("league", "Choir league", null, function () { return leagueCard(s.league, P); }));
+      if (window.NfPracticeGames) box.appendChild(foldRow("arcade", "Arcade", "Harder each level", function () { return arcadeSection(tr); }));
+      var modes = modesSection(p, tr);
+      if (modes) box.appendChild(foldRow("modes", "More ways to sing", null, function () { return modes; }));
     }
-    // At none, the out-of-hearts card in the drill card's place; a take's marks stay under it, with no way to sing again.
-    var out = !!s.drill && !showPicker() && s.phase === "idle" && heartsOut();
-    if (out) box.appendChild(heartsCard(render));
-    if (s.drill && !showPicker() && (!out || s.grade)) box.appendChild(drillCard(s.drill, P, withBuddy && !stops.length ? buddy(p, T) : null, out));
-    if (!s.drill && !showPicker()) box.appendChild(emptyState("empty-no-drill", "No drill yet", "Today's drill isn't here yet. Try again in a moment.", function () { load(); }));
-    if (p.season && !showPicker()) box.appendChild(seasonPathCard(p.season, cardDoh));
-    if (p.quests && p.quests.quests && p.quests.quests.length && !showPicker()) box.appendChild(questsCard(p.quests));
-    if (s.league && s.league.entries && s.league.entries.length > 1 && !showPicker()) box.appendChild(leagueCard(s.league, P));
-    if (!showPicker() && window.NfPracticeGames) box.appendChild(arcadeSection(tr));
-    var modes = showPicker() ? null : modesSection(p, tr);
-    if (modes) box.appendChild(modes);
+    if (barUp) box.appendChild(lessonBar(P));
     root.appendChild(box);
+    barOnPage(barUp);
+    if (barUp) {
+      var barEl = box.querySelector(".pv-lesson-bar");
+      if (barEl) document.body.style.setProperty("--pv-bar-h", barEl.offsetHeight + "px");
+    }
   }
 
   /** The hub draws its own heading (with the track button), so the view's static one steps aside while it shows. */
@@ -1001,6 +1265,7 @@
     }).then(function (pair) {
       if (gen !== s.gen) return;
       s.progress = pair[0]; s.drill = pair[1]; s.next = null; s.grade = null; s.heartBeat = null; s.error = null; s.picking = false;
+      s.lesson = null; s.summary = null; s.nextFailed = false; s.nextPending = false; s.nextAsk++;
       keepHearts(s.progress && s.progress.hearts);
       dropTakeUrl(); hideToast();
       if (ctx.onProgress) ctx.onProgress(s.progress);
@@ -1016,7 +1281,7 @@
 
   /** Playful's practice buddy: Doh the doh bird, in the mood of the moment, and a speech bubble. */
   /**
-   * Doh in the corner of Playful's drill card, his mood the take's; what he says is read out, not printed. Alive where
+   * Doh beside Playful's hero heading, his mood the take's; what he says is read out, not printed. Alive where
    * the browser has it (assets/doh-live.js on doh-moves.js): one Doh kept across renders, so a move is never cut off by
    * a redraw, moving to the moment (singing along, thinking while a take is marked, celebrating three stars) and
    * answering a tap; else his still picture.
@@ -1129,165 +1394,10 @@
   }
 
   /**
-   * Today's drill (the phone's drill card): "Today's drill · Doh is C" over its name, the notes as a hymn book prints a
-   * line (`| m :r | d :– ||`, in mono on a raised plate; the syllables spaced when it would not sit on one line), a thin
-   * mint bar for the unit with "Drill 1 of 3" and the notes (Focused: the key and tempo) under it, then Listen and the
-   * one blue action, two parts of the row to Listen's one. `out`: no heart left (the out-of-hearts card is above): the
-   * marks stay, with no way to sing from here.
+   * Playful's marked take: one to three stars and a friendly word, never the number; the notes marked, no cents.
+   * `quiet`: what it earned is left to the lesson's bar and the toast.
    */
-  function drillCard(d, P, doh, out) {
-    var tr = currentTrack(), playful = tr === "playful", focused = tr === "focused", Lk = L();
-    var card = el("section", "card pv-drill");
-    card.id = "pv-drill";
-    card.setAttribute("aria-labelledby", "pv-drill-title");
-    var head = el("div", "pv-drill-head"), headText = el("div", "pv-drill-head-text");
-    headText.appendChild(el("p", "pv-meta", "Today's drill · " + d.dohHeader));
-    var h = el("h2", "pv-drill-title", d.title); h.id = "pv-drill-title";
-    headText.appendChild(h);
-    head.appendChild(headText);
-    if (doh) head.appendChild(doh);
-    card.appendChild(head);
-
-    // The drill as a hymn book prints a line; the note sounding (Listen) or due (Sing it) lit and underlined.
-    var score = el("div", "pv-score");
-    score.setAttribute("role", "img");
-    score.setAttribute("aria-label", "Sing: " + Lk.syllables(d.notes));
-    var line = Lk.hymnLine(d.notes, d.timeSignature);
-    if (line) {
-      var p0 = el("p", "pv-score-line");
-      p0.style.setProperty("--len", String(line.map(function (part) { return part.text; }).join("").length));
-      line.forEach(function (part) {
-        var sp = el("span", part.note == null ? "pv-score-mark" : null, part.text);
-        if (part.note != null) sp.setAttribute("data-note", String(part.note));
-        p0.appendChild(sp);
-      });
-      score.appendChild(p0);
-    } else {
-      var spaced = el("p", "pv-score-spaced");
-      d.notes.forEach(function (n, i) {
-        var sp = el("span", null, (n.solfa || "") + (n.octaveMark || ""));
-        sp.setAttribute("data-note", String(i));
-        spaced.appendChild(sp);
-      });
-      score.appendChild(spaced);
-    }
-    card.appendChild(score);
-
-    var where = P.pathLine(d);
-    if (where) {
-      var place = el("div", "pv-place");
-      place.appendChild(thinBar(Lk.unitBarFraction(d), where));
-      var keyline = el("div", "pv-keyline");
-      keyline.appendChild(el("span", null, Lk.drillOf(d) || where));
-      keyline.appendChild(el("span", null, focused ? d.key + " · " + d.tempoBpm + " BPM" : d.notes.length + " notes"));
-      place.appendChild(keyline);
-      card.appendChild(place);
-    }
-
-    var allowance = (s.progress && s.progress.drills) || d.allowance, left = P.drillsLeft(allowance);
-    var live = el("div", "pv-live"); live.setAttribute("aria-live", "polite");
-    var actions = el("div", "pv-actions");
-    if (s.phase === "starting") {
-      live.appendChild(document.createTextNode("Getting ready…"));
-      var cancel = button("btn-ghost pv-wide", "/assets/icons.svg#i-x", "Cancel", function () { cancelTake(); });
-      actions.appendChild(cancel);
-    } else if (s.phase === "leadin" || s.phase === "singing") {
-      live.appendChild(el("span", "pv-dot"));
-      live.appendChild(el("span", "pv-live-text", liveText()));
-      actions.appendChild(button("btn-ghost pv-wide", "/assets/icons.svg#i-stop", s.phase === "leadin" ? "Cancel" : "Stop and mark it", function () {
-        if (s.phase === "leadin") cancelTake(); else finishTake();
-      }));
-    } else if (s.phase === "grading") {
-      live.appendChild(document.createTextNode("Marking your take…"));
-      var wait = button("btn-primary pv-wide", "/assets/icons.svg#i-clock", "Marking your take…", function () {});
-      wait.disabled = true; actions.appendChild(wait);
-    } else if (out) {
-      live.hidden = true;
-    } else {
-      live.hidden = true;
-      var hearBtn = el("button", "btn btn-ghost pv-listen"); hearBtn.type = "button"; hearBtn.id = "pv-hear";
-      if (isHearing()) hearBtn.appendChild(icon("/assets/icons.svg#i-stop"));
-      else hearBtn.appendChild(modeIcon("headphones", "pv-btn-ic"));
-      hearBtn.appendChild(document.createTextNode(isHearing() ? "Stop" : "Listen"));
-      hearBtn.addEventListener("click", toggleHear);
-      // After a mark: "Continue" leads (or "Try it again" when the path brings the same drill back), and the drill
-      // just sung can be sung again for practice under it. With the day's drills sung the button says so.
-      var onward = s.grade ? P.nextAction(d, s.next, tr) : null, moveOn = onward && !onward.same;
-      actions.appendChild(hearBtn);
-      if (moveOn) {
-        var nextBtn = button("btn-primary pv-main", "/assets/icons.svg#i-arrow-right", onward.label, goNext);
-        nextBtn.id = "pv-next";
-        actions.appendChild(nextBtn);
-        var again = button("btn-ghost pv-wide", "/assets/icons.svg#i-mic", playful ? "Again!" : "Sing it again", sing);
-        again.id = "pv-sing";
-        if (left === 0) again.disabled = true;
-        actions.appendChild(again);
-      } else {
-        var done = left === 0;
-        var singBtn = button("btn-primary pv-main", done ? "/assets/icons.svg#i-check" : "/assets/icons.svg#i-mic",
-          done ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it", sing);
-        singBtn.id = "pv-sing";
-        if (done) singBtn.disabled = true;
-        actions.appendChild(singBtn);
-      }
-    }
-    card.appendChild(live);
-    card.appendChild(actions);
-    var allowLine = P.allowanceLine(allowance);
-    if (allowLine) card.appendChild(el("p", "pv-allow", allowLine));
-    // The day's drills done is not the day's play done: the arcade and the quests still earn XP.
-    if (left === 0 && s.phase === "idle" && !out && window.NfPracticeGames) {
-      var way = el("button", "pv-way-on"); way.type = "button";
-      way.setAttribute("aria-label", "Play the Arcade: quick games that still earn XP today");
-      way.appendChild(document.createTextNode("Play the Arcade"));
-      way.appendChild(icon("/assets/icons.svg#i-arrow-right"));
-      way.addEventListener("click", function () {
-        var games = root && root.querySelector("#pv-games");
-        if (games) games.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
-      });
-      card.appendChild(way);
-    }
-    if (s.error) { var err = el("p", "pv-error", s.error); err.setAttribute("role", "alert"); card.appendChild(err); }
-    if (s.grade && s.grade.milestone && s.phase === "idle") {
-      var ms = el("div", "pv-milestone"); ms.setAttribute("role", "status");
-      ms.appendChild(el("strong", null, s.grade.milestone.title));
-      ms.appendChild(el("p", null, s.grade.milestone.description));
-      card.appendChild(ms);
-    }
-    if (s.grade && s.phase === "idle") {
-      card.appendChild(playful ? starGrade(s.grade, d.notes, PT()) : gradeMarks(s.grade, d.notes, P));
-      var beat = heartBeatLine(s.heartBeat);
-      if (beat) card.appendChild(beat);
-      if (s.grade.tip) card.appendChild(tipCard(s.grade.tip));
-      if (focused) {
-        // Focused: the take's overall lean, and the take itself to listen back to.
-        var row = el("div", "pv-focus-row");
-        row.appendChild(el("span", "pv-tuning", PT().tuningLine(s.grade.tuningCents)));
-        if (s.takeUrl) {
-          var rb = button("btn-ghost", "/assets/icons.svg#i-play", "Replay my take", replay);
-          rb.id = "pv-replay";
-          row.appendChild(rb);
-        }
-        card.appendChild(row);
-      }
-    }
-    return card;
-  }
-
-  /** A thin mint bar (the unit behind the singer, a quest's progress), 4 px, as the phone draws it. */
-  function thinBar(fraction, label) {
-    var track0 = el("div", "pv-thin"), fill = el("i");
-    track0.setAttribute("role", "progressbar");
-    track0.setAttribute("aria-valuemin", "0"); track0.setAttribute("aria-valuemax", "100");
-    track0.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
-    if (label) track0.setAttribute("aria-label", label);
-    fill.style.width = Math.round(fraction * 100) + "%";
-    track0.appendChild(fill);
-    return track0;
-  }
-
-  /** Playful's marked take: one to three stars and a friendly word, never the number; the notes marked, no cents. */
-  function starGrade(g, notes, T) {
+  function starGrade(g, notes, T, quiet) {
     var stars = T.starsFor(g.score), box = el("div", "pv-stars-result");
     var row = el("div", "pv-stars");
     row.setAttribute("role", "img"); row.setAttribute("aria-label", stars + " of 3 stars. " + T.starWord(stars));
@@ -1304,7 +1414,7 @@
     });
     box.appendChild(marks);
     box.appendChild(el("p", "pv-legend", "✓ spot on · ~ close · struck through: try again · – not heard"));
-    var earned = T.playfulRewardLine(g.reward);
+    var earned = !quiet && T.playfulRewardLine(g.reward);
     if (earned) box.appendChild(el("p", "pv-earned", earned));
     return box;
   }
@@ -1328,8 +1438,11 @@
     s.takeUrl = null;
   }
 
-  /** The marked take: score, verdict, every note marked (✓ ~ struck dashed) with its cents off, and what it earned. */
-  function gradeMarks(g, notes, P) {
+  /**
+   * The marked take: score, verdict, every note marked (✓ ~ struck dashed) with its cents off, and what it earned
+   * (`quiet`: left to the lesson's bar and the toast).
+   */
+  function gradeMarks(g, notes, P, quiet) {
     var box = el("div", "pv-result");
     box.setAttribute("aria-label", "Your take, marked");
     var row = el("div", "pv-score-row");
@@ -1347,7 +1460,7 @@
     });
     box.appendChild(marks);
     box.appendChild(el("p", "pv-legend", "✓ in tune · ~ close · struck through: off the note · – not sung. Numbers are cents off."));
-    var earned = P.rewardMoment(g.reward);
+    var earned = !quiet && P.rewardMoment(g.reward);
     if (earned) {
       var e = el("p", "pv-earned");
       e.appendChild(icon("/assets/icons.svg#i-sparkle"));
@@ -1531,31 +1644,10 @@
     for (var k = 0; k < notes.length; k++) notes[k].classList.toggle("on", notes[k].getAttribute("data-note") === String(i));
   }
 
-  // ── Hear it: the drill on the rehearsal piano, once, at its tempo ───────
-  var hearing = false;
-  function isHearing() { return hearing; }
-  function toggleHear() {
-    var d = s.drill;
-    if (!d || s.phase !== "idle") return;
-    stopReplay();
-    if (!hear) {
-      hear = ctx.choir.createPlayer();
-      hear.onTick(function (t) {
-        var i = -1;
-        if (t.playing && s.drill) s.drill.notes.forEach(function (n, k) { if (t.beat >= n.startBeat && t.beat < n.startBeat + n.durBeats) i = k; });
-        highlight(i);
-        // Only the start and the end redraw (the button's label): the tiles are lit in place.
-        if (hearing !== t.playing) { hearing = t.playing; if (s.phase === "idle") render(); }
-      });
-    }
-    if (hearing) { hear.stop(); return; }
-    hear.load({ voices: [{ name: "drill", notes: d.notes, gain: 1 }], tempoBpm: d.tempoBpm, timeSignature: d.timeSignature });
-    hear.play();
-    track("Practice drill heard", d.id);
-  }
-  function stopHear() { if (hear) hear.stop(); highlight(-1); }
+  /** Nothing of the drill lit any more (a take ended, a screen opened). */
+  function stopHear() { highlight(-1); }
 
-  // ── Sing it: a count-in, the singer alone, marked by the server ─────────
+  // ── Sing it: the drill's tune, a count-in, the singer alone, marked by the server ─────────
   function liveText() {
     if (!take) return "";
     var t = Math.max(0, take.audio.currentTime - take.t0);
@@ -1579,15 +1671,32 @@
     return t0;
   }
 
-  function sing() {
+  /**
+   * The drill's tune on the piano, as the singer will match it (on the take's own audio clock): each note at its beat.
+   * Returns when it starts and how long it lasts, in seconds.
+   */
+  function playTune(audio, d) {
+    var C = ctx.choir, out = C.createPianoOutput(audio), t0 = audio.currentTime + 0.05, beat = 60 / (d.tempoBpm || 80), end = 0;
+    d.notes.forEach(function (n) {
+      end = Math.max(end, (n.startBeat + n.durBeats) * beat);
+      if (n.pitchMidi) C.pianoNote(audio, out, n.pitchMidi, n.durBeats * beat, t0 + n.startBeat * beat, 0.8);
+    });
+    return { t0: t0, seconds: end };
+  }
+
+  /**
+   * A take of the drill on screen: with `tune` (a lesson's Start and Continue), the drill is played once first, what
+   * the singer matches, then the count-in and the listening. Never twice at once: a take, or a lesson moving on, holds it.
+   */
+  function sing(tune) {
     var d = s.drill, P = PP();
-    if (!d || s.phase !== "idle" || take) return;
+    if (!d || s.phase !== "idle" || take || s.advancing) return;
     var allowance = (s.progress && s.progress.drills) || d.allowance;
     if (P.drillsLeft(allowance) === 0) return;
     // At none the microphone stays shut: the out-of-hearts card stands in the card's place.
     if (!marksMayStart(render)) { render(); return; }
     stopHear(); dropTakeUrl();
-    s.error = null; s.grade = null; s.heartBeat = null;
+    s.error = null; s.grade = null; s.heartBeat = null; s.refused = false;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       s.error = P.micError({ name: "Unsupported" }); render(); return;
     }
@@ -1620,16 +1729,37 @@
         send(new Blob(chunks, { type: type }), type.indexOf("mp4") >= 0 ? "drill.m4a" : "drill.webm", d, gen, mine.lead);
       });
       if (audio.state === "suspended") audio.resume();
-      rec.start();
-      var lead = P.leadIn(d);
-      mine.t0 = countIn(audio, lead, got[1]);
-      mine.lead = lead.seconds;
-      s.phase = "leadin"; render();
-      document.body.classList.add("is-recording");
-      track("drill_started", "drill=" + d.id + ";level=" + d.level);
-      mine.timer = setInterval(function () { tick(mine, d); }, 100);
-      // A second after the last note (the server keeps no more than maxTakeSeconds anyway).
-      mine.stopAt = setTimeout(function () { if (take === mine) finishTake(); }, (P.takeSeconds(d) + 0.05) * 1000);
+      function begin() {
+        if (mine.timer) clearInterval(mine.timer);
+        mine.timer = null;
+        highlight(-1);
+        rec.start();
+        var lead = P.leadIn(d);
+        mine.t0 = countIn(audio, lead, got[1]);
+        mine.lead = lead.seconds;
+        s.phase = "leadin"; render();
+        document.body.classList.add("is-recording");
+        track("drill_started", "drill=" + d.id + ";level=" + d.level);
+        mine.timer = setInterval(function () { tick(mine, d); }, 100);
+        // A second after the last note (the server keeps no more than maxTakeSeconds anyway).
+        mine.stopAt = setTimeout(function () { if (take === mine) finishTake(); }, (P.takeSeconds(d) + 0.05) * 1000);
+      }
+      // The tune first (only with the piano: without it there is nothing to hear), its notes lit as they sound.
+      if (!tune || !got[1]) { begin(); return; }
+      var heard = playTune(audio, d), beatSec = 60 / (d.tempoBpm || 80);
+      s.phase = "tune"; render();
+      track("drill_tune_played", "drill=" + d.id);
+      mine.timer = setInterval(function () {
+        if (take !== mine) return;
+        var at = (audio.currentTime - heard.t0) / beatSec, lit = -1;
+        d.notes.forEach(function (n, k) { if (at >= n.startBeat && at < n.startBeat + n.durBeats) lit = k; });
+        highlight(lit);
+      }, 60);
+      mine.tuneAt = setTimeout(function () {
+        mine.tuneAt = null;
+        if (gen !== s.gen || mine.cancelled || take !== mine) return;
+        begin();
+      }, (heard.seconds + TUNE_GAP_SEC) * 1000 + 50);
     }, function (err) {
       if (take === mine) take = null;
       try { audio.close(); } catch (e) { /* already closed */ }
@@ -1655,6 +1785,7 @@
     mine.cancelled = mine.cancelled || cancelled;
     if (mine.timer) clearInterval(mine.timer);
     if (mine.stopAt) clearTimeout(mine.stopAt);
+    if (mine.tuneAt) clearTimeout(mine.tuneAt);
     document.body.classList.remove("is-recording");
     highlight(-1);
     if (mine.recorder && mine.recorder.state !== "inactive") mine.recorder.stop();
@@ -1672,8 +1803,16 @@
     form.append("leadInSec", String(lead));
     ctx.request("/api/practice/drills/grade", { method: "POST", form: form }).then(function (g) {
       if (gen !== s.gen) return;
-      s.grade = g; s.phase = "idle"; s.error = null;
+      s.grade = g; s.phase = "idle"; s.error = null; s.gradeSeq++;
       s.heartBeat = tookTake(g.hearts);
+      if (s.lesson) {
+        var won = (g.reward && g.reward.prizes) || [];
+        s.lesson.done++;
+        s.lesson.xp += (g.reward && g.reward.xpGained) || 0;
+        s.lesson.scores.push(g.score);
+        s.lesson.prizes = s.lesson.prizes.concat(won.filter(function (x) { return !s.lesson.prizes.some(function (y) { return y.key === x.key; }); }));
+        s.lesson.waiting = s.lesson.waiting || !!(g.reward && g.reward.prizeWaiting);
+      } else sayPrizes(g.reward && g.reward.prizes);
       track("drill_completed", "drill=" + d.id + ";score=" + g.score + ";xp=" + ((g.reward && g.reward.xpGained) || 0));
       P.rewardEvents(g.reward).forEach(function (e) { track(e.name, e.detail); });
       if (g.reward && s.progress) s.progress = Object.assign({}, s.progress, { xp: g.reward.xp, level: g.reward.level });
@@ -1708,6 +1847,13 @@
         var a = s.progress.drills || d.allowance;
         s.progress.drills = { used: a.limit, limit: a.limit, resetsAtUtc: a.resetsAtUtc || null };
       }
+      // Turned down for good (the day's marked drills spent, the drill gone): never a Retry that sings it again. The
+      // day's end goes straight to the lesson's summary (the hero then says Done for today); the rest wait on the
+      // bar's Done, and the next lesson reads a fresh drill.
+      if (err && LS().refusedForGood(err.code)) {
+        s.refused = true; s.nextFailed = true;
+        if (err.code === "PRACTICE_DAILY_LIMIT" && s.lesson) { openSummary("summary"); render(); focusSummary(); return; }
+      }
       render();
     });
   }
@@ -1738,34 +1884,106 @@
     return box;
   }
 
-  /** After a marked take: the path's next drill, ready for "Continue" (its label says "Try it again" when it is the same). */
+  /**
+   * After a marked take: the path's next drill, kept for Continue even if the connection drops after it came. When it
+   * cannot be read the lesson's bar says so with Retry (`nextFailed`). A later read (`nextAsk`) wins over this one.
+   */
   function fetchNext() {
-    var gen = s.gen;
-    s.next = null;
+    var gen = s.gen, ask = ++s.nextAsk;
+    s.next = null; s.nextFailed = false; s.nextPending = true;
     return ctx.request("/api/practice/drills/next").then(function (d) {
-      if (gen !== s.gen || !d) return;
-      s.next = d;
+      if (gen !== s.gen || ask !== s.nextAsk) return;
+      s.nextPending = false;
+      // Read only after the summary opened (or the lesson ended): straight onto the hero, never the drill just sung.
+      if (d && s.phase === "idle" && (s.summary || (s.lessonDone && !s.lesson))) s.drill = d;
+      else if (d) s.next = d; else s.nextFailed = true;
       if (s.phase === "idle") render();
-    }, function () { /* "Continue" asks again when pressed */ });
+    }, function () {
+      if (gen !== s.gen || ask !== s.nextAsk) return;
+      s.nextPending = false; s.nextFailed = true;
+      if (s.phase === "idle") render();
+    });
   }
 
-  /** On along the path: the drill fetched after the take (or fetched now), its marks cleared. */
+  /**
+   * On along the path: the drill fetched after the take (or read now), its marks cleared. Resolves to the drill, or null
+   * when it could not be read: the error is kept, `nextFailed` set, and the drill on screen stays (never a blank hero).
+   */
   function goNext() {
-    if (s.phase !== "idle") return;
-    var gen = s.gen;
+    if (s.phase !== "idle" || take || s.advancing) return Promise.resolve(null);
+    var gen = s.gen, kept = s.next;
+    s.advancing = true; s.nextAsk++; s.error = null; s.refused = false;
     stopHear(); stopReplay();
-    var ready = s.next ? Promise.resolve(s.next) : ctx.request("/api/practice/drills/next");
-    ready.then(function (d) {
-      if (gen !== s.gen || !d) return;
-      s.drill = d; s.next = null; s.grade = null; s.heartBeat = null; s.error = null;
+    if (!kept) render(); // the button says it is on its way
+    var ready = kept ? Promise.resolve(kept) : ctx.request("/api/practice/drills/next");
+    return ready.then(function (d) {
+      if (gen !== s.gen) return null;
+      s.advancing = false;
+      if (!d) throw new Error(NEXT_FAILED);
+      s.drill = d; s.next = null; s.nextFailed = false; s.nextPending = false; s.grade = null; s.heartBeat = null; s.error = null;
       dropTakeUrl(); hideToast(); render();
-      var title = root && root.querySelector("#pv-drill-title");
-      if (title) { title.setAttribute("tabindex", "-1"); title.focus(); }
-    }, function (err) {
-      if (gen !== s.gen) return;
-      s.error = (err && err.message) || "We couldn't load the next drill. Please try again.";
+      var title = root && root.querySelector("#pv-hero-title");
+      if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+      return d;
+    }).then(null, function (err) {
+      if (gen !== s.gen) return null;
+      s.advancing = false; s.nextFailed = true; s.nextPending = false;
+      s.error = (err && err.message) || NEXT_FAILED;
       render();
+      return null;
     });
+  }
+
+  // ── The lesson: three drills in a row (practice-lesson.js) ─────────────
+  /** Start lesson / Another lesson: a lesson of three, its first drill's tune, count-in and take at once. */
+  function startLesson() {
+    if (s.phase !== "idle" || take || s.advancing || !s.progress) return;
+    s.lesson = { done: 0, xp: 0, scores: [], prizes: [], waiting: false, fromStreak: s.progress.streak.current };
+    s.summary = null; s.lessonDone = false; s.summaryDrawn = false; s.grade = null; s.heartBeat = null; s.error = null;
+    track("practice_lesson_started", "");
+    // A drill read after the last lesson (or one still on its way, or one that could not be read) is the one to sing.
+    if (s.next || s.nextFailed || s.nextPending) goNext().then(function (d) { if (d) sing(true); });
+    else sing(true);
+  }
+
+  /** The bar's one button: on to the next drill (sung at once), the summary, or Retry. Never before the bar has risen. */
+  function onBar() {
+    if (!s.lesson || s.phase !== "idle" || take || s.advancing || !barRisen()) return;
+    if (!s.grade) {
+      // Turned down for good, or nothing left to mark today: the lesson ends here, never another take.
+      if (lessonNext(PP()) === "summary") { openSummary("summary"); render(); focusSummary(); return; }
+      // The take was not marked (or not begun): with the next drill not read, read it and sing what comes; else the
+      // same drill again (it was never marked).
+      if (s.nextFailed) goNext().then(function (d) { if (d) sing(true); });
+      else sing(true);
+      return;
+    }
+    var after = lessonNext(PP());
+    if (after === "summary" || after === "outOfHearts") { openSummary(after); render(); focusSummary(); return; }
+    // "next", or "retry" (no next drill in hand): read it (kept if it came) and sing it straight away.
+    goNext().then(function (d) { if (d) sing(true); });
+  }
+
+  /** The summary in the hero's place; the drill already read comes onto the hero for another lesson. */
+  function openSummary(kind) {
+    s.summary = kind; s.lessonDone = true; s.summaryDrawn = false;
+    s.grade = null; s.heartBeat = null; s.error = null; s.refused = false;
+    dropTakeUrl();
+    if (s.next) { s.drill = s.next; s.next = null; }
+    track("practice_lesson_summary", "drills=" + (s.lesson ? s.lesson.done : 0) + ";kind=" + kind);
+  }
+  function focusSummary() {
+    var card = root && root.querySelector("#pv-summary");
+    if (!card) return;
+    card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    card.focus({ preventScroll: true });
+  }
+  /** Done on the summary: the hero again, "Lesson done" with Another lesson. No ad on the web. */
+  function closeSummary() {
+    s.summary = null; s.lesson = null;
+    render();
+    var go = root && root.querySelector("#pv-sing");
+    if (go) go.focus({ preventScroll: true });
   }
 
   // ── The reward toast ────────────────────────────────────────────────────
@@ -1788,6 +2006,16 @@
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, TOAST_MS);
   }
   function hideToast() { clearTimeout(toastTimer); if (toastEl) toastEl.hidden = true; }
+  /**
+   * Prizes a take collected where no lesson summary unwraps them (a mode, a game, a season's path, a lesson the view
+   * dropped): one toast (practice-lesson.js `prizeToast`), after the take's own reward line (`after` ms) so neither
+   * replaces the other. Lent to the mode, game and season views.
+   */
+  function sayPrizes(prizes, after) {
+    var line = LS().prizeToast(prizes, isPro());
+    if (!line) return;
+    setTimeout(function () { toast(line); }, after == null ? TOAST_MS + 300 : after);
+  }
 
   // ── The view's way in and out ───────────────────────────────────────────
   function open(rootEl, context) {
@@ -1803,6 +2031,7 @@
     stopHear(); stopReplay(); stopClock();
     if (take) cancelTake();
     hideToast();
+    barOnPage(false);
     if (s.mode) {
       if (s.mode === "season") { if (window.NfPracticeCarols) window.NfPracticeCarols.leave(); }
       else if (s.mode === "game") { if (window.NfPracticeGameView) window.NfPracticeGameView.leave(); }
@@ -1820,6 +2049,8 @@
     if (window.NfPracticeGameView) window.NfPracticeGameView.reset();
     dropTakeUrl();
     s.progress = null; s.drill = null; s.next = null; s.grade = null; s.error = null; s.loadError = null; s.loading = false; s.phase = "idle";
+    s.lesson = null; s.summary = null; s.lessonDone = false; s.nextFailed = false; s.nextPending = false; s.nextAsk++; s.advancing = false;
+    s.refused = false; s.bar = null; s.summaryDrawn = false; s.folds = {};
     s.hearts = null; s.heartBeat = null; heartsRead = null; clockAskedFor = null;
     s.picking = false; s.savingTrack = null; s.trackError = null;
     if (root) root.innerHTML = "";

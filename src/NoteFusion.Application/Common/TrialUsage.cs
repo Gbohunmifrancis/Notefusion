@@ -186,17 +186,26 @@ public static class TrialUsage
             .Select(e => new { e.PaymentTransactionId, e.Direction, e.CreatedAtUtc })
             .ToListAsync(ct);
         var credits = entries.Where(e => e.Direction == LedgerDirection.Credit).ToList();
+
+        // A practice prize's transcriptions are bought ones in every count: a purchase of its Amount at the moment it was
+        // granted, keyed by the prize's own id, which no refund debit ever names, so nothing takes it back.
+        var prizes = await db.PracticePrizes
+            .Where(p => p.UserId == userId && p.Kind == PracticePrizeKind.Transcription)
+            .Select(p => new { p.Id, p.Amount, p.GrantedAtUtc })
+            .ToListAsync(ct);
+        var prizeSongs = prizes.ToDictionary(p => p.Id, p => p.Amount);
         if (credits.Count == 0)
-            return 0;
+            return prizeSongs.Values.Sum();
 
         var payments = credits.Select(e => e.PaymentTransactionId).ToHashSet();
         var planSongs = await db.PaymentTransactions
             .Where(t => payments.Contains(t.Id))
             .Join(db.Plans, t => t.PlanId, p => p.Id, (t, p) => new { t.Id, p.Songs })
             .ToDictionaryAsync(x => x.Id, x => x.Songs, ct);
-        int SongsOf(Guid payment) => planSongs.TryGetValue(payment, out var n) && n > 0 ? n : 1;
+        int SongsOf(Guid payment) => prizeSongs.TryGetValue(payment, out var prize) ? prize
+            : planSongs.TryGetValue(payment, out var n) && n > 0 ? n : 1;
 
-        var bought = credits.Sum(e => SongsOf(e.PaymentTransactionId));
+        var bought = credits.Sum(e => SongsOf(e.PaymentTransactionId)) + prizeSongs.Values.Sum();
         var refunds = entries
             .Where(e => e.Direction == LedgerDirection.Debit && payments.Contains(e.PaymentTransactionId))
             .ToList();
@@ -210,6 +219,7 @@ public static class TrialUsage
         const int Purchase = 0, Spend = 1, Refund = 2; // the order at one instant
         var spends = await BoughtSpent(db, userId, utcNow).ToListAsync(ct);
         var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase, Payment: e.PaymentTransactionId))
+            .Concat(prizes.Select(p => (At: p.GrantedAtUtc, Kind: Purchase, Payment: p.Id)))
             .Concat(spends.Select(at => (At: at, Kind: Spend, Payment: Guid.Empty)))
             .Concat(refunds.Select(e => (At: e.CreatedAtUtc, Kind: Refund, Payment: e.PaymentTransactionId)))
             .OrderBy(e => e.At)

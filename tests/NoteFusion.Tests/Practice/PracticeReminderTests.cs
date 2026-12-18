@@ -44,6 +44,36 @@ public class PracticeReminderTests
     // Practised Monday 5 to Friday 9 October 2026: a five-day streak with the week's freeze unused.
     private static readonly string[] WorkWeek = ["2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"];
 
+    // ── The next prize ───────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(1, "transcription", PracticeReminderKind.Ordinary, "One day to a free song. Sing a drill to get there.")]
+    [InlineData(2, "transcription", PracticeReminderKind.StreakAtRisk, "Two days to a free song. Sing a drill to keep going.")]
+    [InlineData(1, "proDays", PracticeReminderKind.LastChance, "One day to a week of Pro. Sing a drill to get there.")]
+    [InlineData(2, "proDays", PracticeReminderKind.Ordinary, "Two days to a week of Pro. Sing a drill to keep going.")]
+    [InlineData(0, "transcription", PracticeReminderKind.Ordinary, "Sing a drill today to collect a free song.")]
+    [InlineData(0, "proDays", PracticeReminderKind.StreakAtRisk, "Sing a drill today to collect a week of Pro.")]
+    public void The_next_prize_one_or_two_days_away_is_named_and_the_title_kept(int days, string nextKind, PracticeReminderKind kind, string body)
+    {
+        var text = new ReminderText("Title", "Old body.");
+        var named = PracticeReminderCopy.WithPrize(text, kind, days, nextKind);
+        Assert.Equal("Title", named.Title);
+        Assert.Equal(body, named.Body);
+        Assert.True(named.Body.Length <= PracticeReminderCopy.MaxBodyLength);
+    }
+
+    [Theory]
+    [InlineData(PracticeReminderKind.StreakLost, 1, "transcription")]
+    [InlineData(PracticeReminderKind.FreezeReady, 1, "transcription")]
+    [InlineData(PracticeReminderKind.Ordinary, 3, "transcription")]
+    [InlineData(PracticeReminderKind.Ordinary, null, null)]
+    [InlineData(PracticeReminderKind.Ordinary, 1, null)]
+    public void Every_other_case_is_left_as_it_was(PracticeReminderKind kind, int? days, string? nextKind)
+    {
+        var text = new ReminderText("Title", "Old body.");
+        Assert.Equal(text, PracticeReminderCopy.WithPrize(text, kind, days, nextKind));
+    }
+
     // ── The schedule ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -301,6 +331,58 @@ public class PracticeReminderTests
                  })
             Assert.Contains(expected, e => e.Item2 == kind);
         Assert.Contains(expected, e => e.Item3 > 60);
+    }
+
+    private static string[] DaysBefore(string last, int count)
+        => [.. Enumerable.Range(0, count).Select(i => D(last).AddDays(-i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))];
+
+    [Fact]
+    public async Task A_reminder_names_the_next_prize_when_it_is_two_days_away()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        // The week's freeze is spent on Wednesday 14th, so Saturday's reminder is StreakAtRisk, not FreezeReady.
+        var id = Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 29).Where(d => d != "2026-10-14").ToArray());
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-7", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-14", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.SaveChanges();
+
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        Assert.Equal("Two days to a week of Pro. Sing a drill to keep going.", h.Db.PracticeReminders.AsNoTracking().Single().Body);
+    }
+
+    [Fact]
+    public async Task A_reminder_never_names_a_prize_the_account_cannot_collect()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        var id = Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 29).Where(d => d != "2026-10-14").ToArray());
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-7", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-14", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.Users.Single(u => u.Id == id).PromoteToAdmin();
+        h.Db.SaveChanges();
+
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        var body = h.Db.PracticeReminders.AsNoTracking().Single().Body;
+        Assert.DoesNotContain("week of Pro", body);
+        Assert.DoesNotContain("free song", body);
+    }
+
+    [Fact]
+    public async Task A_prize_read_that_fails_still_sends_the_plain_reminder()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 28));
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        h.Db.Database.ExecuteSqlRaw("DROP TABLE practice_prizes");
+
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        var body = h.Db.PracticeReminders.AsNoTracking().Single().Body;
+        Assert.DoesNotContain("Two days to", body);
+        Assert.Single(h.Push.DeviceSends);
     }
 
     // ── Idempotency and retries ──────────────────────────────────────────────
