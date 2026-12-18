@@ -453,14 +453,21 @@ public sealed class AdminSecurityNotices
     }
 
     /// <summary>An admin account locked by wrong passwords.</summary>
-    public async Task LockedOutAsync(string fullName, CancellationToken ct)
+    public async Task LockedOutAsync(string fullName, IReadOnlyList<(AdminFailedAttempt Attempt, GeoPlace? Place)> attempts, CancellationToken ct)
     {
+        var list = attempts.Count == 0
+            ? ""
+            : "<p>The wrong passwords, newest first:</p><ul>" + string.Concat(attempts.Select(a =>
+            {
+                var bits = new List<string?> { a.Attempt.Address, AdminAlertPlaces.Long(a.Place), a.Attempt.Device, $"at {When(a.Attempt.AtUtc)}", $"on {a.Attempt.Where}" };
+                return $"<li>{string.Join(" · ", bits.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => Enc(b!)))}</li>";
+            })) + "</ul>";
         foreach (var admin in await AdminsAsync(ct))
             await _email.SendAdminSecurityAsync(
                 new EmailRecipient(admin.Email, admin.FullName),
                 $"Wrong passwords on {FirstName(fullName)}'s admin account",
                 "Wrong passwords on an admin account",
-                $"<p>{User.MaxFailedLoginAttempts} wrong passwords in a row: {Enc(FirstName(fullName))}'s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. If that wasn't {Enc(FirstName(fullName))}, someone has the address and is guessing; a passkey keeps them out of the console.</p>",
+                $"<p>{User.MaxFailedLoginAttempts} wrong passwords in a row: {Enc(FirstName(fullName))}'s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. If that wasn't {Enc(FirstName(fullName))}, someone has the address and is guessing; a passkey keeps them out of the console.</p>{list}",
                 null, null, ct);
     }
 

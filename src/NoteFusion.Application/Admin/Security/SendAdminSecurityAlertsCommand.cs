@@ -44,12 +44,14 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     private readonly AdminSecurityNotices? _notices;
     private readonly ISecureTokenGenerator? _tokens;
     private readonly AdminAlertPlaces? _places;
+    private readonly AdminFailedSignIns? _failed;
 
     public SendAdminSecurityAlertsCommandHandler(
         IApplicationDbContext db, IWebPushSender webPush, IPushSender push, AdminProbeLog probes, IDateTimeProvider clock,
         ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null,
-        AdminAlertPlaces? places = null)
+        AdminAlertPlaces? places = null, AdminFailedSignIns? failed = null)
     {
+        _failed = failed;
         _db = db;
         _webPush = webPush;
         _push = push;
@@ -102,7 +104,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         var lockouts = await admins.AsNoTracking()
             .Where(u => u.LockoutEndAt > lockedAfter && u.LockoutEndAt <= lockedUntil)
             .OrderBy(u => u.LockoutEndAt)
-            .Select(u => u.FullName)
+            .Select(u => new LockedAccount(u.Id, u.FullName))
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
         var probes = _probes.Drain(_clock.UtcNow);
         var asked = await AskAboutNewDevicesAsync(ct);
@@ -112,7 +114,8 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         alerts.AddRange(signIns);
         alerts.AddRange(browsers.Select(b => AdminSecurityAlertCopy.BrowserRemembered(b.FullName, b.Label)));
         alerts.AddRange(passkeys.Select(p => AdminSecurityAlertCopy.PasskeyAdded(p.FullName, p.Name)));
-        alerts.AddRange(lockouts.Select(AdminSecurityAlertCopy.LockedOut));
+        foreach (var locked in lockouts)
+            alerts.Add(AdminSecurityAlertCopy.LockedOut(locked.FullName, await LastAttemptAsync(locked.Id, ct)));
         if (probes.Count > 0)
         {
             // The addresses go to the log, not to a lock screen.
@@ -173,7 +176,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     }
 
     /// <summary>The quick mail beside the pushes: a probing address (with a block to start) and an account locked by wrong passwords.</summary>
-    private async Task EmailAsync(IReadOnlyList<AdminProbe> probes, IReadOnlyList<string> lockouts, CancellationToken ct)
+    private async Task EmailAsync(IReadOnlyList<AdminProbe> probes, IReadOnlyList<LockedAccount> lockouts, CancellationToken ct)
     {
         if (_notices is null || _tokens is null)
             return;
@@ -189,9 +192,29 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             await _db.SaveChangesAsync(ct);
             await _notices.ProbedAsync(probe, _places is null ? null : await _places.ForAddressAsync(probe.LastAddress ?? probe.Address, ct), token, ct);
         }
-        foreach (var name in lockouts)
-            await _notices.LockedOutAsync(name, ct);
+
+        foreach (var locked in lockouts)
+        {
+            var attempts = new List<(AdminFailedAttempt Attempt, GeoPlace? Place)>();
+            foreach (var attempt in _failed?.Recent(locked.Id) ?? [])
+                attempts.Add((attempt, _places is null ? null : await _places.ForAddressAsync(attempt.Address, ct)));
+            await _notices.LockedOutAsync(locked.FullName, attempts, ct);
+        }
     }
+
+    private sealed record LockedAccount(Guid Id, string FullName);
+
+    /// <summary>The newest wrong password's place and device for a lock screen ("Ikeja, Nigeria, curl/8.4.0"), never its address.</summary>
+    private async Task<string?> LastAttemptAsync(Guid userId, CancellationToken ct)
+    {
+        if (_failed?.Recent(userId) is not { Count: > 0 } recent)
+            return null;
+        var attempt = recent[0];
+        var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForAddressAsync(attempt.Address, ct));
+        var parts = new[] { place, attempt.Device }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
 }
 
 /// <summary>What the security alerts say, on the console and on a phone alike (the payment alert's lengths).</summary>
@@ -240,9 +263,11 @@ public static class AdminSecurityAlertCopy
             $"“{(string.IsNullOrWhiteSpace(name) ? "Passkey" : name.Trim())}” now opens {First(fullName)}’s console. Not you? Remove it in Settings.",
             "nf-security-passkey");
 
-    public static WebPushNotification LockedOut(string? fullName)
+    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, curl/8.4.0"), never an address.</param>
+    public static WebPushNotification LockedOut(string? fullName, string? last = null)
         => New("Wrong passwords on an admin account",
-            $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. Was it you?",
+            $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. "
+            + (string.IsNullOrWhiteSpace(last) ? "Was it you?" : $"Last: {last.Trim()}."),
             "nf-security-lockout");
 
     public static WebPushNotification Probed(int requests, int addresses, string? place = null)

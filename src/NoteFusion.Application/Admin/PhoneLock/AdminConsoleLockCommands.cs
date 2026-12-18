@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using System.Text.Json;
 using FluentValidation;
 using MediatR;
@@ -145,11 +146,13 @@ public sealed class UnlockConsoleWithPasswordCommandHandler
     private readonly IDateTimeProvider _clock;
     private readonly IQuotaGate _gate;
     private readonly ConsolePasskeyRule _passkeys;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public UnlockConsoleWithPasswordCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock passes,
-        IDateTimeProvider clock, IQuotaGate gate, ConsolePasskeyRule? passkeys = null)
+        IDateTimeProvider clock, IQuotaGate gate, ConsolePasskeyRule? passkeys = null, AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _db = db;
         _caller = caller;
         _hasher = hasher;
@@ -173,7 +176,7 @@ public sealed class UnlockConsoleWithPasswordCommandHandler
         await using var lease = await _gate.AcquireAsync(QuotaGateExtensions.SignInKey(email), ct);
 
         var now = _clock.UtcNow;
-        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct);
+        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, null, _failures, "console unlock");
         if (user.IsFailure)
             return user.Error;
         if (_lock.IsLockedOut(userId, now))

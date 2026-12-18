@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddSingleton<Admin.Security.BlockedAddresses>();
         services.AddSingleton<Admin.Security.EndedAdminSessions>();
         services.AddSingleton<Admin.Security.AdminPlaceCache>();
+        services.AddSingleton<Admin.Security.AdminFailedSignIns>();
+        services.AddScoped<Admin.Security.AdminFailedSignInRecorder>();
         services.AddScoped<Admin.Security.AdminAlertPlaces>();
         services.AddScoped<Admin.Security.AdminSecurityNotices>();
         services.AddScoped<Admin.Security.AdminLockdown>();

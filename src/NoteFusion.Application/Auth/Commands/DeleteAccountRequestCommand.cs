@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using System.Security.Cryptography;
 using System.Text;
 using FluentValidation;
@@ -51,6 +52,7 @@ public sealed class DeleteAccountRequestCommandHandler
     private readonly IQuotaGate _gate;
     private readonly ILogger<DeleteAccountRequestCommandHandler> _logger;
     private readonly IBachsSubscriptions? _bachs;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public DeleteAccountRequestCommandHandler(
         IApplicationDbContext db,
@@ -60,8 +62,10 @@ public sealed class DeleteAccountRequestCommandHandler
         AuthSettings authSettings,
         IQuotaGate gate,
         ILogger<DeleteAccountRequestCommandHandler> logger,
-        IBachsSubscriptions? bachs = null)
+        IBachsSubscriptions? bachs = null,
+        AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _bachs = bachs;
         _gate = gate;
         _db = db;
@@ -158,6 +162,7 @@ public sealed class DeleteAccountRequestCommandHandler
             if (!passwordMatches)
             {
                 user.RecordFailedLogin(now);
+                _failures?.Note(user, "account deletion", now);
                 await _db.SaveChangesAsync(cancellationToken);
                 return Result.Success(NotDeleted);
             }

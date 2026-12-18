@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -126,7 +127,7 @@ public static class AdminPassword
     /// <summary>The caller's account when <paramref name="password"/> is theirs.</summary>
     public static async Task<Result<User>> CheckAsync(
         IApplicationDbContext db, IPasswordHasher hasher, Guid userId, string password, DateTime utcNow, CancellationToken ct,
-        IQuotaGate? gate = null)
+        IQuotaGate? gate = null, AdminFailedSignInRecorder? failures = null, string where = "confirming an action")
     {
         // One guess at a time per account, sharing the sign-in form's turn: guesses sent together would each read the
         // count before any of them wrote it, and so pass the lockout.
@@ -147,6 +148,7 @@ public static class AdminPassword
             return user;
 
         user.RecordFailedLogin(utcNow);
+        failures?.Note(user, where, utcNow);
         await db.SaveChangesAsync(ct);
         return user.IsLockedOut(utcNow) ? LockedOut : Incorrect;
     }
