@@ -8,7 +8,7 @@ export interface DeviceHints {
 }
 
 const MAX = 300;
-const clean = (v: string | undefined) => (v ?? "").replace(/[;=]/g, " ").replace(/\s+/g, " ").trim();
+const clean = (v: string | undefined) => (v ?? "").replace(/[;=]/g, " ").replace(/\s+/g, " ").replace(/[^\x20-\x7E]/g, "").trim();
 
 export function hintsHeader(h: DeviceHints): string | null {
   const found = (h.fullVersionList ?? []).find((b) => b.brand && b.brand !== "Chromium" && !(b.brand.includes("Not") && b.brand.includes("Brand")));

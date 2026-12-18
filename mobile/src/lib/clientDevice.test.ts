@@ -18,3 +18,9 @@ test('only auth and admin paths', () => {
   assert.equal(sendsClientDevice('/api/admin/users'), true);
   assert.equal(sendsClientDevice('/api/library'), false);
 });
+
+test('non-ASCII is dropped and an all non-ASCII value left out; no os leaves os out', () => {
+  assert.equal(clientDeviceHeader({ os: 'Android', model: 'Ксиоми 13' }), 'os=Android; model=13');
+  assert.equal(clientDeviceHeader({ os: 'Android', model: 'Ксиоми' }), 'os=Android');
+  assert.equal(clientDeviceHeader({ os: null, model: 'Pixel' }), 'model=Pixel');
+});

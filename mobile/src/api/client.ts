@@ -23,15 +23,19 @@ import type { ApiError, TokenPairResponse } from './types';
 let deviceLine: string | null = null;
 function deviceHeader(): string {
   if (deviceLine === null) {
+    try {
     const version = Application.nativeApplicationVersion;
     const build = Application.nativeBuildVersion;
     deviceLine = clientDeviceHeader({
       app: version ? (build ? `${version} (${build})` : version) : null,
-      os: Device.osName ?? 'Android',
+      os: Device.osName,
       osVersion: Device.osVersion,
       maker: Device.manufacturer,
       model: Device.modelName,
     });
+    } catch {
+      deviceLine = '';
+    }
   }
   return deviceLine;
 }
@@ -117,7 +121,10 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const deviceId = await getDeviceId();
   if (deviceId) config.headers.set('X-Device-Id', deviceId);
   // The exact device, for the admin sign-in alerts: only on the auth and admin routes.
-  if (sendsClientDevice(config.url)) config.headers.set('X-Client-Device', deviceHeader());
+  if (sendsClientDevice(config.url)) {
+    const device = deviceHeader();
+    if (device) config.headers.set('X-Client-Device', device);
+  }
   // The phone's time zone, so practice streaks run on the singer's own calendar (Africa/Lagos when absent).
   if (timeZone) config.headers.set('X-Time-Zone', timeZone);
 

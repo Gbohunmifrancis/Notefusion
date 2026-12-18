@@ -5,7 +5,7 @@
   var MAX = 300;
 
   function clean(v) {
-    return String(v == null ? "" : v).replace(/[;=]/g, " ").replace(/\s+/g, " ").trim();
+    return String(v == null ? "" : v).replace(/[;=]/g, " ").replace(/\s+/g, " ").replace(/[^\x20-\x7E]/g, "").trim();
   }
 
   function build(h) {

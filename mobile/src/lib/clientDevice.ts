@@ -1,14 +1,14 @@
 /** The exact device for the API's sign-in alerts, sent as X-Client-Device on /api/auth/ and /api/admin/ calls only. */
 export interface DeviceInfo {
   app?: string | null;
-  os: string;
+  os?: string | null;
   osVersion?: string | null;
   maker?: string | null;
   model?: string | null;
 }
 
 const MAX = 300;
-const clean = (v: string | null | undefined) => (v ?? '').replace(/[;=]/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (v: string | null | undefined) => (v ?? '').replace(/[;=]/g, ' ').replace(/\s+/g, ' ').replace(/[^\x20-\x7E]/g, '').trim();
 
 export function clientDeviceHeader(i: DeviceInfo): string {
   const parts: string[] = [];

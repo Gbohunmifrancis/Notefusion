@@ -32,3 +32,13 @@ test("; and = in a brand become spaces", async () => {
   await d.start({ userAgentData: chrome([{ brand: "A;B=C", version: "1" }]) });
   assert.equal(d.header(), "browser=A B C; browserVersion=1; platform=Windows; platformVersion=15.0.0");
 });
+
+test("a non-ASCII model keeps the header ASCII, and an all non-ASCII value is left out", async () => {
+  const d = load(undefined);
+  await d.start({ userAgentData: chrome([{ brand: "Chrome", version: "1" }], { model: "Ксиоми 13" }) });
+  assert.match(d.header(), /model=13$/);
+  assert.match(d.header(), /^[\x20-\x7E]+$/);
+  const e = load(undefined);
+  await e.start({ userAgentData: chrome([{ brand: "Chrome", version: "1" }], { model: "Ксиоми" }) });
+  assert.doesNotMatch(e.header(), /model/);
+});
