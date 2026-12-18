@@ -110,7 +110,8 @@ public sealed record PracticeProgressDto(
     IReadOnlyList<string>? Modes = null,
     PracticeSeasonDto? Season = null,
     DailyQuestsDto? Quests = null,
-    HeartsDto? Hearts = null);
+    HeartsDto? Hearts = null,
+    PrizeTrackDto? Prizes = null);
 
 /// <summary>
 /// The day's three quests (the same for everyone that day), how far today's marked takes have got with each, and the
@@ -189,7 +190,9 @@ public sealed record PracticeRewardDto(
     bool LevelUp,
     LevelDto Level,
     int Streak,
-    IReadOnlyList<BadgeDto> NewBadges);
+    IReadOnlyList<BadgeDto> NewBadges,
+    IReadOnlyList<PracticePrizeDto>? Prizes = null,
+    bool PrizeWaiting = false);
 
 /// <summary>
 /// GET /api/practice/drills/next (and its old name, /drills/today): the next drill on the singer's practice path — a

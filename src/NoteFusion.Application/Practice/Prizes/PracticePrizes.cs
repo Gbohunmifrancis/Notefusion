@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Dtos;
@@ -139,5 +140,31 @@ public static class PracticePrizes
         if (gradeKey is not null)
             granted.Add(PracticePrizeRules.DescribeGrade(gradeKey, milestone!.Unit.Grade.Label));
         return new PrizeOutcome(granted, false);
+    }
+}
+
+/// <summary>
+/// The grade handlers' guard around <see cref="PracticePrizes.GrantAsync"/>: a take's answer never fails because of a
+/// prize, so anything but a cancellation is logged (the account's id only) and answered as no prize.
+/// </summary>
+public static class PracticePrizeGrant
+{
+    public static async Task<PrizeOutcome> TryAsync(
+        IApplicationDbContext db, Guid userId, int streak, PathMilestone? milestone, DateTime utcNow,
+        Microsoft.Extensions.Logging.ILogger? logger, CancellationToken ct)
+    {
+        try
+        {
+            return await PracticePrizes.GrantAsync(db, userId, streak, milestone, utcNow, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // What the failed save left added must not ride along on a later save of the same request.
+            foreach (var row in db.PracticePrizes.Local.ToList())
+                if (db.PracticePrizes.Entry(row).State == EntityState.Added)
+                    db.PracticePrizes.Entry(row).State = EntityState.Detached;
+            logger?.LogWarning("Practice prize grant failed for user {UserId}: {Type}", userId, ex.GetType().Name);
+            return PrizeOutcome.None;
+        }
     }
 }

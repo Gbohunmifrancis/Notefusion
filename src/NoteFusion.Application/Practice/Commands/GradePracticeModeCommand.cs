@@ -1,10 +1,12 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Coach;
 using NoteFusion.Application.Practice.Dtos;
 using NoteFusion.Application.Practice.Modes;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
@@ -35,12 +37,15 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
     private readonly PracticeRecorder _recorder;
     private readonly PracticeModeSettings _modes;
     private readonly PracticeCoaching? _coach;
+    private readonly ILogger<GradePracticeModeCommandHandler>? _logger;
 
     public GradePracticeModeCommandHandler(
         IPracticeAudioApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeModeSettings modes, PracticeCoaching? coach = null)
+        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeModeSettings modes, PracticeCoaching? coach = null,
+        ILogger<GradePracticeModeCommandHandler>? logger = null)
     {
         _coach = coach;
+        _logger = logger;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -119,6 +124,8 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
             session.MarkHeartSpent();
         var season = (await Flags.FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
         var reward = await _recorder.RecordAsync(session, season, cancellationToken);
+        var prizes = await PracticePrizeGrant.TryAsync(_db, userId, reward.Streak, null, _clock.UtcNow, _logger, cancellationToken);
+        reward = reward with { Prizes = prizes.Granted, PrizeWaiting = prizes.Waiting };
 
         // A take marked note by note can have Doh's tip, as a drill's can.
         var marks = mark.Notes is { } marked && _coach is not null && exercise.Key is { } key
