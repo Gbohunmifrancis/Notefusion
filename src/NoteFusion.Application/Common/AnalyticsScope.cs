@@ -111,6 +111,12 @@ public static class AnalyticsScope
         return db.Achievements.Where(a => !internalIds.Contains(a.UserId));
     }
 
+    public static IQueryable<PracticePrize> RealPracticePrizes(this IApplicationDbContext db)
+    {
+        var internalIds = db.InternalUserIds();
+        return db.PracticePrizes.Where(p => !internalIds.Contains(p.UserId));
+    }
+
     public static IQueryable<PracticeReminder> RealPracticeReminders(this IApplicationDbContext db)
     {
         var internalIds = db.InternalUserIds();

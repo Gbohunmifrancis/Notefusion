@@ -372,6 +372,30 @@ public class PracticeAnalyticsTests
         Assert.Equal(1, d.Daily.Single(x => x.Date == D(11, 5)).BadgesEarned);
     }
 
+    [Fact]
+    public async Task Practice_analytics_count_prizes_by_key()
+    {
+        using var h = new TestHarness(Now);
+        var a = Seed(h, "a@example.com");
+        var b = Seed(h, "b@example.com");
+        var staff = Seed(h, "staff@example.com");
+        staff.SetInternal(true);
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(a.Id, "streak-7", PracticePrizeKind.Transcription, 1, Utc(11, 3, 18)));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(b.Id, "streak-7", PracticePrizeKind.Transcription, 1, Utc(11, 4, 18)));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(a.Id, "streak-30", PracticePrizeKind.ProDays, 7, Utc(11, 5, 18)));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(a.Id, "grade-1", PracticePrizeKind.Transcription, 1, Utc(11, 6, 18)));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(b.Id, "grade-2", PracticePrizeKind.Transcription, 1, Utc(11, 7, 18)));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(b.Id, "streak-14", PracticePrizeKind.Transcription, 1, Utc(10, 4, 18))); // before the window
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(staff.Id, "streak-7", PracticePrizeKind.Transcription, 1, Utc(11, 5, 18)));
+        h.Db.SaveChanges();
+
+        var d = await Read(h);
+
+        Assert.Equal(["streak-7", "streak-14", "streak-30", "streak-60", "grade"], d.Prizes.Select(p => p.Key));
+        Assert.Equal([2, 0, 1, 0, 2], d.Prizes.Select(p => p.Granted));
+        Assert.Equal(2, d.PrizeAccounts);
+    }
+
     // ── Seeding ─────────────────────────────────────────────────────────────
 
     private static User Seed(TestHarness h, string email, string name = "Singer")
