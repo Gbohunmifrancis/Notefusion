@@ -55,7 +55,7 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
 
   const bought = listenAllowance({ ...FREE, freeRemaining: 0, boughtRemaining: 1 });
   assert.equal(canStartTake(bought), true);
-  assert.equal(pillLine(bought), "1 bought left · up to 15:00", "a bought one is spent only when the free ones are gone, and reads fifteen minutes");
+  assert.equal(pillLine(bought), "1 extra left · up to 15:00", "a bought one is spent only when the free ones are gone, and reads fifteen minutes");
 
   const pro = listenAllowance({ ...FREE, isPro: true, boughtRemaining: 4 });
   assert.equal(pro.capSeconds, PRO_TAKE_SECONDS);

@@ -34,12 +34,12 @@ test("free with none bought: the song row says so up front (board 03, Night)", (
 
 test("free with bought songs: the song uses a bought one", () => {
   assert.deepEqual(costs("song", free({ boughtRemaining: 2 })), [
-    "song*: Uses 1 of your 2 bought songs",
+    "song*: Uses 1 of your 2 extra songs",
     "voice: Uses your last free one this week",
   ]);
   // The count is the server's: more than one free left reads as a count.
   assert.equal(recordKindChoices("voice", free({ freeRemaining: 3 }))[0]!.cost, "Uses 1 of 3 free this week");
-  assert.equal(recordKindChoices("song", free({ boughtRemaining: 1 }))[0]!.cost, "Uses your last bought song");
+  assert.equal(recordKindChoices("song", free({ boughtRemaining: 1 }))[0]!.cost, "Uses your last extra song");
 });
 
 test("the trial is spent first, by a song or a tune, and a song can be sent on it", () => {
@@ -54,8 +54,8 @@ test("the trial is spent first, by a song or a tune, and a song can be sent on i
 
 test("free with the week's free ones gone: a tune is paid from the bought ones", () => {
   assert.deepEqual(costs("voice", free({ freeRemaining: 0, boughtRemaining: 3 })), [
-    "voice*: Uses 1 of your 3 bought songs",
-    "song: Uses 1 of your 3 bought songs",
+    "voice*: Uses 1 of your 3 extra songs",
+    "song: Uses 1 of your 3 extra songs",
   ]);
   assert.equal(recordKindChoices("voice", free({ freeRemaining: 1 }))[0]!.cost, "Uses your last free one this week");
 });

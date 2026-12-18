@@ -42,7 +42,7 @@
   <string name="nf_bubble_hide">Hide</string>
   <string name="nf_bubble_hidden">Floating button hidden. Turn it on again in NoteFusion’s Settings.</string>
   <string name="nf_take_line_free">Free: %1$d of %2$d left this week · up to %3$s</string>
-  <string name="nf_take_line_bought">%1$d bought left · up to %2$s</string>
+  <string name="nf_take_line_bought">%1$d extra left · up to %2$s</string>
   <string name="nf_take_line_pro">Up to %1$s · sends when you stop</string>
   <string name="nf_take_from_room">Hearing your speaker and the room</string>
   <string name="nf_take_notification_body">%1$s · up to %2$s</string>

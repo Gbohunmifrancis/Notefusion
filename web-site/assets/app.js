@@ -1361,7 +1361,7 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=25", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1", "/assets/practice-lesson.js?v=2"]
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=25", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1", "/assets/practice-lesson.js?v=3"]
     .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=35"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
@@ -5761,6 +5761,18 @@
     mk.setAttribute("role", "img"); mk.setAttribute("aria-label", said);
     return mk;
   }
+  /**
+   * Prizes a Sing it back or Learn my part take collected (the grade's reward), said in one toast as the Practice view
+   * says them (practice-lesson.js `prizeToast`, fetched here when Practice was never opened), a moment after the marks.
+   */
+  function sayTakePrizes(g) {
+    var prizes = g && g.reward && g.reward.prizes;
+    if (!prizes || prizes.length === 0) return;
+    loadAsset("/assets/practice-lesson.js?v=3").then(function () {
+      var line = window.NfPracticeLesson && window.NfPracticeLesson.prizeToast(prizes, isPro());
+      if (line) setTimeout(function () { showToast(line, { ms: 6000 }); }, 600);
+    }, function () {});
+  }
   function gradeTake(blob, name, notes, tempo, leadIn) {
     var at = epoch;
     var form = new FormData();
@@ -5783,6 +5795,7 @@
         marks.appendChild(markSpan((n.solfa || "") + (n.octaveMark || ""), m.status, m.cents, false));
       });
       show($("sing-result"));
+      sayTakePrizes(g);
     }).catch(function (err) { if (at === epoch) $("sing-status").textContent = "Could not mark the take: " + (err.message || err); });
   }
 
@@ -6025,14 +6038,15 @@
       loadAccount(); // a free session spent here shows as spent everywhere at once
       $("pr-status").textContent = "";
       track("Practice take marked", String(g.score));
-      // Marks belong to the part and bars they were sung against; a change meanwhile drops them.
-      if (practice.part !== part || practice.range !== range) return;
+      // Marks belong to the part and bars they were sung against; a change meanwhile drops them (the prizes still told).
+      if (practice.part !== part || practice.range !== range) { sayTakePrizes(g); return; }
       practice.marks = PR.marksByNote(g, slice);
       $("pr-score").textContent = g.score;
       $("pr-score").style.color = g.score >= 80 ? "var(--success-text)" : g.score >= 50 ? "var(--ink)" : "var(--danger-text)";
       $("pr-summary").textContent = g.summary + (g.octaveShift ? " Sung " + (g.octaveShift > 0 ? "an octave up" : "an octave down") + " — that's fine." : "");
       renderPractice();
       show($("pr-result"));
+      sayTakePrizes(g);
     }).catch(function (err) { if (at === epoch) $("pr-status").textContent = "Could not mark the take: " + (err.message || "please try again."); });
   }
 

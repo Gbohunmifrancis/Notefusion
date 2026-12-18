@@ -103,7 +103,8 @@ test("homeChipPrize: only 3 days or less and not waiting", () => {
   assert.equal(L.homeChipPrize(track({ daysToNext: 4 })), null);
   assert.equal(L.homeChipPrize(track({ daysToNext: 2, waiting: true })), null);
   assert.equal(L.homeChipPrize(track({ daysToNext: null, nextKind: null, steps: [step("earned")] })), null);
-  assert.equal(L.homeChipPrize(track({ daysToNext: 0 })), "Sing a drill today to collect a free song");
+  assert.equal(L.homeChipPrize(track({ daysToNext: 0 })), "A free song today");
+  assert.equal(L.homeChipPrize(track({ daysToNext: 0, nextKind: "proDays" })), "A week of Pro today");
   assert.equal(L.homeChipPrize(track({ daysToNext: null, nextKind: null, unusedTranscriptions: 2 })), null);
 });
 

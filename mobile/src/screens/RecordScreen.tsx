@@ -1689,7 +1689,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                       : freeRemaining > 0
                         ? `${freeRemaining} of ${freePerWeek} free this week · first minute · back ${freeBack}`
                         : boughtRemaining > 0
-                          ? `${boughtRemaining} bought left · free back ${freeBack}`
+                          ? `${boughtRemaining} extra left · free back ${freeBack}`
                           : `Free ones back ${freeBack}`}
                   </Text>
                   {/* It opens the plans, so it says so (board n-ux-low Q5d). */}

@@ -47,6 +47,8 @@ export function prizeLine(track: PrizeTrack | null): string | null {
 /** Home's streak chip: the prize line only when a prize is due today or 3 days away or less and no email check is waiting. */
 export function homeChipPrize(track: PrizeTrack | null | undefined): string | null {
   if (!track || track.waiting || track.daysToNext == null || track.daysToNext > 3) return null;
+  // Due today, said short: the caption sits under the chip and fits a 360 px phone's header.
+  if (track.daysToNext <= 0) return track.nextKind === "proDays" ? "A week of Pro today" : "A free song today";
   return prizeLine(track);
 }
 
