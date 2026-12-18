@@ -13,10 +13,15 @@ namespace NoteFusion.Api.Auth;
 /// </summary>
 public static class AdminConsolePass
 {
-    public static void Attach(HttpContext http, LoginResponse signedIn, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock)
+    public static async Task AttachAsync(
+        HttpContext http, LoginResponse signedIn, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock,
+        UserAccessCache access, IApplicationDbContext db, CancellationToken ct)
     {
         if (signedIn.User.Role != nameof(UserRole.Admin) || client.Current == ClientKinds.App
             || passes.IsLockedOut(signedIn.User.Id, clock.UtcNow))
+            return;
+        // An admin the console's owner rule shuts out signs in as any account does, with no pass to open a route that is not there for them.
+        if (!(await access.GetAsync(signedIn.User.Id, db, ct)).IsAdmin)
             return;
 
         var session = passes.Open(signedIn.User.Id, null, clock.UtcNow);

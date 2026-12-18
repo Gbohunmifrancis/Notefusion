@@ -139,6 +139,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
 builder.Services.AddAuthorization(options => options.AddNoteFusionPolicies());
 builder.Services.AddMemoryCache();
+// AdminPhoneLock__OwnerOnly: while an owner is set (Settings), the admin routes answer only that account.
+builder.Services.AddSingleton(builder.Configuration.GetSection("AdminPhoneLock").Get<NoteFusion.Application.Admin.Security.ConsoleOwnerSettings>()
+    ?? new NoteFusion.Application.Admin.Security.ConsoleOwnerSettings());
 builder.Services.AddSingleton<UserAccessCache>();
 builder.Services.AddSingleton<IUserAccessReset>(sp => sp.GetRequiredService<UserAccessCache>());
 builder.Services.AddSingleton<NoteFusion.Api.Blog.BlogReadsCache>();

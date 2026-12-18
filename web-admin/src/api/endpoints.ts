@@ -4,6 +4,7 @@ import type {
   AdminSameDeviceAccount,
   AdminReferrals,
   AdminSecurity,
+  ConsoleOwner,
   ClosedAccount,
   EngineFeedback,
   EngineSample,
@@ -936,3 +937,11 @@ export const signOutAdminEverywhere = (userId: string, reason?: string) =>
 /** Locks an admin account down: every session ended, devices retired, the password reset by email. A fresh unlock. */
 export const lockDownAdmin = (userId: string, sessionId?: string) =>
   request<void>(`/api/admin/security/admins/${userId}/lockdown`, { method: "POST", body: { sessionId: sessionId ?? null } });
+
+/** Whether only the caller's account may use the admin routes. */
+export const getConsoleOwner = (signal?: AbortSignal) =>
+  request<ConsoleOwner>("/api/admin/security/console-owner", signal ? { signal } : {});
+
+/** On makes the caller the one account that may use the admin routes; off lets every admin in again. A fresh unlock. */
+export const setConsoleOwner = (on: boolean) =>
+  request<void>("/api/admin/security/console-owner", { method: "PUT", body: { on } });

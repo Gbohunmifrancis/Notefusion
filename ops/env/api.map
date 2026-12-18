@@ -59,6 +59,7 @@ Push__ExpoAccessToken                  PUSH__EXPOACCESSTOKEN
 AdminPhoneLock__Enforce                ADMIN_PHONE_LOCK_ENFORCE
 AdminPhoneLock__EnforceConsole         ADMIN_CONSOLE_LOCK_ENFORCE
 AdminPhoneLock__RequirePasskey         ADMIN_CONSOLE_REQUIRE_PASSKEY
+AdminPhoneLock__OwnerOnly              ADMIN_OWNER_ONLY
 WebPush__Enabled                       WEBPUSH_ENABLED
 WebPush__PublicKey                     WEBPUSH_PUBLIC_KEY
 WebPush__PrivateKey                    WEBPUSH_PRIVATE_KEY

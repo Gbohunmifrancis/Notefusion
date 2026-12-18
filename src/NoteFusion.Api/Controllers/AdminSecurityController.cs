@@ -36,6 +36,17 @@ public sealed class AdminSecurityController : ApiControllerBase
     public async Task<IActionResult> Block(Guid id, SecurityReasonBody? body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new BlockAdminSessionAddressCommand(id, body?.Reason), ct));
 
+    /// <summary>Whether only the caller's account may use the admin routes ("Only my account can open the console").</summary>
+    [HttpGet("console-owner")]
+    public async Task<IActionResult> ConsoleOwner(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetConsoleOwnerQuery(), ct));
+
+    /// <summary>On makes the caller the one account that may use the admin routes; off lets every admin in again.</summary>
+    [HttpPut("console-owner")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> SetConsoleOwner(SetConsoleOwnerBody body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SetConsoleOwnerCommand(body.On), ct));
+
     /// <summary>Signs an admin account out everywhere: every session and token it holds ended at once.</summary>
     [HttpPost("admins/{userId:guid}/sign-out-everywhere")]
     [FreshPhoneUnlock]
@@ -51,6 +62,8 @@ public sealed class AdminSecurityController : ApiControllerBase
     public async Task<IActionResult> Lockdown(Guid userId, LockdownBody? body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new LockDownAdminCommand(userId, body?.SessionId), ct));
 }
+
+public sealed record SetConsoleOwnerBody(bool On);
 
 public sealed record SecurityReasonBody(string? Reason);
 

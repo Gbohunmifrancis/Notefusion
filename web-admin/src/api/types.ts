@@ -442,6 +442,7 @@ export type AuditAction =
   | "StopBroadcast"
   | "FreezeReferrals"
   | "UnfreezeReferrals"
+  | "SetConsoleOwner"
   | "UpdateChoirLead"
   | "MarkPaymentIncomplete"
   | "ReadWhatsAppMessages"
@@ -2408,6 +2409,16 @@ export interface AdminAccountSessions {
   lastSeenAtUtc: string | null;
   open: AdminSession[];
   ended: AdminSession[];
+}
+
+/** GET /api/admin/security/console-owner: "Only my account can open the console". */
+export interface ConsoleOwner {
+  on: boolean;
+  /** The server's environment turns the rule off (ADMIN_OWNER_ONLY=false), so the owner is kept but not enforced. */
+  overridden: boolean;
+  ownerId: string | null;
+  ownerName: string | null;
+  isYou: boolean;
 }
 
 export interface AdminSecurity {
