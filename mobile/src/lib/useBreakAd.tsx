@@ -39,8 +39,11 @@ export interface BreakTake {
 }
 
 export function useBreakAd(onProgress?: (p: PracticeProgress) => void): {
-  /** On the way to the next drill: `go` runs at once, or after the intro and its ad. */
-  before: (take: BreakTake | null, go: () => void) => void;
+  /**
+   * On the way on: `go` runs at once, or after the intro and its ad. `takes`: the marked takes this break follows (a
+   * lesson's summary follows its lesson's), counted toward the once-in-`BREAK_EVERY_TAKES` offer.
+   */
+  before: (take: BreakTake | null, go: () => void, takes?: number) => void;
   intro: React.ReactElement | null;
 } {
   const { user } = useAuth();
@@ -49,9 +52,9 @@ export function useBreakAd(onProgress?: (p: PracticeProgress) => void): {
   const busy = useRef(false);
 
   const before = useCallback(
-    (take: BreakTake | null, go: () => void) => {
+    (take: BreakTake | null, go: () => void, takes = 1) => {
       if (!take) return go();
-      takesSinceOffer += 1;
+      takesSinceOffer += Math.max(1, takes);
       const unit = adsInstalled() ? interstitialUnit(subscription) : null;
       const prize = breakPrize(take, takesSinceOffer, doubled);
       if (!unit || !prize || !user || busy.current) return go();

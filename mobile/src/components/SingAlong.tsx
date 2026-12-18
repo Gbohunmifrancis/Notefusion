@@ -31,6 +31,7 @@ import { useThemedStyles } from "../lib/theme";
 import { leadInFor, noteDueAt, partSeconds, targetFor } from "../lib/take";
 import { VOICES, type VoiceName } from "../lib/choir";
 import { acknowledgeGrade } from "../lib/practiceReward";
+import { toastPrizes } from "../lib/prizeToast";
 import { GradeMarks } from "./GradeMarks";
 import { ProblemNote } from "./ProblemNote";
 import { MarkingBar } from "./practice/MarkingBar";
@@ -155,6 +156,7 @@ export function SingAlong({ melody, parts, tempoBpm, timeSignature, isPro, proPr
       setGrade(result);
       setPhase("done");
       acknowledgeGrade(result);
+      toastPrizes(result.reward?.prizes, isPro);
     } catch (e) {
       setPhase("idle");
       setError(toApiError(e).message);

@@ -36,6 +36,7 @@ import { leadInFor, noteDueAt } from "../../lib/take";
 import { logAnalyticsEvent } from "../../lib/analytics";
 import * as haptics from "../../lib/haptics";
 import { acknowledgeGrade } from "../../lib/practiceReward";
+import { toastPrizes } from "../../lib/prizeToast";
 import { rewardMoment } from "../../lib/practiceProgress";
 import { markGlyph } from "../../lib/markShape";
 import {
@@ -298,6 +299,7 @@ export function PracticeView({
       setGraded({ grade, marks: marksByNote(grade, t.slice), key: rangeKey });
       setPhase("idle");
       acknowledgeGrade(grade);
+      toastPrizes(grade.reward?.prizes, isPro);
       void logAnalyticsEvent("practice_take_marked", { part, score: grade.score });
     } catch (e) {
       if (!live.current) return;

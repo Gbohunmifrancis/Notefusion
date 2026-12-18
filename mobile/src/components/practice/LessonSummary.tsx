@@ -49,6 +49,7 @@ export function LessonSummary({
   prizes,
   outOfHearts,
   lastTake,
+  pro = false,
   onProgress,
   onUseIt,
   onDone,
@@ -68,6 +69,8 @@ export function LessonSummary({
   outOfHearts: Hearts | null;
   /** The lesson's last take: a free singer's "Watch an ad · double" offer for it waits for the summary. */
   lastTake: DoublableTake | null;
+  /** A Pro member: a song prize is kept for later, with no Use it now (lib/practiceLesson `prizeUnwrap`). */
+  pro?: boolean;
   onProgress: (p: PracticeProgress) => void;
   onUseIt: () => void;
   onDone: () => void;
@@ -101,7 +104,7 @@ export function LessonSummary({
       <PrizeTrack track={track} streak={streak} from={fromStreak} moving />
 
       {prizes.map((p, i) => (
-        <PrizeUnwrap key={p.key} prize={p} delay={i * PRIZE_STEP_MS} onUseIt={onUseIt} styles={styles} />
+        <PrizeUnwrap key={p.key} prize={p} pro={pro} delay={i * PRIZE_STEP_MS} onUseIt={onUseIt} styles={styles} />
       ))}
 
       {lastTake ? <DoubleXp take={lastTake} onProgress={onProgress} /> : null}
@@ -116,9 +119,11 @@ export function LessonSummary({
 type Styles = ReturnType<typeof makeStyles>;
 
 /** One prize: the chest crouches, jumps, lands and shines, then the prize rises from it. */
-function PrizeUnwrap({ prize, delay, onUseIt, styles }: { prize: PracticePrize; delay: number; onUseIt: () => void; styles: Styles }) {
+function PrizeUnwrap({
+  prize, pro, delay, onUseIt, styles,
+}: { prize: PracticePrize; pro: boolean; delay: number; onUseIt: () => void; styles: Styles }) {
   const reduceMotion = useReducedMotion();
-  const words = prizeUnwrap(prize);
+  const words = prizeUnwrap(prize, pro);
   // -1 crouch, 1 the top of the jump, 0 at rest; the shine runs 0 → 1 across; the prize rises 0 → 1.
   const jump = useSharedValue(0);
   const shine = useSharedValue(0);

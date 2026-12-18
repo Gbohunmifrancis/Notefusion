@@ -79,7 +79,7 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
     period = "Free plan";
     // The free count falls back to the full allowance while unknown; showing that as a fact
     // would be a guess, so the ring waits for the server's answer. The ring is the trial while some is
-    // left (everything Pro has), then this week's free hums and recordings; bought songs, which never
+    // left (everything Pro has), then this week's free hums and recordings; extra songs (bought or earned in Practice), which never
     // expire, ride in the caption.
     if (known && freeTrialRemaining > 0) {
       left = freeTrialRemaining;
@@ -87,13 +87,13 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
       // What follows the trial too, so its end is no surprise; short enough for two lines beside the ring at 360 px.
       caption =
         `trial left · all of Pro, then ${freePerWeek} free a week` +
-        (boughtRemaining > 0 ? ` · ${boughtRemaining} bought` : "");
+        (boughtRemaining > 0 ? ` · ${boughtRemaining} extra` : "");
     } else if (known) {
       left = Math.max(0, freeRemaining);
       total = freePerWeek;
       caption =
         (left > 0 ? `free this week · back ${freeBack}` : `Free ones back ${freeBack}`) +
-        (boughtRemaining > 0 ? ` · ${boughtRemaining} bought` : "");
+        (boughtRemaining > 0 ? ` · ${boughtRemaining} extra` : "");
     } else {
       caption = "Whole songs, four-part harmony, every download";
     }

@@ -106,7 +106,8 @@ import { LessonBar } from "../components/practice/LessonBar";
 import { LessonSummary } from "../components/practice/LessonSummary";
 import { PrizeTrack } from "../components/practice/PrizeTrack";
 import { FoldedRow } from "../components/practice/FoldedRow";
-import { heroLine, lessonAfter } from "../lib/practiceLesson";
+import { heroLine, lessonAfter, refusedForGood } from "../lib/practiceLesson";
+import { useSubscription } from "../lib/subscription";
 import { Object3d } from "../components/practice/Object3d";
 import { chestJustOpened, type ArcadeKept } from "../lib/practiceArcade";
 import { recallAllArcade } from "../lib/arcadeStore";
@@ -186,12 +187,18 @@ export function PracticeScreen() {
   const breakAd = useBreakAd(setProgress);
   /** The lesson running, or null. */
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  /** The lesson as last drawn, for a take's answer that lands after the render that started it. */
+  const lessonRef = useRef<Lesson | null>(null);
+  lessonRef.current = lesson;
   /** The lesson's summary in the hero's place: after its drills, or early when the hearts ran out. */
   const [summary, setSummary] = useState<"summary" | "outOfHearts" | null>(null);
   /** A summary has been shown this session (until another lesson starts): the hero says "Lesson done". */
   const [lessonDone, setLessonDone] = useState(false);
   /** The next drill could not be read after the last take. */
   const [nextFailed, setNextFailed] = useState(false);
+  /** The last take was turned down for good (lib/practiceLesson `refusedForGood`): the bar ends the lesson, no Retry. */
+  const [refused, setRefused] = useState(false);
+  const { isPro } = useSubscription();
   /** Which folded rows are open (all closed at first). */
   const [folds, setFolds] = useState<Partial<Record<Fold, boolean>>>({});
   /** The result bar's height, so the toast and the page's end sit above it. */
@@ -404,6 +411,7 @@ export function PracticeScreen() {
     setStarting(from);
     cleanup();
     setError(null);
+    setRefused(false);
     setGrade(null);
     setTakeUri(null);
     setUnsent(null);
@@ -577,6 +585,23 @@ export function PracticeScreen() {
         void refreshHearts().then((p) => { if (!p && live.current) setError(err.message); });
         return;
       }
+      // The day's marked drills are spent: say so on the hero ("Done for today") and end the lesson at its summary,
+      // never a Retry that sings a whole drill only to be refused again.
+      if (err.code === "PRACTICE_DAILY_LIMIT") {
+        setProgress((p) => (p ? { ...p, drills: { ...p.drills, used: p.drills.limit } } : p));
+        setDrill((d) => (d ? { ...d, allowance: { ...d.allowance, used: d.allowance.limit } } : d));
+        if (lessonRef.current) openSummary("summary");
+        else setError(err.message);
+        return;
+      }
+      // Turned down for good in any other way (the drill is gone): the API's sentence, and the bar's Done ends the
+      // lesson; the next lesson reads a fresh drill.
+      if (refusedForGood(err.code)) {
+        setError(err.message);
+        setRefused(true);
+        setNextFailed(true);
+        return;
+      }
       setError(err.message);
       if (classifySendFailure(err.code, (e as AxiosError)?.response?.status) !== "refused") {
         setUnsent({ uri, drill: sung, leadIn: lead });
@@ -594,6 +619,7 @@ export function PracticeScreen() {
     if (!next) setStarting("main");
     cleanup();
     setError(null);
+    setRefused(false);
     try {
       const upcoming = next ?? (await practiceApi.nextDrill());
       if (!live.current) return null;
@@ -692,11 +718,14 @@ export function PracticeScreen() {
           marksLeftToday: left ?? Number.MAX_SAFE_INTEGER,
           nextReady: !!next,
           error: nextFailed,
+          refused,
         })
       : null;
   const barShown = !!lesson && !summary && phase === "idle" && (!!grade || !!error);
   const barError = grade ? (after === "retry" ? error ?? NEXT_FAILED : null) : error;
-  const barLabel = !grade ? "Retry" : after === "retry" ? "Retry" : after === "next" ? "Continue" : "See how it went";
+  const barLabel = !grade
+    ? after === "summary" ? "Done" : "Retry"
+    : after === "retry" ? "Retry" : after === "next" ? "Continue" : "See how it went";
   const hero = progress ? heroLine(progress.streak, lessonDone) : null;
   // The waiting line comes from the track; a take that said so counts even when the progress read lagged.
   const prizeTrack = progress?.prizes ? (lesson?.waiting ? { ...progress.prizes, waiting: true } : progress.prizes) : null;
@@ -744,6 +773,11 @@ export function PracticeScreen() {
   async function onBar() {
     if (busy || startingRef.current || !lesson) return;
     if (!grade) {
+      // Turned down for good, or nothing left to mark today: the lesson ends here, never another take.
+      if (after === "summary") {
+        openSummary("summary");
+        return;
+      }
       // The take was not marked (or not begun): send the kept one again; with the next drill not read yet, read it and
       // sing what comes; else sing the drill again.
       if (resendable) sendAgain();
@@ -769,23 +803,37 @@ export function PracticeScreen() {
     setGrade(null);
     setTakeUri(null);
     setError(null);
+    setRefused(false);
     setUnsent(null);
     if (next) {
       setDrill(next);
+      drillRef.current = next;
       setNext(null);
     }
     scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
     void logAnalyticsEvent("practice_lesson_summary", { drills: lesson?.done ?? 0, kind });
   }
 
-  /** Done on the summary: only here may the break's ad be offered (never between a lesson's drills). */
+  /**
+   * Done on the summary: only here may the break's ad be offered (never between a lesson's drills), counting the
+   * lesson's marked takes, so it comes as often as it did between drills (once in three marked takes).
+   */
   function closeSummary() {
     const take = summary === "summary" ? lesson?.lastTake ?? null : null;
     breakAd.before(take, () => {
       setSummary(null);
       setLesson(null);
-    });
+    }, lesson?.done ?? 1);
   }
+
+  // A next drill read only after the summary opened (or the lesson ended) goes onto the hero, so it never shows the
+  // drill just sung.
+  useEffect(() => {
+    if (!next || phase !== "idle" || !(summary || (lessonDone && !lesson))) return;
+    setDrill(next);
+    drillRef.current = next;
+    setNext(null);
+  }, [next, phase, summary, lessonDone, lesson]);
 
   const toggle = (f: Fold) => setFolds((o) => ({ ...o, [f]: !o[f] }));
 
@@ -886,6 +934,7 @@ export function PracticeScreen() {
                 prizes={lesson.prizes}
                 outOfHearts={summary === "outOfHearts" && hearts ? hearts : null}
                 lastTake={summary === "summary" ? lesson.lastTake : null}
+                pro={isPro}
                 onProgress={setProgress}
                 onUseIt={() => {
                   void logAnalyticsEvent("practice_prize_use", {});

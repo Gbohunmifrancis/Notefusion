@@ -42,6 +42,8 @@ import { ensurePiano } from "../../lib/piano";
 import { play as buzz } from "../../lib/haptics";
 import { logAnalyticsEvent } from "../../lib/analytics";
 import { rewardEvents, rewardMoment } from "../../lib/practiceProgress";
+import { toastPrizes } from "../../lib/prizeToast";
+import { useSubscription } from "../../lib/subscription";
 import { starsArt, starsFor, starWord } from "../../lib/practiceTrack";
 import { deriveSolfa } from "../../lib/solfa";
 import { openingLine } from "../../lib/hymnPack";
@@ -93,6 +95,7 @@ export function PracticeGameScreen({ route, navigation }: NativeStackScreenProps
   const styles = useThemedStyles(makeStyles);
   const reduceMotion = useReducedMotion();
   const { width } = useWindowDimensions();
+  const { isPro } = useSubscription();
 
   const [deal, setDeal] = useState<PracticeGame | null>(null);
   const [loading, setLoading] = useState(true);
@@ -291,6 +294,7 @@ export function PracticeGameScreen({ route, navigation }: NativeStackScreenProps
       const graded = await practiceApi.gradeGame(deal.dealId, [...sent], seconds);
       if (!live.current) return;
       for (const e of rewardEvents(graded.reward)) void logAnalyticsEvent(e.name, e.params);
+      toastPrizes(graded.reward?.prizes, isPro);
       const next = isArcadeDeal(deal) ? nextLevelOf(graded) : null;
       if (next != null && level != null) {
         // The arcade: keep the level dealt next, then the level-up screen or straight on to the next stage.
