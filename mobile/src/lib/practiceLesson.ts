@@ -37,6 +37,12 @@ export function prizeLine(track: PrizeTrack | null): string | null {
   return track.steps.length > 0 && track.steps.every((s) => s.state === "earned") ? "Every streak prize collected" : null;
 }
 
+/** Home's streak chip: the prize line only when a prize is 3 days away or less and no email check is waiting. */
+export function homeChipPrize(track: PrizeTrack | null | undefined): string | null {
+  if (!track || track.waiting || track.daysToNext == null || track.daysToNext > 3) return null;
+  return prizeLine(track);
+}
+
 /** What the lesson does after a drill's marks: the next drill, its summary, the out-of-hearts card or a retry. */
 export function lessonAfter(s: {
   done: number;

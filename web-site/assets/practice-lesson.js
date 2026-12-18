@@ -34,6 +34,12 @@
       ? "Every streak prize collected" : null;
   }
 
+  /** Home's streak chip: the prize line only when a prize is 3 days away or less and no email check is waiting. */
+  function homeChipPrize(track) {
+    if (!track || track.waiting || track.daysToNext == null || track.daysToNext > 3) return null;
+    return prizeLine(track);
+  }
+
   /** What the lesson does after a drill's marks: "next", "summary", "outOfHearts" or "retry". */
   function lessonAfter(s) {
     if (s.done >= LESSON_DRILLS) return "summary";
@@ -51,6 +57,6 @@
   }
 
   window.NfPracticeLesson = {
-    LESSON_DRILLS: LESSON_DRILLS, heroLine: heroLine, prizeLine: prizeLine, lessonAfter: lessonAfter, prizeUnwrap: prizeUnwrap
+    LESSON_DRILLS: LESSON_DRILLS, heroLine: heroLine, prizeLine: prizeLine, homeChipPrize: homeChipPrize, lessonAfter: lessonAfter, prizeUnwrap: prizeUnwrap
   };
 })();

@@ -63,3 +63,12 @@ test("prizeUnwrap: a song is used now, Pro days are just shown", () => {
   const pro = { key: "streak-30", kind: "proDays", amount: 7, title: "A week of Pro", line: "Pro runs to Sunday.", proUntilUtc: "2026-12-25T00:00:00Z" };
   assert.deepEqual(plain(L.prizeUnwrap(pro)), { title: "A week of Pro", line: "Pro runs to Sunday.", action: "none", actionLabel: null });
 });
+
+test("homeChipPrize: only 3 days or less and not waiting", () => {
+  assert.equal(L.homeChipPrize(null), null);
+  assert.equal(L.homeChipPrize(track({ daysToNext: 3 })), "3 days to a free song");
+  assert.equal(L.homeChipPrize(track({ daysToNext: 1, nextKind: "proDays" })), "1 day to a week of Pro");
+  assert.equal(L.homeChipPrize(track({ daysToNext: 4 })), null);
+  assert.equal(L.homeChipPrize(track({ daysToNext: 2, waiting: true })), null);
+  assert.equal(L.homeChipPrize(track({ daysToNext: null, nextKind: null, steps: [step("earned")] })), null);
+});
