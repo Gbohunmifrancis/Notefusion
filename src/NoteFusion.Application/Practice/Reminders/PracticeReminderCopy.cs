@@ -319,18 +319,22 @@ public static class PracticeReminderCopy
     }
 
     /// <summary>
-    /// Names the next prize when it is a day or two away: the body becomes the prize line, the title is kept. Only
-    /// for a reminder about a streak still alive; everything else comes back as it was.
+    /// Names the next prize when it is due today (a streak already past it, collected by the next take) or a day or two
+    /// away: the body becomes the prize line, the title is kept. Only for a reminder about a streak still alive;
+    /// everything else comes back as it was.
     /// </summary>
     public static ReminderText WithPrize(ReminderText text, PracticeReminderKind kind, int? daysToNext, string? nextKind)
     {
         if (kind is not (PracticeReminderKind.Ordinary or PracticeReminderKind.StreakAtRisk or PracticeReminderKind.LastChance)
-            || daysToNext is not (1 or 2) || nextKind is not ("transcription" or "proDays"))
+            || daysToNext is not (0 or 1 or 2) || nextKind is not ("transcription" or "proDays"))
             return text;
         var prize = nextKind == "transcription" ? "a free song" : "a week of Pro";
-        var body = daysToNext == 1
-            ? $"One day to {prize}. Sing a drill to get there."
-            : $"Two days to {prize}. Sing a drill to keep going.";
+        var body = daysToNext switch
+        {
+            0 => $"Sing a drill today to collect {prize}.",
+            1 => $"One day to {prize}. Sing a drill to get there.",
+            _ => $"Two days to {prize}. Sing a drill to keep going.",
+        };
         return text with { Body = body };
     }
 

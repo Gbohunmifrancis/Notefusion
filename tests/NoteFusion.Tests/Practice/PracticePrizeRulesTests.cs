@@ -86,11 +86,38 @@ public class PracticePrizeRulesTests
     }
 
     [Fact]
-    public void Track_days_to_next_is_at_least_one_for_a_singer_past_an_unheld_rung()
+    public void Track_says_a_rung_already_reached_and_not_held_is_due_now()
     {
         var track = PracticePrizeRules.Track(9, None, 0, true);
-        Assert.Equal(1, track.DaysToNext);
+        Assert.Equal(0, track.DaysToNext);
+        Assert.Equal("transcription", track.NextKind);
         Assert.True(track.Waiting);
+    }
+
+    [Fact]
+    public void Track_skips_a_rung_that_can_never_be_collected()
+    {
+        // A lifetime account: the Pro rungs are never its; the next it can collect is the second song.
+        var track = PracticePrizeRules.Track(20, new HashSet<string> { "streak-7" }, 0, false,
+            r => r.Kind != NoteFusion.Core.Enums.PracticePrizeKind.ProDays);
+        Assert.Equal(new[] { "earned", "next", "ahead", "ahead" }, track.Steps.Select(s => s.State).ToArray());
+        Assert.Equal(0, track.DaysToNext);
+        Assert.Equal("transcription", track.NextKind);
+
+        var after = PracticePrizeRules.Track(20, new HashSet<string> { "streak-7", "streak-14" }, 0, false,
+            r => r.Kind != NoteFusion.Core.Enums.PracticePrizeKind.ProDays);
+        Assert.Null(after.DaysToNext);
+        Assert.Null(after.NextKind);
+        Assert.DoesNotContain(after.Steps, s => s.State == "next");
+    }
+
+    [Fact]
+    public void Track_for_an_account_that_collects_nothing_names_no_next()
+    {
+        var track = PracticePrizeRules.Track(40, None, 0, false, _ => false);
+        Assert.Null(track.DaysToNext);
+        Assert.Null(track.NextKind);
+        Assert.All(track.Steps, s => Assert.Equal("ahead", s.State));
     }
 
     [Fact]

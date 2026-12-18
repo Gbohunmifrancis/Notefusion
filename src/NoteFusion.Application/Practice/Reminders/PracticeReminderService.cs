@@ -205,9 +205,11 @@ public sealed class PracticeReminderService
             season?.Key, song, lastNightLeft);
         try
         {
-            var held = (await _db.PracticePrizes.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.Key).ToListAsync(ct)).ToHashSet();
-            var track = PracticePrizeRules.Track(due.Streak, held, 0, false);
-            words = PracticeReminderCopy.WithPrize(words, due.Kind, track.DaysToNext, track.NextKind);
+            // Only a prize this account can collect, and not one held back by an unverified email: a drill alone will
+            // not collect that.
+            var track = await PracticePrizes.TrackAsync(_db, userId, due.Streak, 0, ct);
+            if (!track.Waiting)
+                words = PracticeReminderCopy.WithPrize(words, due.Kind, track.DaysToNext, track.NextKind);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

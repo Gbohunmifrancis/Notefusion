@@ -391,6 +391,146 @@ public sealed class PracticePrizeGrantTests
         Assert.Equal(Now.AddDays(57), h.Db.Subscriptions.AsNoTracking().Single().CurrentPeriodEndUtc);
     }
 
+    [Fact]
+    public async Task A_grade_reached_while_unverified_is_not_promised()
+    {
+        using var h = new TestHarness(Now);
+        var user = Singer(h, verified: false);
+        await h.Db.SaveChangesAsync();
+
+        // Only streak prizes wait: a grade is reached once, so a later take would never collect it.
+        Assert.Same(PrizeOutcome.None, await Grant(h, user.Id, 1, Grade(2)));
+        Assert.True((await Grant(h, user.Id, 7, Grade(2))).Waiting);
+    }
+
+    [Fact]
+    public async Task A_failed_save_that_is_not_a_race_leaves_no_pro_days_for_a_later_save()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var fresh = Singer(h);
+        var member = Singer(h, "bola@example.com");
+        var paid = Subscription.Start(
+            member.Id, PlanId(ReferralRewards.ProGiftPlanCode), PaymentProvider.Paystack,
+            Now.AddDays(-10), Now.AddDays(20), "ref-2", Now.AddDays(-10));
+        h.Db.Subscriptions.Add(paid);
+        await h.Db.SaveChangesAsync();
+
+        foreach (var user in new[] { fresh, member })
+        {
+            // The grant's save fails for a reason of its own (a dropped connection), once; the request's later save
+            // (the activity filter's) must not carry the Pro days without their prize row.
+            await using var db = new ApplicationDbContext(
+                new DbContextOptionsBuilder<ApplicationDbContext>(h.Options).AddInterceptors(new FailOnceInterceptor()).Options);
+
+            var outcome = await PracticePrizeGrant.TryAsync(db, user.Id, 30, null, Now, null, default);
+
+            Assert.Same(PrizeOutcome.None, outcome);
+            Assert.DoesNotContain(db.ChangeTracker.Entries(), e => e.State is EntityState.Added or EntityState.Modified);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Empty(h.Db.PracticePrizes.AsNoTracking());
+        var subs = h.Db.Subscriptions.AsNoTracking().ToList();
+        Assert.Equal(Now.AddDays(20), Assert.Single(subs).CurrentPeriodEndUtc);
+
+        var later = await Grant(h, fresh.Id, 31, at: Now.AddDays(1));
+        Assert.Contains(later.Granted, p => p.Key == "streak-30");
+    }
+
+    // ── The track: only what the account can collect ────────────────────────
+
+    private static Task<NoteFusion.Application.Practice.Dtos.PrizeTrackDto> Track(TestHarness h, Guid userId, int streak)
+        => PracticePrizes.TrackAsync(h.Db, userId, streak, 0, default);
+
+    [Fact]
+    public async Task The_track_names_nothing_to_an_account_that_never_collects()
+    {
+        using var h = new TestHarness(Now);
+        var admin = User.CreateAdmin("Francis", "francis@notefusion.studio", "hash", Now.AddDays(-200));
+        h.Db.Users.Add(admin);
+        var throwaway = Singer(h, "ada@mailinator.com");
+        var shared = Singer(h, "bola@example.com", verified: false);
+        var other = Singer(h, "chidi@example.com");
+        h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("job-bola", shared.Id, Now.AddDays(-5), "phone-1"));
+        h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("job-chidi", other.Id, Now.AddDays(-4), "phone-1"));
+        await h.Db.SaveChangesAsync();
+
+        foreach (var id in new[] { admin.Id, throwaway.Id, shared.Id })
+        {
+            var track = await Track(h, id, 9);
+            Assert.Null(track.DaysToNext);
+            Assert.Null(track.NextKind);
+            Assert.False(track.Waiting);
+        }
+    }
+
+    [Fact]
+    public async Task The_track_skips_a_key_another_account_on_the_inbox_holds()
+    {
+        using var h = new TestHarness(Now);
+        var first = Singer(h, "ada.singer@gmail.com");
+        var second = Singer(h, "adasinger+choir@gmail.com");
+        await h.Db.SaveChangesAsync();
+        Assert.Single((await Grant(h, first.Id, 7)).Granted);
+
+        var track = await Track(h, second.Id, 9);
+
+        Assert.Equal("streak-14", track.Steps.Single(s => s.State == "next").Key);
+        Assert.Equal(5, track.DaysToNext);
+    }
+
+    [Fact]
+    public async Task The_track_never_offers_pro_days_to_a_lifetime_account()
+    {
+        using var h = new TestHarness(Now);
+        var user = Singer(h);
+        h.Db.Subscriptions.Add(Subscription.Grant(
+            user.Id, PlanId(ReferralRewards.ProGiftPlanCode), Now.AddDays(-10), Subscription.LifetimeEndUtc, Now.AddDays(-10)));
+        await h.Db.SaveChangesAsync();
+        await Grant(h, user.Id, 14);
+
+        var track = await Track(h, user.Id, 28);
+
+        Assert.Null(track.DaysToNext);
+        Assert.Null(track.NextKind);
+    }
+
+    [Fact]
+    public async Task The_track_says_a_prize_already_reached_is_due_now_and_waits_only_on_the_email()
+    {
+        using var h = new TestHarness(Now);
+        var verified = Singer(h);
+        var unverified = Singer(h, "bola@example.com", verified: false);
+        await h.Db.SaveChangesAsync();
+
+        var due = await Track(h, verified.Id, 9);
+        Assert.Equal(0, due.DaysToNext);
+        Assert.Equal("transcription", due.NextKind);
+        Assert.False(due.Waiting);
+
+        var waiting = await Track(h, unverified.Id, 9);
+        Assert.True(waiting.Waiting);
+        Assert.False((await Track(h, unverified.Id, 3)).Waiting);
+    }
+
+    /// <summary>Throws a non-database error from the first save of the context it is on, as a dropped connection would.</summary>
+    private sealed class FailOnceInterceptor : SaveChangesInterceptor
+    {
+        private bool _thrown;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_thrown)
+            {
+                _thrown = true;
+                throw new InvalidOperationException("The connection was lost.");
+            }
+            return ValueTask.FromResult(result);
+        }
+    }
+
     /// <summary>Runs <paramref name="race"/> on a second context once, just before the first save of the context it is on.</summary>
     private sealed class RaceInterceptor(DbContextOptions<ApplicationDbContext> options, Func<ApplicationDbContext, Task> race)
         : SaveChangesInterceptor

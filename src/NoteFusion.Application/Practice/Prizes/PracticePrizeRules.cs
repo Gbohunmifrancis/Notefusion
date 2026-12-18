@@ -41,7 +41,14 @@ public static class PracticePrizeRules
         return !gradePrizesGrantedUtc.Any(g => g > since);
     }
 
-    public static PrizeTrackDto Track(int streak, IReadOnlySet<string> held, int unusedTranscriptions, bool waiting)
+    /// <summary>
+    /// The reward track: held rungs earned, the first rung the account can still collect next, the rest ahead. A rung
+    /// <paramref name="canCollect"/> says is never this account's (the team's, a shared phone, an inbox where another
+    /// account holds it, Pro days for a lifetime account) is never next, so nobody is told a prize they cannot have is
+    /// coming. <c>DaysToNext</c> is 0 for a rung already reached and not yet collected: the next take collects it.
+    /// </summary>
+    public static PrizeTrackDto Track(
+        int streak, IReadOnlySet<string> held, int unusedTranscriptions, bool waiting, Func<PrizeRung, bool>? canCollect = null)
     {
         var steps = new List<PrizeStepDto>();
         PrizeRung? next = null;
@@ -49,14 +56,14 @@ public static class PracticePrizeRules
         {
             string state;
             if (held.Contains(rung.Key)) state = "earned";
-            else if (next is null) { next = rung; state = "next"; }
+            else if (next is null && (canCollect?.Invoke(rung) ?? true)) { next = rung; state = "next"; }
             else state = "ahead";
             steps.Add(new PrizeStepDto(rung.Key, rung.Day, Wire(rung.Kind), rung.Amount, state));
         }
 
         return new PrizeTrackDto(
             steps,
-            next is null ? null : Math.Max(1, next.Day - streak),
+            next is null ? null : Math.Max(0, next.Day - streak),
             next is null ? null : Wire(next.Kind),
             unusedTranscriptions,
             waiting);

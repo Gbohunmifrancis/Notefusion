@@ -171,6 +171,27 @@ public class GradeTakeTests
         Assert.False(session.WholePart);
     }
 
+    [Fact]
+    public async Task A_part_sung_on_the_seventh_day_in_a_row_collects_the_streak_prize()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        h.MarkEmailVerified(user);
+        GoPro(h, user);
+        var today = DateOnly.FromDateTime(Now);
+        for (var back = 1; back <= 6; back++)
+            h.Db.PracticeSessions.Add(PracticeSession.Record(
+                user.Id, PracticeKind.Drill, 85, 3, 0, 0, 0, 4, Now.AddDays(-back), today.AddDays(-back)));
+        h.Db.SaveChanges();
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new GradeTakeCommand(Stream.Null, "take.m4a", Target), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(7, result.Value.Reward!.Streak);
+        Assert.Equal("streak-7", Assert.Single(result.Value.Reward.Prizes!).Key);
+        Assert.Equal("streak-7", Assert.Single(h.Db.PracticePrizes.Where(p => p.UserId == user.Id)).Key);
+    }
+
     [Theory]
     [InlineData("soprano", "S")]
     [InlineData("Alto", "A")]

@@ -15,7 +15,7 @@ const ALLOWANCE: Record<string, { label: string; tone: BadgeTone; hint: string }
   unlocked: { label: "Unlocked", tone: "success", hint: "A locked take opened with a song credit." },
   rough: { label: "Rough, free", tone: "neutral", hint: "Read under the accuracy floor: shown whole, free, with no playback or parts." },
   trial: { label: "Trial", tone: "neutral", hint: "Old rules: the one-time trial transcription." },
-  bought: { label: "Bought one", tone: "success", hint: "Old rules: paid for with a bought transcription." },
+  bought: { label: "Extra one", tone: "success", hint: "Old rules: paid for with an extra transcription, bought or earned in Practice." },
   weeklyFree: { label: "Weekly free", tone: "neutral", hint: "Old rules: the week's free transcription." },
   linkPreview: { label: "Link preview", tone: "neutral", hint: "Old rules: the one free song link preview." },
   lowAccuracy: { label: "Free, low accuracy", tone: "neutral", hint: "Old rules: came out under the accuracy floor, so it cost nothing." },

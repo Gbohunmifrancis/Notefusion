@@ -51,6 +51,8 @@ public class PracticeReminderTests
     [InlineData(2, "transcription", PracticeReminderKind.StreakAtRisk, "Two days to a free song. Sing a drill to keep going.")]
     [InlineData(1, "proDays", PracticeReminderKind.LastChance, "One day to a week of Pro. Sing a drill to get there.")]
     [InlineData(2, "proDays", PracticeReminderKind.Ordinary, "Two days to a week of Pro. Sing a drill to keep going.")]
+    [InlineData(0, "transcription", PracticeReminderKind.Ordinary, "Sing a drill today to collect a free song.")]
+    [InlineData(0, "proDays", PracticeReminderKind.StreakAtRisk, "Sing a drill today to collect a week of Pro.")]
     public void The_next_prize_one_or_two_days_away_is_named_and_the_title_kept(int days, string nextKind, PracticeReminderKind kind, string body)
     {
         var text = new ReminderText("Title", "Old body.");
@@ -348,6 +350,24 @@ public class PracticeReminderTests
         Assert.True(await Service(h).SendAsync(candidate, default));
 
         Assert.Equal("Two days to a week of Pro. Sing a drill to keep going.", h.Db.PracticeReminders.AsNoTracking().Single().Body);
+    }
+
+    [Fact]
+    public async Task A_reminder_never_names_a_prize_the_account_cannot_collect()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        var id = Singer(h, "ada@example.com", "Africa/Lagos", DaysBefore("2026-10-16", 29).Where(d => d != "2026-10-14").ToArray());
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-7", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.PracticePrizes.Add(PracticePrize.Grant(id, "streak-14", PracticePrizeKind.Transcription, 1, h.Clock.UtcNow));
+        h.Db.Users.Single(u => u.Id == id).PromoteToAdmin();
+        h.Db.SaveChanges();
+
+        var candidate = Assert.Single(await Service(h).FindDueAsync(10, default));
+        Assert.True(await Service(h).SendAsync(candidate, default));
+
+        var body = h.Db.PracticeReminders.AsNoTracking().Single().Body;
+        Assert.DoesNotContain("week of Pro", body);
+        Assert.DoesNotContain("free song", body);
     }
 
     [Fact]

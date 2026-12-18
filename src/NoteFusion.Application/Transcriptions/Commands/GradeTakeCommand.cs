@@ -1,11 +1,13 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Choirs;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice;
+using NoteFusion.Application.Practice.Prizes;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -17,7 +19,8 @@ namespace NoteFusion.Application.Transcriptions.Commands;
 /// Sing-along grading: a chorister's recorded take, judged against the part they were singing.
 /// Pro only — it is the feature that makes the app a rehearsal tool rather than a transcriber.
 /// The take goes to the worker, which deletes it; what is kept is the mark, as a part practice
-/// (<see cref="PracticeSession"/>) that counts toward the singer's XP and streak, returned as the grade's reward.
+/// (<see cref="PracticeSession"/>) that counts toward the singer's XP and streak, returned as the grade's reward with any
+/// practice prize the streak reached.
 /// <paramref name="TranscriptionId"/> and <paramref name="Part"/> name what was practised when the client knows:
 /// a saved sheet the singer can open, and "soprano"/"alto"/"tenor"/"bass" (or S/A/T/B).
 /// </summary>
@@ -53,11 +56,14 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
     private readonly IClientTimeZone _timeZone;
     private readonly IQuotaGate _gate;
     private readonly PracticeRecorder _recorder;
+    private readonly ILogger<GradeTakeCommandHandler>? _logger;
 
     public GradeTakeCommandHandler(
         ITranscriptionApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder)
+        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder,
+        ILogger<GradeTakeCommandHandler>? logger = null)
     {
+        _logger = logger;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -99,7 +105,9 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
         {
             var season = (await Flags.FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
             var reward = await _recorder.RecordAsync(session, season, cancellationToken);
-            return grade with { Reward = reward };
+            // A part sung counts toward the streak like any take, so the prizes it reaches come with it.
+            var prizes = await PracticePrizeGrant.TryAsync(_db, userId, reward.Streak, null, _clock.UtcNow, _logger, cancellationToken);
+            return grade with { Reward = reward with { Prizes = prizes.Granted, PrizeWaiting = prizes.Waiting } };
         }
     }
 

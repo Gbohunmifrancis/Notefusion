@@ -177,20 +177,16 @@ public sealed class GetPracticeProgressQueryHandler : IRequestHandler<GetPractic
         var (pro, created) = await PracticeHearts.AccountAsync(db, clock, userId, ct);
 
         var progress = PracticeMath.Progress(facts, earned, today, drills, track, season?.Key);
-        var heldKeys = (await db.PracticePrizes.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.Key).ToListAsync(ct))
-            .ToHashSet(StringComparer.Ordinal);
         var prizeSongs = await db.PracticePrizes.AsNoTracking()
             .Where(p => p.UserId == userId && p.Kind == PracticePrizeKind.Transcription)
             .Select(p => p.Amount).ToListAsync(ct);
         var bought = await TrialUsage.CountBoughtAsync(db, userId, clock.UtcNow, ct);
         var spent = await TrialUsage.CountBoughtSpentAsync(db, userId, clock.UtcNow, ct);
         var unused = Math.Min(prizeSongs.Sum(), Math.Max(0, bought - spent));
-        var verified = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.EmailVerified).FirstOrDefaultAsync(ct);
-        var waiting = !verified && PracticePrizeRules.DueForStreak(progress.Streak.Current, heldKeys).Count > 0;
 
         return progress with
         {
-            Prizes = PracticePrizeRules.Track(progress.Streak.Current, heldKeys, unused, waiting),
+            Prizes = await PracticePrizes.TrackAsync(db, userId, progress.Streak.Current, unused, ct),
             Hearts = await PracticeHearts.ReadAsync(db, userId, pro, created, clock.UtcNow, ct),
             Path = PracticePathReader.Describe(stop, reading),
             Modes = PracticeModes.Live(track, modes),

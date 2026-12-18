@@ -315,7 +315,7 @@ function IdentityCard({ user, offset }: { user: AdminUserDetail; offset: number 
         <Field label="Free used this week">
           {formatCount(user.trialGenerationsUsed)} of {formatCount(user.trialGenerationsTotal)}
           <span className="ml-1.5 text-xs text-muted-foreground">
-            {formatCount(user.boughtTranscriptionsUsed ?? 0)} of {formatCount(user.boughtTranscriptionsTotal ?? 0)} bought
+            {formatCount(user.boughtTranscriptionsUsed ?? 0)} of {formatCount(user.boughtTranscriptionsTotal ?? 0)} extra (bought or earned)
             {" · "}
             {formatCount(user.songPreviewsUsed ?? 0)} link preview
           </span>
