@@ -46,6 +46,14 @@ What it lets through:
 
 `POST /api/admin/lock/password` is not exempt: it confirms an action in an open session, so it carries the pass.
 
+The edge only turns away requests that carry neither a bearer token nor an `X-Admin-Session` header. It never checks
+that either one is real: anyone can send `Authorization: Bearer eyJ...` and reach the origin. The server's bare 404
+(`AdminRouteGuard`) is the real gate, and this rule only keeps the plainest probing off Railway.
+
+The rule relies on Cloudflare's URL normalisation (Rules > Settings > "Normalize incoming URLs", on by default) so that
+`/api/%61dmin/...` and paths with dot segments match `/api/admin`. Leave it on. Kestrel decodes those paths too, so
+with it off they would reach the server, which still answers them; the edge would just let them past.
+
 ## 3. Order of the switch
 
 1. Set `EDGE_CLOUDFLARE_SECRET` in Railway (GitHub secret, then `railway-deploy.yml`) and deploy.
@@ -90,6 +98,19 @@ live notices: `/api/transcriptions/jobs/{id}/events`, `/api/preview/jobs/{id}/ev
 `/api/admin/analytics/live/events` (it carries a bearer token, so the rule passes it), `/api/support/events` and
 `/api/assistant/conversations/{id}/events`. Add no Cache Rule for `/api/*` and no feature that holds a response until
 it ends.
+
+Cloudflare's own limits apply to every proxied request:
+
+- **100 seconds** for the origin to start answering (a 524 after that). The slow synchronous routes are the ones
+  that wait on the worker in the request: `POST /api/transcriptions/grade` and the practice grading routes
+  (`/v1/grade`, `/v1/grade/run`, `/v1/grade/rhythm`, `/v1/range`), `POST /api/hymns/identify` (`/v1/identify`, at
+  most 20 seconds of audio), `POST /api/transcriptions/harmonise` and the link lookups (`.../link/info`, which wait
+  on yt-dlp). Each answers in seconds today; check them after the switch.
+- **100 MB** request body on the Free plan (a 413 past it). The largest bodies are uploads: 25 MB for an account's
+  recording, a page or the assistant's page, 10 MB for a preview, 5 MB for a support picture. All sit well under it.
+- Server-sent event streams stay open far longer than 100 seconds. That is allowed because the timeout is a read
+  timeout, started again by every byte, and each stream writes a ping every 20 seconds (`JobEventStream.Ping`). Do
+  not lengthen the ping past about 90 seconds.
 
 ## 5. Checks after the switch
 
