@@ -269,7 +269,7 @@ public static class ReferralRewards
                 break;
 
             db.ReferralWeeks.Add(ReferralWeek.Pay(referrerId, paid + 1, utcNow));
-            await GrantProWeekAsync(db, referrerId, plan.Id, utcNow, ct);
+            await GrantProDaysAsync(db, referrerId, plan.Id, ProWeekDays, utcNow, ct);
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -295,33 +295,36 @@ public static class ReferralRewards
     }
 
     /// <summary>
-    /// A free week of Pro for <paramref name="referrerId"/>: seven days stacked onto the period they
-    /// already have, or a fresh gift subscription when they have none. A paying referrer keeps their
-    /// paid row (and its provider): the week only moves the date access runs to, so their next renewal
-    /// starts a week later rather than their money being taken a week early. A lapsed row is re-pointed
-    /// at the gift, as <c>GiftProCommand</c> does; a lifetime account already has Pro forever, so the
-    /// week adds nothing and is not granted.
+    /// <paramref name="days"/> free days of Pro for <paramref name="userId"/> (an invite's week, a practice prize):
+    /// stacked onto the period they already have, or a fresh gift subscription when they have none. A paying member
+    /// keeps their paid row (and its provider): the days only move the date access runs to, so their next renewal
+    /// starts that much later rather than their money being taken early; on Google Play they are kept as
+    /// <see cref="Subscription.StoreGiftDays"/> on top of Google's own expiry. A lapsed row is re-pointed at the gift,
+    /// as <c>GiftProCommand</c> does; a lifetime account already has Pro forever, so the days add nothing and are not
+    /// granted. Returns the row that now carries the days (not yet saved), or null for a lifetime account.
     /// </summary>
-    internal static async Task GrantProWeekAsync(
-        IApplicationDbContext db, Guid referrerId, Guid planId, DateTime utcNow, CancellationToken ct)
+    internal static async Task<Subscription?> GrantProDaysAsync(
+        IApplicationDbContext db, Guid userId, Guid planId, int days, DateTime utcNow, CancellationToken ct)
     {
         var sub = await db.Subscriptions
             .OrderByDescending(s => s.CurrentPeriodEndUtc)
-            .FirstOrDefaultAsync(s => s.UserId == referrerId, ct);
+            .FirstOrDefaultAsync(s => s.UserId == userId, ct);
 
         if (sub is null)
         {
-            db.Subscriptions.Add(Subscription.Grant(referrerId, planId, utcNow, utcNow.AddDays(ProWeekDays), utcNow));
-            return;
+            sub = Subscription.Grant(userId, planId, utcNow, utcNow.AddDays(days), utcNow);
+            db.Subscriptions.Add(sub);
+            return sub;
         }
 
         if (sub.IsLifetime)
-            return;
+            return null;
 
         if (sub.IsActiveAt(utcNow))
-            sub.GiftDays(ProWeekDays, utcNow);
+            sub.GiftDays(days, utcNow);
         else
-            sub.ApplyGrant(planId, utcNow, utcNow.AddDays(ProWeekDays), utcNow);
+            sub.ApplyGrant(planId, utcNow, utcNow.AddDays(days), utcNow);
+        return sub;
     }
 
     /// <summary>
