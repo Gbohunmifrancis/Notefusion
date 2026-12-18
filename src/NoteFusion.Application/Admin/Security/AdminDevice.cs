@@ -146,18 +146,16 @@ public static partial class AdminDevice
             model ??= ua.Contains("iPad", StringComparison.Ordinal) ? "iPad" : ua.Contains("iPod", StringComparison.Ordinal) ? "iPod" : "iPhone";
         }
 
+        hints.TryGetValue("platformVersion", out var pv);
+        var major = pv is null ? null : pv.Split('.')[0];
         if (hints.TryGetValue("platform", out var platform))
-        {
             os = platform;
-            hints.TryGetValue("platformVersion", out var pv);
-            var major = pv is null ? null : pv.Split('.')[0];
-            if (platform.Equals("Windows", StringComparison.OrdinalIgnoreCase))
-                osVersion = int.TryParse(major, out var n) ? (n >= 13 ? "11" : "10") : null;
-            else if (platform.Equals("Android", StringComparison.OrdinalIgnoreCase))
-                osVersion = int.TryParse(major, out var a) && a > 0 ? major : osVersion;
-        }
-        else if (os == "Windows")
-            osVersion = "10 or 11";
+        if (os == "Windows")
+            osVersion = hints.ContainsKey("platform") || major is not null
+                ? (int.TryParse(major, out var n) ? (n >= 13 ? "11" : "10") : "10 or 11")
+                : "10 or 11";
+        else if (os == "Android" && int.TryParse(major, out var a) && a > 0)
+            osVersion = major;
 
         var sb = new StringBuilder(browser);
         if (version is not null)

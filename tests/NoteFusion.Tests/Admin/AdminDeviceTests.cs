@@ -14,7 +14,7 @@ public sealed class AdminDeviceTests
     [InlineData(WindowsChrome, "browser=Google Chrome; browserVersion=131.0.6778.86; platform=Windows; platformVersion=15.0.0", "Chrome 131.0.6778.86 on Windows 11")]
     [InlineData(WindowsChrome, null, "Chrome 131 on Windows 10 or 11")]
     [InlineData(WindowsChrome, "browserVersion=131.0.6778.86; platform=Windows; platformVersion=0.10.0", "Chrome 131.0.6778.86 on Windows 10")]
-    [InlineData(PixelChrome, "model=Pixel 8; platformVersion=14.0.0; browserVersion=131.0.6778.81; platform=Android", "Chrome 131.0.6778.81 on Android 14 (Pixel 8)")]
+    [InlineData(PixelChrome, "model=Pixel 8; platformVersion=14.0.0; browserVersion=131.0.6778.81", "Chrome 131.0.6778.81 on Android 14 (Pixel 8)")]
     [InlineData(PixelChrome, null, "Chrome 131 on Android")]
     [InlineData(IPhoneSafari, null, "Safari 17 on iOS 17.4 (iPhone)")]
     [InlineData(Samsung, null, "Samsung Internet 25 on Android 14 (SM-S918B)")]
