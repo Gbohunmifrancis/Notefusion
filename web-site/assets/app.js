@@ -170,6 +170,10 @@
         var t = tokens();
         if (t && t.accessToken) headers.Authorization = "Bearer " + t.accessToken;
       }
+      if ((path.indexOf("/api/auth/") === 0 || path.indexOf("/api/admin/") === 0) && window.NfClientDevice) {
+        var cd = window.NfClientDevice.header();
+        if (cd) headers["X-Client-Device"] = cd;
+      }
       // keepalive: a request that must reach the API even if the page is being left (a deferred delete).
       return fetch(API + path, { method: opts.method || "GET", headers: headers, body: body, keepalive: !!opts.keepalive })
         .catch(function () { throw new ApiError(0, null); });

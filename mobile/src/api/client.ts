@@ -1,6 +1,9 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import Constants from 'expo-constants';
 import { getDeviceId } from '../lib/deviceId';
+import * as Application from 'expo-application';
+import * as Device from 'expo-device';
+import { clientDeviceHeader, sendsClientDevice } from '../lib/clientDevice';
 import { tokenStore } from '../lib/tokenStore';
 import { reportReachable } from '../lib/reachability';
 import { secondsLeft } from '../lib/tokenExpiry';
@@ -16,6 +19,22 @@ import type { ApiError, TokenPairResponse } from './types';
  *    (rotating refresh tokens, TRD) and replay the original request once.
  *    Concurrent 401s share a single in-flight refresh so we never rotate twice.
  */
+
+let deviceLine: string | null = null;
+function deviceHeader(): string {
+  if (deviceLine === null) {
+    const version = Application.nativeApplicationVersion;
+    const build = Application.nativeBuildVersion;
+    deviceLine = clientDeviceHeader({
+      app: version ? (build ? `${version} (${build})` : version) : null,
+      os: Device.osName ?? 'Android',
+      osVersion: Device.osVersion,
+      maker: Device.manufacturer,
+      model: Device.modelName,
+    });
+  }
+  return deviceLine;
+}
 
 // Base URL resolution, in priority order:
 //  1. EXPO_PUBLIC_API_URL — explicit environment variable override.
@@ -97,6 +116,8 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   // shows matches the count it enforces. Memoised, so this is one native read per launch.
   const deviceId = await getDeviceId();
   if (deviceId) config.headers.set('X-Device-Id', deviceId);
+  // The exact device, for the admin sign-in alerts: only on the auth and admin routes.
+  if (sendsClientDevice(config.url)) config.headers.set('X-Client-Device', deviceHeader());
   // The phone's time zone, so practice streaks run on the singer's own calendar (Africa/Lagos when absent).
   if (timeZone) config.headers.set('X-Time-Zone', timeZone);
 
