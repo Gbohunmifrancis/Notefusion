@@ -8253,7 +8253,7 @@
         opayBtn.textContent = "Pay with OPay";
         // A naira plan that would renew on a card is one period through OPay: said only where the dialog speaks of renewing.
         opayFine.hidden = !(opay && renewing);
-        opayFine.textContent = "One payment, no auto-renew.";
+        opayFine.textContent = "With OPay: one payment, no auto-renew.";
         payError.hidden = true;
       }
       var seats = (choirPlans[0] && choirPlans[0].choirSeats) || 25;
@@ -8363,11 +8363,11 @@
       cta.addEventListener("click", function () {
         if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
         if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
-        checkout(chosen, cta, { autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
+        checkout(chosen, cta, { other: opayBtn, autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
       });
       opayBtn.addEventListener("click", function () {
         if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
-        checkout(chosen, opayBtn, { payWith: "opay", unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
+        checkout(chosen, opayBtn, { other: cta, payWith: "opay", unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
       });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
@@ -8429,6 +8429,8 @@
   function checkout(plan, btn, opts) {
     opts = opts || {};
     btn.disabled = true;
+    // The plans dialog's other pay button waits too: one checkout at a time, whichever button opened it.
+    if (opts.other) opts.other.disabled = true;
     var label = btn.innerHTML;
     // Started with no button on screen (the pricing page's plan, "What stopped you?"'s Try again), the wait is said in
     // the plans dialog's reason line when it is open, else in the page's alert.
@@ -8495,7 +8497,7 @@
         else if (box) { box.textContent = text; box.hidden = false; }
         else alertIn($("app-alert"), "danger", text);
       })
-      .finally(function () { btn.disabled = false; });
+      .finally(function () { btn.disabled = false; if (opts.other) opts.other.disabled = false; });
   }
 
   // ── Back from checkout: Pro unlocks the moment the payment lands ────────
