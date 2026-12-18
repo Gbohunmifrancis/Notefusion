@@ -57,6 +57,7 @@ import { fonts, motion, radii, spacing, typography, type Palette, type Shadows }
 import { useThemedStyles, useColors } from '../lib/theme';
 import type { PracticeProgress, SavedTranscription } from '../api/types';
 import { streakSnapshot, xpAmount } from '../lib/practiceProgress';
+import { prizeLine } from '../lib/practiceLesson';
 import { rememberStreak } from '../lib/practiceReminder';
 import { refreshProfilePicture, useAccountJoinedAt } from '../lib/profilePicture';
 import { useBreath } from '../lib/breath';
@@ -591,6 +592,7 @@ export function HomeScreen({ navigation }: Props) {
               <View style={styles.headerActions}>
                 {/* Practice: the streak and XP, a tap from the Practice tab. */}
                 {practice ? (
+                  <View style={styles.practiceChipColumn}>
                   <Touchable
                     onPress={() => navigation.navigate('Practice')}
                     style={styles.practiceChip}
@@ -608,6 +610,13 @@ export function HomeScreen({ navigation }: Props) {
                     <View style={styles.practiceChipDivider} />
                     <Text style={styles.practiceChipText}>{xpAmount(practice.xp)}</Text>
                   </Touchable>
+                  {/* The next prize, only when it is three days away or less. */}
+                  {practice.prizes?.daysToNext != null && practice.prizes.daysToNext <= 3 && prizeLine(practice.prizes) ? (
+                    <Text style={styles.practiceChipPrize} numberOfLines={1}>
+                      {prizeLine(practice.prizes)}
+                    </Text>
+                  ) : null}
+                  </View>
                 ) : null}
                 {/* The account, as on every tab: the avatar (Pro's gold ring) opens Profile. */}
                 <HeaderAvatar />
@@ -915,6 +924,15 @@ const makeStyles = (c: Palette, s: Shadows) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+    },
+    practiceChipColumn: {
+      alignItems: 'flex-end',
+    },
+    practiceChipPrize: {
+      ...typography.caption,
+      fontSize: 11,
+      color: c.textMuted,
+      marginTop: 2,
     },
     practiceChip: {
       flexDirection: 'row',
