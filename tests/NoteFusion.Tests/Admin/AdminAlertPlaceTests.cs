@@ -47,10 +47,10 @@ public class AdminAlertPlaceTests
     [Fact]
     public void The_sign_in_push_names_the_place_and_device()
     {
-        // The device is its own word, labelled so; on a lock screen it is clipped, never unlabelled.
-        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on a device that says it is Chro…",
+        // The device is its own word, in quotes on a lock screen (emails label it in full).
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on “Chrome 131 on Windows 11”.",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", "Ikeja, Nigeria", "Chrome 131 on Windows 11").Body);
-        Assert.Equal("Francis signed in with the password on a device that says it is Chrome 131 on Windows 11.",
+        Assert.Equal("Francis signed in with the password on “Chrome 131 on Windows 11”.",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", null, "Chrome 131 on Windows 11").Body);
         Assert.Equal("Francis signed in with the password from Ikeja, Nigeria. Not you? Change the password.",
             AdminSecurityAlertCopy.SignIn("Francis Gbohunmi", "password", "web", "Ikeja, Nigeria").Body);

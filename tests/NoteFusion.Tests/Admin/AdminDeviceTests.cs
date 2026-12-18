@@ -117,6 +117,8 @@ public sealed class AdminDeviceTests
     public void An_alert_tells_the_device_as_its_own_word()
     {
         Assert.Equal("on a device that says it is curl/8.4.0", AdminDevice.Said("curl/8.4.0"));
+        Assert.Equal("on \u201Ccurl/8.4.0\u201D", AdminDevice.Quoted("curl/8.4.0"));
+        Assert.Null(AdminDevice.Quoted("Unknown device"));
         Assert.Null(AdminDevice.Said("Unknown device"));
         Assert.Null(AdminDevice.Said(" "));
     }

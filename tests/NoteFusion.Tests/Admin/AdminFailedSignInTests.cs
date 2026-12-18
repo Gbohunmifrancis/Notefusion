@@ -119,8 +119,8 @@ public class AdminFailedSignInTests
         Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria.",
             AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria").Body);
         // Longer than a lock screen holds: clipped with an ellipsis, never wrapped past it.
-        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria, on a…",
-            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria, on a device that says it is curl/8.4.0").Body);
+        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Last: Ikeja, Nigeria, on “…",
+            AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", "Ikeja, Nigeria, on “curl/8.4.0”").Body);
         Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Was it you?",
             AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi").Body);
         var long_ = AdminSecurityAlertCopy.LockedOut("Francis Gbohunmi", new string('x', 200)).Body;

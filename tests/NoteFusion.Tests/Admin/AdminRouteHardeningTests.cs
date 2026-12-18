@@ -196,7 +196,7 @@ public class AdminRouteHardeningTests
         Assert.Equal(new AdminSecurityRun(1, 1, 1, 1), run);
         var titles = h.WebPush.SentToConsole.Select(s => s.Notification.Title).ToList();
         Assert.Equal(["Admin sign-in", "New browser remembered", "Passkey added", "Admin routes are being probed"], titles);
-        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on a device that says it is Chro…",
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on “Chrome 131 on Windows 11”.",
             h.WebPush.SentToConsole[0].Notification.Body);
         Assert.DoesNotContain(h.WebPush.SentToConsole, s => s.Notification.Body.Contains("102.89.34.17"));
         Assert.Equal(4, h.Push.DeviceSends.Count);

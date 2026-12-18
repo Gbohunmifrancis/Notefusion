@@ -211,7 +211,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             return null;
         var attempt = recent[0];
         var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForAddressAsync(attempt.Address, ct));
-        var parts = new[] { place, AdminDevice.Said(attempt.Device) }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        var parts = new[] { place, AdminDevice.Quoted(attempt.Device) }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
@@ -240,7 +240,7 @@ public static class AdminSecurityAlertCopy
             _ => "the password",
         };
         place = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
-        device = AdminDevice.Said(device);
+        device = AdminDevice.Quoted(device);
         if (place is null && device is null)
         {
             var where = client == ClientKinds.App ? "on the phone app" : "on the web";
@@ -263,7 +263,7 @@ public static class AdminSecurityAlertCopy
             $"“{(string.IsNullOrWhiteSpace(name) ? "Passkey" : name.Trim())}” now opens {First(fullName)}’s console. Not you? Remove it in Settings.",
             "nf-security-passkey");
 
-    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, on a device that says it is curl/8.4.0"), never an address.</param>
+    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, on “curl/8.4.0”"), never an address.</param>
     public static WebPushNotification LockedOut(string? fullName, string? last = null)
         => New("Wrong passwords on an admin account",
             $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. "

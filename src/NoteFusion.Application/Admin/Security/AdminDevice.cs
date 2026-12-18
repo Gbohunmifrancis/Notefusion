@@ -101,6 +101,13 @@ public static partial class AdminDevice
     public static string? Said(string? device)
         => Known(device) is { } d ? $"{SaysItIs} {d}" : null;
 
+    /// <summary>
+    /// The device line as a lock screen says it, short and still the device's own word: <c>on "Chrome 131 on Windows 11"</c>.
+    /// Pushes have 90 characters, so the quotes stand in for <see cref="SaysItIs"/>; emails use <see cref="Said"/>.
+    /// </summary>
+    public static string? Quoted(string? device)
+        => Known(device) is { } d ? $"on \u201C{d}\u201D" : null;
+
     /// <summary>The device line, or null for none or the entities' "Unknown device".</summary>
     public static string? Known(string? device)
     {
