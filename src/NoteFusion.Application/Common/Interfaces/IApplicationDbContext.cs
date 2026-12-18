@@ -68,6 +68,7 @@ public interface IApplicationDbContext
     /// <summary>The singers in each choir; one row per account at most.</summary>
     DbSet<ChoirMember> ChoirMembers { get; }
     DbSet<ReferralWeek> ReferralWeeks { get; }
+    DbSet<PracticePrize> PracticePrizes { get; }
 
     // Billing (F-monetization). The immutable ledger is the source of truth for money held; there is
     // no balance column anywhere, so a balance is always summed from LedgerEntries.
