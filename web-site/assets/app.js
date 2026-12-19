@@ -170,6 +170,10 @@
         var t = tokens();
         if (t && t.accessToken) headers.Authorization = "Bearer " + t.accessToken;
       }
+      if ((path.indexOf("/api/auth/") === 0 || path.indexOf("/api/admin/") === 0) && window.NfClientDevice) {
+        var cd = window.NfClientDevice.header();
+        if (cd) headers["X-Client-Device"] = cd;
+      }
       // keepalive: a request that must reach the API even if the page is being left (a deferred delete).
       return fetch(API + path, { method: opts.method || "GET", headers: headers, body: body, keepalive: !!opts.keepalive })
         .catch(function () { throw new ApiError(0, null); });
@@ -8192,6 +8196,9 @@
       var cta = document.createElement("button"); cta.type = "button"; cta.className = "btn btn-primary btn-pay";
       function label(plan) { return isChoirPlan(plan) ? (isYearly(plan) ? "Choir · Yearly" : "Choir · Monthly") : isSongPack(plan) ? plan.songs + " songs" : isSinglePlan(plan) ? "Just this song" : isLifetimePlan(plan) ? "Lifetime" : isYearly(plan) ? "Yearly" : "Monthly"; }
       function per(plan) { return isSinglePlan(plan) || isLifetimePlan(plan) ? "once" : isYearly(plan) ? "a year" : "a month"; }
+      // Pay with OPay (naira one-offs, Bachs): under the usual button where the API lists it for the chosen plan.
+      var opayBtn = document.createElement("button"); opayBtn.type = "button"; opayBtn.className = "btn btn-ghost btn-pay"; opayBtn.hidden = true;
+      var opayFine = document.createElement("p"); opayFine.className = "pay-fine"; opayFine.hidden = true;
       var fine = document.createElement("p"); fine.className = "pay-fine";
       // A checkout that will not open says so here, above the button, not in the page behind the dialog.
       var payError = document.createElement("p"); payError.className = "pay-error"; payError.setAttribute("role", "alert"); payError.hidden = true;
@@ -8241,6 +8248,12 @@
           : isChoirPlan(chosen)
             ? "Secure checkout. One payment covers the whole choir for the period; nothing renews without you. You'll get an invite link for your singers."
             : "Secure checkout. One payment covers the whole period; nothing renews without you."));
+        var opay = !!(window.NfOpay && window.NfOpay.offered(chosen, offerFor(chosen)));
+        opayBtn.hidden = !opay;
+        opayBtn.textContent = "Pay with OPay";
+        // A naira plan that would renew on a card is one period through OPay: said only where the dialog speaks of renewing.
+        opayFine.hidden = !(opay && renewing);
+        opayFine.textContent = "With OPay: one payment, no auto-renew.";
         payError.hidden = true;
       }
       var seats = (choirPlans[0] && choirPlans[0].choirSeats) || 25;
@@ -8350,7 +8363,11 @@
       cta.addEventListener("click", function () {
         if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
         if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
-        checkout(chosen, cta, { autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
+        checkout(chosen, cta, { other: opayBtn, autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
+      });
+      opayBtn.addEventListener("click", function () {
+        if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
+        checkout(chosen, opayBtn, { other: cta, payWith: "opay", unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
       });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
@@ -8358,7 +8375,7 @@
       // Who to ask and the terms, beside Pay (board m-ux-medium W3f).
       var help = document.createElement("p"); help.className = "pay-help";
       help.innerHTML = 'Help &amp; refunds: <span><a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>';
-      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
+      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(opayBtn); foot.appendChild(opayFine); foot.appendChild(fine); foot.appendChild(help);
       grid.appendChild(options); grid.appendChild(foot);
       syncOfferLine();
     }).catch(function () {
@@ -8412,6 +8429,8 @@
   function checkout(plan, btn, opts) {
     opts = opts || {};
     btn.disabled = true;
+    // The plans dialog's other pay button waits too: one checkout at a time, whichever button opened it.
+    if (opts.other) opts.other.disabled = true;
     var label = btn.innerHTML;
     // Started with no button on screen (the pricing page's plan, "What stopped you?"'s Try again), the wait is said in
     // the plans dialog's reason line when it is open, else in the page's alert.
@@ -8426,6 +8445,7 @@
     var body = { planId: plan.id, client: "web" }, offerAsked = offerFor(plan) ? offerNow : null;
     if (offerAsked) body.offerKey = offerAsked.key;
     else if (opts.autoRenew) body.autoRenew = true;
+    if (opts.payWith === "opay" && window.NfOpay) body = window.NfOpay.body(body);
     // Unlock this song: the payment unlocks this job as it lands (the server checks it is this account's, locked).
     if (opts.unlockJobId) body.unlockJobId = opts.unlockJobId;
     request("/api/billing/checkout", { method: "POST", body: body })
@@ -8477,7 +8497,7 @@
         else if (box) { box.textContent = text; box.hidden = false; }
         else alertIn($("app-alert"), "danger", text);
       })
-      .finally(function () { btn.disabled = false; });
+      .finally(function () { btn.disabled = false; if (opts.other) opts.other.disabled = false; });
   }
 
   // ── Back from checkout: Pro unlocks the moment the payment lands ────────

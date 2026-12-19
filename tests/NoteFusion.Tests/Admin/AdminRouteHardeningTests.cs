@@ -177,8 +177,10 @@ public class AdminRouteHardeningTests
         h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
         h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(
             admin.Id, "https://fcm.googleapis.com/fcm/send/abc", "p256dh", "auth", null, Now.AddDays(-1), WebPushSubscription.ConsoleAudience));
-        h.Db.UserActivities.Add(UserActivity.Record(admin.Id, UserActivity.SignIn, "method=password", "web", Now.AddSeconds(-20)));
-        h.Db.UserActivities.Add(UserActivity.Record(customer.Id, UserActivity.SignIn, "method=password", "web", Now.AddSeconds(-20)));
+        var session = AdminSession.Start(Guid.NewGuid(), admin.Id, null, "password", "web", "Web · Chrome on Windows", "102.89.34.17", "key", Now.AddSeconds(-20),
+            "Chrome 131 on Windows 11");
+        session.SetPlace("Ikeja", "Lagos", "Nigeria", "MTN NIGERIA", Now.AddSeconds(-19));
+        h.Db.AdminSessions.Add(session);
         h.Db.AdminTrustedBrowsers.Add(AdminTrustedBrowser.Create(admin.Id, "hash", "Chrome on Windows", Now.AddSeconds(-15)));
         h.Db.Passkeys.Add(Passkey.Register(admin.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now.AddSeconds(-10)));
         await h.Db.SaveChangesAsync();
@@ -186,15 +188,17 @@ public class AdminRouteHardeningTests
         for (var i = 0; i < 12; i++)
             probes.Record("203.0.113.9", Now.AddSeconds(-30));
         var handler = new SendAdminSecurityAlertsCommandHandler(
-            h.Db, h.WebPush, h.Push, probes, h.Clock, NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance);
+            h.Db, h.WebPush, h.Push, probes, h.Clock, NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance,
+            places: new AdminAlertPlaces(new NoteFusion.Tests.Support.FixedGeoPlaceLookup(), new AdminPlaceCache(), h.Clock));
 
         var run = (await handler.Handle(new SendAdminSecurityAlertsCommand(Now.AddSeconds(-30), Now), default)).Value;
 
         Assert.Equal(new AdminSecurityRun(1, 1, 1, 1), run);
         var titles = h.WebPush.SentToConsole.Select(s => s.Notification.Title).ToList();
         Assert.Equal(["Admin sign-in", "New browser remembered", "Passkey added", "Admin routes are being probed"], titles);
-        Assert.Equal("Francis signed in on the web with the password. Not you? Change the password.",
+        Assert.Equal("Francis signed in with the password from Ikeja, Nigeria, on “Chrome 131 on Windows 11”.",
             h.WebPush.SentToConsole[0].Notification.Body);
+        Assert.DoesNotContain(h.WebPush.SentToConsole, s => s.Notification.Body.Contains("102.89.34.17"));
         Assert.Equal(4, h.Push.DeviceSends.Count);
         Assert.All(h.Push.DeviceSends, s => Assert.Equal(["ExponentPushToken[admin]"], s.Tokens));
         // The address is for the log, never a lock screen.
@@ -207,11 +211,46 @@ public class AdminRouteHardeningTests
     }
 
     [Fact]
+    public void The_probe_log_keeps_the_last_device_and_five_paths()
+    {
+        var log = new AdminProbeLog();
+        foreach (var path in new[] { "/api/admin/users", "/api/admin/users", "/api/admin/users", "/api/admin/users", "/api/admin/a",
+                     "/api/admin/b", "/api/admin/c", "/api/admin/d", "/api/admin/e", "/api/admin/users?x=1" })
+            log.Record("185.220.101.4", Now, "curl/8.4.0", path);
+        log.Record("185.220.101.4", Now, "curl/8.4.0", null);
+        var probe = Assert.Single(log.Drain(Now));
+        Assert.Equal(11, probe.Requests);
+        Assert.Equal("curl/8.4.0", probe.LastDevice);
+        Assert.Equal(new[] { "/api/admin/users", "/api/admin/a", "/api/admin/b", "/api/admin/c", "/api/admin/d" }, probe.Paths);
+    }
+
+    [Fact]
+    public async Task The_probe_middleware_records_the_device_from_the_user_agent()
+    {
+        var probes = new AdminProbeLog();
+        var http = new DefaultHttpContext();
+        http.Request.Path = "/api/admin/users";
+        http.Request.Headers.UserAgent = "curl/8.4.0";
+        await new AdminProbeMiddleware(c => { c.Response.StatusCode = 404; return Task.CompletedTask; })
+            .InvokeAsync(http, probes, new StubClientIpAddress { Current = "203.0.113.9" }, new FixedClock(Now));
+        for (var i = 0; i < AdminProbeLog.Threshold - 1; i++)
+            probes.Record("203.0.113.9", Now);
+        Assert.Equal("curl/8.4.0", Assert.Single(probes.Drain(Now)).LastDevice);
+    }
+
+    [Fact]
+    public void The_probe_push_names_the_place_only_for_one_address()
+    {
+        Assert.Equal("12 refused requests in 10 minutes from Ikeja, Nigeria. Nothing got in.", AdminSecurityAlertCopy.Probed(12, 1, "Ikeja, Nigeria").Body);
+        Assert.Equal("12 refused requests in 10 minutes from 3 addresses. Nothing got in.", AdminSecurityAlertCopy.Probed(12, 3, null).Body);
+    }
+
+    [Fact]
     public void Every_security_alert_fits_a_lock_screen()
     {
         var all = new[]
         {
-            AdminSecurityAlertCopy.SignIn("Oluwagbohunmi Francis", "method=email_code", "phone"),
+            AdminSecurityAlertCopy.SignIn("Oluwagbohunmi Francis", "method=email_code", "app"),
             AdminSecurityAlertCopy.SignIn(null, "method=passkey", "web"),
             AdminSecurityAlertCopy.BrowserRemembered("Oluwagbohunmi Francis", "Samsung Internet on Android"),
             AdminSecurityAlertCopy.PasskeyAdded("Francis", "A passkey with quite a long name on it"),

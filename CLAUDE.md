@@ -78,6 +78,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   session saved, placed or ended) has the page read again. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
+  The owner row, the edge rule and `X-NF-Edge`: one `admin_console_owner` row makes only that admin an admin to the admin routes and the
+  console pass (other role checks, such as `/api/auth/passkeys`, still read the role). The API's host is to be put behind Cloudflare after the
+  deploy, by hand (`ops/cloudflare/api-admin-waf.md`); then its WAF rule (`Api/Auth/AdminEdgeRule`, checked against the routes by a test) turns
+  away `/api/admin` requests with neither `X-Admin-Session` nor a bearer token, and its Transform Rule stamps `X-NF-Edge`; the server reads the
+  visitor's address behind Cloudflare only when that header equals `Edge__CloudflareSecret`. The server's bare 404 stays the real gate.
   The console's Status page (`/status`, System; `Application/Admin/Status`, `AdminStatusController` `api/admin/status`,
   docs/DEPLOYMENT.md §3.8): `ServiceStatusWorker` (every `Status__IntervalSeconds` 60, `Status__Enabled`) looks at the API's
   public `/health`, the database, the worker, YouTube links, backups, SheetSage (`Status__SheetSageUrl`), the website, /app and
@@ -1823,7 +1828,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - Billing: naira plans are charged through Paystack, dollar plans through Bachs; currency routes the
   charge (`PaymentGatewayFactory.SelectForCurrency`). Flutterwave Standard is built for dollars beside Bachs
   (live with key + secret hash; each adapter is handed its own options, never one from the container) and
-  takes them only once `Billing__DefaultProvider=Flutterwave` (docs/DEPLOYMENT.md §1.2). The Android app pays through
+  takes them only once `Billing__DefaultProvider=Flutterwave` (docs/DEPLOYMENT.md §1.2). Pay with OPay (`Bachs__OPay`, `BACHS_OPAY`, docs/DEPLOYMENT.md §1.1.3): a naira plan on the web can be paid with `payWith: "opay"`, a Bachs checkout restricted to `NGN_OPAY`, one period with no auto-renew, never at an offer's price or under ₦200 (`BILLING_OPAY_NOT_AVAILABLE`); `PlanDto.payWithOpay` shows web `assets/opay.js`'s button in the signed-in plans dialog, and the terms and privacy policy say an OPay payment cannot be refunded. The Android app pays through
   Google Play Billing alone (§1.3; web unchanged): products `pro`/`choir` (auto-renewing, base plans `monthly`/`yearly`)
   and `one_song`; the app's token (`POST /api/billing/google-play/purchases`) and Google's Pub/Sub notifications (OIDC,
   `…/notifications`) only name a token — `Billing/GooglePlay/GooglePlaySync` reads Google, ties the token to one account

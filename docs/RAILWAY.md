@@ -60,7 +60,7 @@ Needs the `RAILWAY_TOKEN` secret (a Railway token for the workspace) beside the 
    - EC2 is marked `MOVED_TO_RAILWAY`, which `deploy.yml` reads and stops deploying there (a deploy would write a
      fresh `.env` without the freeze).
 4. **Move the address** as soon as the switch is green: in Cloudflare DNS for `notefusion.studio`, replace the `api`
-   A record with a **CNAME** to `8lfsy6uc.up.railway.app`, DNS only (grey cloud). Railway issues the certificate within
+   A record with a **CNAME** to `8lfsy6uc.up.railway.app`, DNS only (grey cloud). It is proxied (orange cloud) later, with a rule that keeps strangers off the admin routes: `ops/cloudflare/api-admin-waf.md`, in that order. Railway issues the certificate within
    minutes; until clients see the new record (TTL 300 s) they reach EC2, which refuses writes and the clients retry.
 5. **Leave EC2 frozen** for a few days, then stop it. Never make it writable again after the record moved: two
    writable copies would split the data.

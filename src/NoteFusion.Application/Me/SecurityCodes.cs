@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -95,11 +96,13 @@ public sealed class SetMySecurityCodesCommandHandler : IRequestHandler<SetMySecu
     private readonly IEmailSender _email;
     private readonly IPasswordHasher _hasher;
     private readonly IQuotaGate _gate;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public SetMySecurityCodesCommandHandler(
         IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, WhatsAppSecurityCodes codes,
-        IEmailSender email, IPasswordHasher hasher, IQuotaGate gate)
+        IEmailSender email, IPasswordHasher hasher, IQuotaGate gate, AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
@@ -162,6 +165,7 @@ public sealed class SetMySecurityCodesCommandHandler : IRequestHandler<SetMySecu
             if (!matches)
             {
                 user.RecordFailedLogin(now);
+                _failures?.Note(user, "WhatsApp codes", now);
                 await _db.SaveChangesAsync(ct);
                 return AuthErrors.CurrentPasswordIncorrect;
             }

@@ -34,7 +34,7 @@ public static class AdminSessionRecorder
         var session = AdminSession.Start(
             sessionId, user.Id, signIn?.Id, method, client,
             signIn?.Device ?? app?.Platform ?? (client == ClientKinds.App ? "Phone app" : null),
-            address, AdminNetworkKeys.AddressKey(address), utcNow);
+            address, AdminNetworkKeys.AddressKey(address), utcNow, app?.DeviceDetail);
         db.AdminSessions.Add(session);
         return session;
     }
@@ -164,7 +164,8 @@ public sealed record AdminSessionDto(
     bool AddressBlocked,
     DateTime? EndedAtUtc,
     string? EndReason,
-    string? EndedBy);
+    string? EndedBy,
+    string? DeviceDetail = null);
 
 public sealed record AdminAccountSessionsDto(
     Guid Id,
@@ -247,7 +248,8 @@ public sealed class GetAdminSessionsQueryHandler(
                     s.Id == me.SessionId && endedAt is null,
                     s.AddressKey is not null && blocked.Contains(s.AddressKey),
                     endedAt, reason,
-                    s.EndedByUserId is { } by && enderNames.TryGetValue(by, out var name) ? name : null);
+                    s.EndedByUserId is { } by && enderNames.TryGetValue(by, out var name) ? name : null,
+                    s.DeviceDetail);
                 if (endedAt is null)
                     open.Add(dto);
                 else if (now - endedAt.Value <= GetAdminSessionsQuery.EndedWindow)

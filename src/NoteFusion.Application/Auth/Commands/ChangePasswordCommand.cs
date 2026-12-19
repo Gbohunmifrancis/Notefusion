@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,11 +32,13 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
     private readonly ICurrentUser _currentUser;
     private readonly IEmailSender _email;
     private readonly IQuotaGate _gate;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public ChangePasswordCommandHandler(
         IApplicationDbContext db, IPasswordHasher hasher, ITokenIssuer tokenIssuer,
-        IDateTimeProvider clock, ICurrentUser currentUser, IEmailSender email, IQuotaGate gate)
+        IDateTimeProvider clock, ICurrentUser currentUser, IEmailSender email, IQuotaGate gate, AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _db = db;
         _hasher = hasher;
         _tokenIssuer = tokenIssuer;
@@ -74,6 +77,7 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
         if (!matches)
         {
             user.RecordFailedLogin(now);
+            _failures?.Note(user, "password change", now);
             await _db.SaveChangesAsync(cancellationToken);
             return AuthErrors.CurrentPasswordIncorrect;
         }

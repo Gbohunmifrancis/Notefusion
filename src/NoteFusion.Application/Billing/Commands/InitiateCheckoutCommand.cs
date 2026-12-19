@@ -38,6 +38,11 @@ namespace NoteFusion.Application.Billing.Commands;
 /// one-off. Only for the plans <see cref="BachsRenewals.Offered"/> names (dollar Pro and choir, standard prices), from the
 /// website, at the plan's own price (never an offer's), and never beside a plan of the same kind that already renews.
 /// </param>
+/// <param name="PayWith">
+/// <c>"opay"</c>: "Pay with OPay", a one-off Bachs checkout in naira restricted to its <c>NGN_OPAY</c> method (<see cref="BachsOpay"/>).
+/// Only on the website, for a plan <see cref="BachsOpay.Offered"/> names, never beside auto-renew or an offer; anything else
+/// (and any other word) is <c>BILLING_OPAY_NOT_AVAILABLE</c> with no row written. Null is the usual checkout.
+/// </param>
 /// <param name="UnlockJobId">
 /// Pay per song: a song purchase (the one song or the pack) bought from a locked take's Unlock opens that take with one of
 /// its credits as the payment lands (<see cref="PaymentFulfillment"/>). Must be the caller's own free part or locked take,
@@ -46,7 +51,8 @@ namespace NoteFusion.Application.Billing.Commands;
 /// ignored on any other plan, which opens no take.
 /// </param>
 public sealed record InitiateCheckoutCommand(
-    Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null)
+    Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null,
+    string? PayWith = null)
     : IRequest<Result<CheckoutSessionDto>>;
 
 public sealed class InitiateCheckoutCommandValidator : AbstractValidator<InitiateCheckoutCommand>
@@ -67,6 +73,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private readonly IBachsSubscriptions? _bachs;
     private readonly PricingSettings? _pricing;
     private readonly PaystackRenewalSettings? _paystackRenewals;
+    private readonly BachsOpaySettings? _bachsOpay;
 
     public InitiateCheckoutCommandHandler(
         IApplicationDbContext db,
@@ -78,8 +85,10 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         IClientTimeZone? timeZone = null,
         IBachsSubscriptions? bachs = null,
         PricingSettings? pricing = null,
-        PaystackRenewalSettings? paystackRenewals = null)
+        PaystackRenewalSettings? paystackRenewals = null,
+        BachsOpaySettings? bachsOpay = null)
     {
+        _bachsOpay = bachsOpay;
         _pricing = pricing;
         _paystackRenewals = paystackRenewals;
         _db = db;
@@ -188,6 +197,14 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             return ChoirErrors.MemberOfAnotherChoir;
         }
 
+        // "Pay with OPay": a naira one-off through Bachs, on the website, at the plan's own price. Anything else asked for beside it
+        // is refused here, before any row is written.
+        var opay = request.PayWith is not null;
+        if (opay && (!string.Equals(request.PayWith!.Trim(), BachsOpay.PayWith, StringComparison.OrdinalIgnoreCase)
+                     || !IsWebClient(request.Client) || request.AutoRenew || !string.IsNullOrWhiteSpace(request.OfferKey)
+                     || !BachsOpay.Offered(plan.Currency, plan.AmountMinor, _bachsOpay)))
+            return BillingErrors.OpayNotAvailable;
+
         // A seasonal offer asked for by key. An unknown key is an ended offer to the client: the usual price.
         Offer? offer = null;
         var offerKey = request.OfferKey?.Trim().ToLowerInvariant();
@@ -221,11 +238,21 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         // a checkout at the offer's price and one at the plan's own are never handed out for each other, and one at
         // the offer's price is handed back even when the offer has ended since (it keeps its price for the window).
         var fromWeb = IsWebClient(request.Client);
+        // OPay is Bachs; the usual checkout is whichever provider the currency routes to. A pending link of one is never handed
+        // out for the other.
+        var gatewayResult = opay
+            ? Result.Success(_gateways.Resolve(PaymentProvider.Bachs))
+            : _gateways.SelectForCurrency(plan.Currency);
+        if (gatewayResult.IsFailure)
+            return BillingErrors.GatewayInitiationFailed;
+        var gateway = gatewayResult.Value;
+        var gatewayProvider = gateway.Provider;
         var inFlight = await _db.PaymentTransactions
             .Where(t => t.UserId == userId
                         && t.PlanId == plan.Id
                         && t.OfferId == offerId
                         && t.AutoRenew == autoRenew
+                        && t.Provider == gatewayProvider
                         && t.UnlockJobId == unlockJobId
                         && t.Status == PaymentStatus.Processing
                         && t.CheckoutUrl != null)
@@ -278,12 +305,6 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             amountMinor = OfferPricing.Price(plan.AmountMinor, offer.PercentOff);
         }
 
-        // A currency nothing can collect is a configuration fault, not something the customer can act on,
-        // so it reads as the same plain "could not open the payment page" as any other initiation failure.
-        var gatewayResult = _gateways.SelectForCurrency(plan.Currency);
-        if (gatewayResult.IsFailure)
-            return BillingErrors.GatewayInitiationFailed;
-        var gateway = gatewayResult.Value;
         if (autoRenew && !(gateway.Provider == PaymentProvider.Bachs && bachsRenews
                              || gateway.Provider == PaymentProvider.Paystack && paystackRenews))
             return BillingErrors.AutoRenewNotAvailable;
@@ -333,7 +354,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                     // verification holds to the amount recorded here.
                     Recurring: transaction.AutoRenew,
                     transaction.IdempotencyKey, plan.Code,
-                    user.FullName),
+                    user.FullName,
+                    PaymentMethodTypes: opay ? [BachsOpay.Corridor] : null),
                 ct);
 
             if (initiation.IsSuccess)

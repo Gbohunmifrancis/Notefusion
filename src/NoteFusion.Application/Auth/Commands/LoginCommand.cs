@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -30,12 +31,14 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<L
     private readonly ICountryResolver _country;
     private readonly IEmailSender _email;
     private readonly IQuotaGate _gate;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public LoginCommandHandler(
         IApplicationDbContext db, IPasswordHasher hasher, ITokenIssuer tokenIssuer,
         ISecureTokenGenerator tokenGen, IDateTimeProvider clock, ICountryResolver country,
-        IEmailSender email, IQuotaGate gate)
+        IEmailSender email, IQuotaGate gate, AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _db = db;
         _hasher = hasher;
         _tokenIssuer = tokenIssuer;
@@ -75,6 +78,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<L
         if (!passwordMatches)
         {
             user.RecordFailedLogin(now);
+            _failures?.Note(user, "sign-in", now);
             await _db.SaveChangesAsync(cancellationToken);
             return AuthErrors.InvalidCredentials;
         }

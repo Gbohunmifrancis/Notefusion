@@ -19,11 +19,13 @@ public sealed class RequestClientIpAddress : IClientIpAddress
 {
     private readonly IHttpContextAccessor _http;
     private readonly GeoSettings _settings;
+    private readonly EdgeSettings? _edge;
 
-    public RequestClientIpAddress(IHttpContextAccessor http, GeoSettings settings)
+    public RequestClientIpAddress(IHttpContextAccessor http, GeoSettings settings, EdgeSettings? edge = null)
     {
         _http = http;
         _settings = settings;
+        _edge = edge;
     }
 
     public string? Current
@@ -37,7 +39,8 @@ public sealed class RequestClientIpAddress : IClientIpAddress
             return ClientIpAddress.Resolve(
                 context.Request.Headers["X-Forwarded-For"].ToString(),
                 context.Connection.RemoteIpAddress?.ToString(),
-                _settings.TrustedProxyHops);
+                _settings.TrustedProxyHops,
+                _edge?.Vouches(context.Request.Headers[EdgeSettings.Header].ToString()) ?? false);
         }
     }
 }

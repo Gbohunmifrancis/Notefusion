@@ -477,14 +477,15 @@ public sealed class PasskeyTests : IDisposable
     [InlineData("Admin", null, true)]
     [InlineData("Admin", "app", false)]
     [InlineData("User", "web", false)]
-    public void Signing_in_to_the_console_hands_an_admin_an_open_pass(string role, string? client, bool handed)
+    public async Task Signing_in_to_the_console_hands_an_admin_an_open_pass(string role, string? client, bool handed)
     {
         var passes = new InMemoryAdminPhoneLock();
         var http = new DefaultHttpContext();
-        var userId = Guid.NewGuid();
+        var userId = role == "Admin" ? (await SeedAsync("pass@example.com", admin: true)).Id : Guid.NewGuid();
         var signedIn = new LoginResponse("access", "refresh", 900, new AuthUserDto(userId, "Ada", "ada@example.com", role));
 
-        AdminConsolePass.Attach(http, signedIn, passes, new StubClientApp(client), _h.Clock);
+        await AdminConsolePass.AttachAsync(http, signedIn, passes, new StubClientApp(client), _h.Clock,
+            new UserAccessCache(new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())), _h.Db, default);
 
         var token = http.Response.Headers[AdminPhoneLockRules.Header].ToString();
         Assert.Equal(handed, token.Length > 0);

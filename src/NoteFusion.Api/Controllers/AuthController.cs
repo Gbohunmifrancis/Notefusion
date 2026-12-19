@@ -25,15 +25,20 @@ public sealed class AuthController : ApiControllerBase
     private readonly IClientApp _client;
     private readonly IDateTimeProvider _clock;
     private readonly ConsolePasskeyRule _passkeys;
+    private readonly UserAccessCache _access;
+    private readonly IApplicationDbContext _db;
 
     public AuthController(
-        ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock, ConsolePasskeyRule passkeys)
+        ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock, ConsolePasskeyRule passkeys,
+        UserAccessCache access, IApplicationDbContext db)
     {
         _sender = sender;
         _passes = passes;
         _client = client;
         _passkeys = passkeys;
         _clock = clock;
+        _access = access;
+        _db = db;
     }
 
     /// <summary>
@@ -84,7 +89,7 @@ public sealed class AuthController : ApiControllerBase
         // The password is the console's key only until the admin has a passkey (ConsolePasskeyRule).
         if (result.IsSuccess && result.Value.User.Role == nameof(UserRole.Admin)
             && await _passkeys.PasswordOpensConsoleAsync(result.Value.User.Id, ct))
-            AdminConsolePass.Attach(HttpContext, result.Value, _passes, _client, _clock);
+            await AdminConsolePass.AttachAsync(HttpContext, result.Value, _passes, _client, _clock, _access, _db, ct);
         return HandleResult(result);
     }
 

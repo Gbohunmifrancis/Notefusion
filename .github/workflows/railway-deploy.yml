@@ -143,6 +143,7 @@ jobs:
           BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD: ${{ vars.BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD || secrets.BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD }}
           BACHS__PRODUCTMAP__CHOIR_YEARLY_USD: ${{ vars.BACHS__PRODUCTMAP__CHOIR_YEARLY_USD || secrets.BACHS__PRODUCTMAP__CHOIR_YEARLY_USD }}
           BACHS_AUTO_RENEW: ${{ vars.BACHS_AUTO_RENEW || secrets.BACHS_AUTO_RENEW }}
+          BACHS_OPAY: ${{ vars.BACHS_OPAY || secrets.BACHS_OPAY }}
           PAYSTACK_AUTO_RENEW: ${{ vars.PAYSTACK_AUTO_RENEW || secrets.PAYSTACK_AUTO_RENEW }}
           PAYSTACK__SECRETKEY: ${{ vars.PAYSTACK__SECRETKEY || secrets.PAYSTACK__SECRETKEY }}
           PAYSTACK__BASEURL: ${{ vars.PAYSTACK__BASEURL || secrets.PAYSTACK__BASEURL }}
@@ -166,6 +167,7 @@ jobs:
           ADMIN_PHONE_LOCK_ENFORCE: ${{ vars.ADMIN_PHONE_LOCK_ENFORCE || secrets.ADMIN_PHONE_LOCK_ENFORCE }}
           ADMIN_CONSOLE_LOCK_ENFORCE: ${{ vars.ADMIN_CONSOLE_LOCK_ENFORCE || secrets.ADMIN_CONSOLE_LOCK_ENFORCE }}
           ADMIN_CONSOLE_REQUIRE_PASSKEY: ${{ vars.ADMIN_CONSOLE_REQUIRE_PASSKEY || secrets.ADMIN_CONSOLE_REQUIRE_PASSKEY }}
+          ADMIN_OWNER_ONLY: ${{ vars.ADMIN_OWNER_ONLY || secrets.ADMIN_OWNER_ONLY }}
           WEBPUSH_ENABLED: ${{ vars.WEBPUSH_ENABLED || secrets.WEBPUSH_ENABLED }}
           WEBPUSH_PUBLIC_KEY: ${{ vars.WEBPUSH_PUBLIC_KEY || secrets.WEBPUSH_PUBLIC_KEY }}
           WEBPUSH_PRIVATE_KEY: ${{ vars.WEBPUSH_PRIVATE_KEY || secrets.WEBPUSH_PRIVATE_KEY }}
@@ -236,6 +238,7 @@ jobs:
           WHATSAPP_CODE_TEMPLATE: ${{ vars.WHATSAPP_CODE_TEMPLATE || secrets.WHATSAPP_CODE_TEMPLATE }}
           SHEETSAGE_URL: ${{ vars.SHEETSAGE_URL || secrets.SHEETSAGE_URL }}
           STATUS_ENABLED: ${{ vars.STATUS_ENABLED || secrets.STATUS_ENABLED }}
+          EDGE_CLOUDFLARE_SECRET: ${{ vars.EDGE_CLOUDFLARE_SECRET || secrets.EDGE_CLOUDFLARE_SECRET }}
         run: python3 ops/env/sync.py ops/env/api.map "$RW_APP" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       # The worker first: the API it serves must never be newer than the worker it talks to for long.

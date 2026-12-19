@@ -27,6 +27,11 @@ public sealed class RequestClientApp : IClientApp
 
     public string? Platform => Label(_http.HttpContext?.Request.Headers.UserAgent.ToString());
 
+    public string? DeviceDetail
+        => _http.HttpContext?.Request is { } r
+            ? NoteFusion.Application.Admin.Security.AdminDevice.Describe(r.Headers.UserAgent.ToString(), r.Headers[NoteFusion.Application.Admin.Security.AdminDevice.Header].ToString())
+            : null;
+
     /// <summary>
     /// The app's own HTTP stack names no browser: CFNetwork (and Darwin) is the iPhone app, anything else not a browser
     /// the Android app (okhttp). A browser is its browser and system families.

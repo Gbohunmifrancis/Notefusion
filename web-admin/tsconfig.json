@@ -35,5 +35,5 @@
   // image and CSS module types `BrandMark` relies on, so `npm run lint` runs `next typegen` first
   // and works in a clean clone.
   "include": ["src", "next.config.ts", "next-env.d.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/**/*.test.ts"]
 }

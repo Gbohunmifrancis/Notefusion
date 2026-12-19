@@ -378,9 +378,12 @@ public sealed class AdminSecurityNotices
     private readonly IWebPushSender _webPush;
     private readonly IPushSender _push;
     private readonly OutreachSettings _links;
+    private readonly AdminAlertPlaces? _places;
 
-    public AdminSecurityNotices(IApplicationDbContext db, IEmailSender email, IWebPushSender webPush, IPushSender push, OutreachSettings links)
+    public AdminSecurityNotices(IApplicationDbContext db, IEmailSender email, IWebPushSender webPush, IPushSender push, OutreachSettings links,
+        AdminAlertPlaces? places = null)
     {
+        _places = places;
         _db = db;
         _email = email;
         _webPush = webPush;
@@ -395,10 +398,28 @@ public sealed class AdminSecurityNotices
 
     private static string Enc(string s) => WebUtility.HtmlEncode(s);
 
+    /// <summary>The device row of an alert email, in the device's own words ("On a device that says it is …").</summary>
+    private static string DeviceRow(string? device)
+        => AdminDevice.Known(device) is { } d
+            ? $"<p>{char.ToUpperInvariant(AdminDevice.SaysItIs[0])}{AdminDevice.SaysItIs[1..]} <strong>{Enc(d)}</strong></p>"
+            : "<p>The device did not say what it is.</p>";
+
     /// <summary>A sign-in from a device or network the admin has not used: theirs to answer, everyone told.</summary>
     public async Task NewDeviceAsync(User owner, AdminSignIn signIn, string token, CancellationToken ct)
     {
-        var facts = $"<p><strong>{Enc(signIn.Device)}</strong>, signed in with {Enc(MethodWords(signIn.Method))}, {Enc(When(signIn.AtUtc))}.</p>";
+        var session = await _db.AdminSessions.FirstOrDefaultAsync(s => s.SignInId == signIn.Id, ct);
+        var rows = new List<string> { DeviceRow(session?.DeviceDetail ?? AdminDevice.Known(session?.Device) ?? signIn.Device) };
+        if (!string.IsNullOrWhiteSpace(session?.IpAddress))
+            rows.Add($"<p>Address: <strong>{Enc(session.IpAddress)}</strong></p>");
+        if (session is not null && _places is not null)
+        {
+            var place = AdminAlertPlaces.Long(await _places.ForSessionAsync(session, ct));
+            if (place is not null)
+                rows.Add($"<p>Place: <strong>{Enc(place)}</strong></p>");
+            await _db.SaveChangesAsync(ct);
+        }
+        rows.Add($"<p>Signed in with {Enc(MethodWords(signIn.Method))}, {Enc(When(signIn.AtUtc))}.</p>");
+        var facts = string.Concat(rows);
         foreach (var admin in await AdminsAsync(ct))
         {
             var mine = admin.Id == owner.Id;
@@ -416,28 +437,43 @@ public sealed class AdminSecurityNotices
     }
 
     /// <summary>An address probing the admin routes, with a link to block it.</summary>
-    public async Task ProbedAsync(int requests, string token, CancellationToken ct)
+    public async Task ProbedAsync(AdminProbe probe, GeoPlace? place, string token, CancellationToken ct)
     {
+        var rows = new List<string> { $"<p>Address: <strong>{Enc(probe.LastAddress ?? probe.Address)}</strong></p>" };
+        if (AdminAlertPlaces.Long(place) is { } where)
+            rows.Add($"<p>Place: <strong>{Enc(where)}</strong></p>");
+        if (AdminDevice.Known(probe.LastDevice) is not null)
+            rows.Add(DeviceRow(probe.LastDevice));
+        if (probe.Paths is { Count: > 0 })
+            rows.Add("<p>Tried:</p><ul>" + string.Concat(probe.Paths.Select(p => $"<li>{Enc(p)}</li>")) + "</ul>");
+        var facts = string.Concat(rows);
         foreach (var admin in await AdminsAsync(ct))
             await _email.SendAdminSecurityAsync(
                 new EmailRecipient(admin.Email, admin.FullName),
                 "Someone is trying the NoteFusion admin routes",
                 "Admin routes are being probed",
-                $"<p>{requests} requests to admin routes were turned away in {(int)AdminProbeLog.Window.TotalMinutes} minutes from one address. Nothing got in: no admin account was used.</p><p>You can keep that address away from the admin routes and every admin account for 30 days.</p>",
+                $"<p>{probe.Requests} requests to admin routes were turned away in {(int)AdminProbeLog.Window.TotalMinutes} minutes from one address. Nothing got in: no admin account was used.</p>{facts}<p>You can keep that address away from the admin routes and every admin account for 30 days.</p>",
                 "Review and block",
                 AdminSecurityLinks.Block(_links.ApiBaseUrl, token),
                 ct);
     }
 
     /// <summary>An admin account locked by wrong passwords.</summary>
-    public async Task LockedOutAsync(string fullName, CancellationToken ct)
+    public async Task LockedOutAsync(string fullName, IReadOnlyList<(AdminFailedAttempt Attempt, GeoPlace? Place)> attempts, CancellationToken ct)
     {
+        var list = attempts.Count == 0
+            ? ""
+            : "<p>The wrong passwords, newest first:</p><ul>" + string.Concat(attempts.Select(a =>
+            {
+                var bits = new List<string?> { a.Attempt.Address, AdminAlertPlaces.Long(a.Place), AdminDevice.Said(a.Attempt.Device), $"at {When(a.Attempt.AtUtc)}", $"on {a.Attempt.Where}" };
+                return $"<li>{string.Join(" · ", bits.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => Enc(b!)))}</li>";
+            })) + "</ul>";
         foreach (var admin in await AdminsAsync(ct))
             await _email.SendAdminSecurityAsync(
                 new EmailRecipient(admin.Email, admin.FullName),
                 $"Wrong passwords on {FirstName(fullName)}'s admin account",
                 "Wrong passwords on an admin account",
-                $"<p>{User.MaxFailedLoginAttempts} wrong passwords in a row: {Enc(FirstName(fullName))}'s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. If that wasn't {Enc(FirstName(fullName))}, someone has the address and is guessing; a passkey keeps them out of the console.</p>",
+                $"<p>{User.MaxFailedLoginAttempts} wrong passwords in a row: {Enc(FirstName(fullName))}'s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. If that wasn't {Enc(FirstName(fullName))}, someone has the address and is guessing; a passkey keeps them out of the console.</p>{list}",
                 null, null, ct);
     }
 

@@ -43,11 +43,15 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     private readonly ILogger<SendAdminSecurityAlertsCommandHandler> _logger;
     private readonly AdminSecurityNotices? _notices;
     private readonly ISecureTokenGenerator? _tokens;
+    private readonly AdminAlertPlaces? _places;
+    private readonly AdminFailedSignIns? _failed;
 
     public SendAdminSecurityAlertsCommandHandler(
         IApplicationDbContext db, IWebPushSender webPush, IPushSender push, AdminProbeLog probes, IDateTimeProvider clock,
-        ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null)
+        ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null,
+        AdminAlertPlaces? places = null, AdminFailedSignIns? failed = null)
     {
+        _failed = failed;
         _db = db;
         _webPush = webPush;
         _push = push;
@@ -56,6 +60,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         _logger = logger;
         _notices = notices;
         _tokens = tokens;
+        _places = places;
     }
 
     public async Task<Result<AdminSecurityRun>> Handle(SendAdminSecurityAlertsCommand request, CancellationToken ct)
@@ -63,13 +68,22 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         var (after, until) = (request.AfterUtc, request.UntilUtc);
         var admins = _db.Users.Where(u => u.Role == UserRole.Admin);
 
-        var signIns = await (
-                from a in _db.UserActivities.AsNoTracking()
+        var signInRows = await (
+                from a in _db.AdminSessions
                 join u in admins on a.UserId equals u.Id
-                where a.Name == UserActivity.SignIn && a.OccurredAtUtc > after && a.OccurredAtUtc <= until
-                orderby a.OccurredAtUtc
-                select new { u.FullName, a.Detail, a.Client })
+                where a.StartedAtUtc > after && a.StartedAtUtc <= until
+                orderby a.StartedAtUtc
+                select new { Session = a, u.FullName })
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
+        var signIns = new List<WebPushNotification>();
+        foreach (var row in signInRows)
+        {
+            var s = row.Session;
+            var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForSessionAsync(s, ct));
+            signIns.Add(AdminSecurityAlertCopy.SignIn(row.FullName, s.Method, s.Client, place, s.DeviceDetail ?? s.Device));
+        }
+        if (signInRows.Count > 0)
+            await _db.SaveChangesAsync(ct);
         var browsers = await (
                 from b in _db.AdminTrustedBrowsers.AsNoTracking()
                 join u in admins on b.UserId equals u.Id
@@ -90,22 +104,26 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         var lockouts = await admins.AsNoTracking()
             .Where(u => u.LockoutEndAt > lockedAfter && u.LockoutEndAt <= lockedUntil)
             .OrderBy(u => u.LockoutEndAt)
-            .Select(u => u.FullName)
+            .Select(u => new LockedAccount(u.Id, u.FullName))
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
         var probes = _probes.Drain(_clock.UtcNow);
         var asked = await AskAboutNewDevicesAsync(ct);
         await EmailAsync(probes, lockouts, ct);
 
         var alerts = new List<WebPushNotification>();
-        alerts.AddRange(signIns.Select(s => AdminSecurityAlertCopy.SignIn(s.FullName, s.Detail, s.Client)));
+        alerts.AddRange(signIns);
         alerts.AddRange(browsers.Select(b => AdminSecurityAlertCopy.BrowserRemembered(b.FullName, b.Label)));
         alerts.AddRange(passkeys.Select(p => AdminSecurityAlertCopy.PasskeyAdded(p.FullName, p.Name)));
-        alerts.AddRange(lockouts.Select(AdminSecurityAlertCopy.LockedOut));
+        foreach (var locked in lockouts)
+            alerts.Add(AdminSecurityAlertCopy.LockedOut(locked.FullName, await LastAttemptAsync(locked.Id, ct)));
         if (probes.Count > 0)
         {
             // The addresses go to the log, not to a lock screen.
             _logger.LogWarning("Admin routes probed: {Probes}.", string.Join(", ", probes.Select(p => $"{p.Requests} refused from {p.Address}")));
-            alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count));
+            var place = probes.Count == 1 && _places is not null
+                ? AdminAlertPlaces.Short(await _places.ForAddressAsync(probes[0].LastAddress ?? probes[0].Address, ct))
+                : null;
+            alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count, place));
         }
         if (alerts.Count == 0)
             return AdminSecurityRun.Nothing with { Asked = asked };
@@ -158,7 +176,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     }
 
     /// <summary>The quick mail beside the pushes: a probing address (with a block to start) and an account locked by wrong passwords.</summary>
-    private async Task EmailAsync(IReadOnlyList<AdminProbe> probes, IReadOnlyList<string> lockouts, CancellationToken ct)
+    private async Task EmailAsync(IReadOnlyList<AdminProbe> probes, IReadOnlyList<LockedAccount> lockouts, CancellationToken ct)
     {
         if (_notices is null || _tokens is null)
             return;
@@ -172,11 +190,31 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             _db.BlockedAddresses.Add(BlockedAddress.Propose(key,
                 $"{probe.Requests} refused admin requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes", AdminSecurityLinks.Hash(token), now));
             await _db.SaveChangesAsync(ct);
-            await _notices.ProbedAsync(probe.Requests, token, ct);
+            await _notices.ProbedAsync(probe, _places is null ? null : await _places.ForAddressAsync(probe.LastAddress ?? probe.Address, ct), token, ct);
         }
-        foreach (var name in lockouts)
-            await _notices.LockedOutAsync(name, ct);
+
+        foreach (var locked in lockouts)
+        {
+            var attempts = new List<(AdminFailedAttempt Attempt, GeoPlace? Place)>();
+            foreach (var attempt in _failed?.Recent(locked.Id) ?? [])
+                attempts.Add((attempt, _places is null ? null : await _places.ForAddressAsync(attempt.Address, ct)));
+            await _notices.LockedOutAsync(locked.FullName, attempts, ct);
+        }
     }
+
+    private sealed record LockedAccount(Guid Id, string FullName);
+
+    /// <summary>The newest wrong password's place and device for a lock screen ("Ikeja, Nigeria, curl/8.4.0"), never its address.</summary>
+    private async Task<string?> LastAttemptAsync(Guid userId, CancellationToken ct)
+    {
+        if (_failed?.Recent(userId) is not { Count: > 0 } recent)
+            return null;
+        var attempt = recent[0];
+        var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForAddressAsync(attempt.Address, ct));
+        var parts = new[] { place, AdminDevice.Quoted(attempt.Device) }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        return parts.Count == 0 ? null : string.Join(", ", parts);
+    }
+
 }
 
 /// <summary>What the security alerts say, on the console and on a phone alike (the payment alert's lengths).</summary>
@@ -188,19 +226,31 @@ public static class AdminSecurityAlertCopy
     private const string Url = "/settings";
     private const string Kind = "security";
 
-    /// <param name="detail">The sign-in's activity detail, <c>method=password</c>.</param>
-    /// <param name="client">"phone", "web" or null (<see cref="UserActivity.Client"/>).</param>
-    public static WebPushNotification SignIn(string? fullName, string? detail, string? client)
+    /// <param name="method">The sign-in's method, with or without the activity detail's <c>method=</c> prefix.</param>
+    /// <param name="client">The session's client: <see cref="ClientKinds.App"/>, <see cref="ClientKinds.Web"/> or null.</param>
+    /// <param name="place">Where it was ("Ikeja, Nigeria"), never an address.</param>
+    /// <param name="device">The device line ("Chrome 131 on Windows 11"), told as the device's own word; "Unknown device" is none.</param>
+    public static WebPushNotification SignIn(string? fullName, string? method, string? client, string? place = null, string? device = null)
     {
-        var how = detail switch
+        var how = (method?.StartsWith("method=", StringComparison.Ordinal) == true ? method["method=".Length..] : method) switch
         {
-            "method=passkey" => "with a passkey",
-            "method=google" => "with Google",
-            "method=email_code" => "with an emailed code",
-            _ => "with the password",
+            "passkey" => "a passkey",
+            "google" => "Google",
+            "email_code" => "an emailed code",
+            _ => "the password",
         };
-        var where = client == "phone" ? "on the phone app" : "on the web";
-        return New("Admin sign-in", $"{First(fullName)} signed in {where} {how}. Not you? Change the password.", "nf-security-signin");
+        place = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
+        device = AdminDevice.Quoted(device);
+        if (place is null && device is null)
+        {
+            var where = client == ClientKinds.App ? "on the phone app" : "on the web";
+            return New("Admin sign-in", $"{First(fullName)} signed in {where} with {how}. Not you? Change the password.", "nf-security-signin");
+        }
+        var body = $"{First(fullName)} signed in with {how}" + (place is null ? "" : $" from {place}") + (device is null ? "" : place is null ? $" {device}" : $", {device}") + ".";
+        const string Ask = " Not you? Change the password.";
+        if (body.Length + Ask.Length <= BodyMax)
+            body += Ask;
+        return New("Admin sign-in", body, "nf-security-signin");
     }
 
     public static WebPushNotification BrowserRemembered(string? fullName, string? label)
@@ -213,14 +263,16 @@ public static class AdminSecurityAlertCopy
             $"“{(string.IsNullOrWhiteSpace(name) ? "Passkey" : name.Trim())}” now opens {First(fullName)}’s console. Not you? Remove it in Settings.",
             "nf-security-passkey");
 
-    public static WebPushNotification LockedOut(string? fullName)
+    /// <param name="last">Where and on what device the newest wrong password came from ("Ikeja, Nigeria, on “curl/8.4.0”"), never an address.</param>
+    public static WebPushNotification LockedOut(string? fullName, string? last = null)
         => New("Wrong passwords on an admin account",
-            $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. Was it you?",
+            $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. "
+            + (string.IsNullOrWhiteSpace(last) ? "Was it you?" : $"Last: {last.Trim()}."),
             "nf-security-lockout");
 
-    public static WebPushNotification Probed(int requests, int addresses)
+    public static WebPushNotification Probed(int requests, int addresses, string? place = null)
         => New("Admin routes are being probed",
-            $"{requests} refused requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes from {(addresses == 1 ? "one address" : $"{addresses} addresses")}. Nothing got in.",
+            $"{requests} refused requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes from {(addresses == 1 ? place ?? "one address" : $"{addresses} addresses")}. Nothing got in.",
             "nf-security-probe");
 
     private static WebPushNotification New(string title, string body, string tag)

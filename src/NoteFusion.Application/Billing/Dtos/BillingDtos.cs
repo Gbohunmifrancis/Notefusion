@@ -19,7 +19,7 @@ namespace NoteFusion.Application.Billing.Dtos;
 /// </param>
 public sealed record PlanDto(
     Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null,
-    int? SongsPerMonth = null, bool AutoRenew = false, int Songs = 1)
+    int? SongsPerMonth = null, bool AutoRenew = false, int Songs = 1, bool PayWithOpay = false)
 {
     /// <summary>The plan with <see cref="SongsPerMonth"/> filled in for Pro's monthly and yearly plans.</summary>
     public PlanDto WithSongs() =>

@@ -180,5 +180,8 @@ public enum AdminAuditAction
     FreezeReferrals = 60,
 
     /// <summary>An admin unfroze an account's invite code.</summary>
-    UnfreezeReferrals = 61
+    UnfreezeReferrals = 61,
+
+    /// <summary>An admin turned "Only my account can open the console" on (the caller becomes the owner) or off.</summary>
+    SetConsoleOwner = 62
 }

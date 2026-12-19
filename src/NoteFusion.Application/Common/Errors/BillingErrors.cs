@@ -220,6 +220,11 @@ public static class BillingErrors
         Error.Validation("BILLING_AUTO_RENEW_NOT_AVAILABLE",
             "Automatic renewal isn't available for this plan. You can still pay for it once.");
 
+    /// <summary>"Pay with OPay" asked for a plan, client or option it is not offered for.</summary>
+    public static readonly Error OpayNotAvailable =
+        Error.Validation("BILLING_OPAY_NOT_AVAILABLE",
+            "Pay with OPay isn't available for this plan. You can pay the usual way.");
+
     /// <summary>A plan of the same kind already renews by itself: a second subscription would charge twice.</summary>
     public static readonly Error AlreadyRenews =
         Error.Conflict("BILLING_ALREADY_RENEWS",

@@ -7,4 +7,7 @@ namespace NoteFusion.Application.Common.Interfaces;
 public interface IUserAccessReset
 {
     void Forget(Guid userId);
+
+    /// <summary>The console owner just changed: read it afresh on the next request.</summary>
+    void ForgetConsoleOwner() { }
 }

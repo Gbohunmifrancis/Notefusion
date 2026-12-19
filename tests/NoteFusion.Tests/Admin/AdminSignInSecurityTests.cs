@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Api.Auth;
 using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Auth.Services;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Outreach;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -37,21 +38,28 @@ public class AdminSignInSecurityTests
             H.Db.Users.AddRange(Admin, Other);
             H.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(
                 Other.Id, "https://fcm.googleapis.com/fcm/send/other", "p256dh", "auth", null, Now.AddDays(-1), WebPushSubscription.ConsoleAudience));
+            Geo.Places[Office] = new GeoPlace("Ikeja", "Lagos", "Nigeria", "MTN NIGERIA");
             H.Db.SaveChanges();
         }
 
-        public AdminSecurityNotices Notices => new(H.Db, H.Email, H.WebPush, H.Push, new OutreachSettings());
+        public FixedGeoPlaceLookup Geo { get; } = new();
+        public AdminAlertPlaces Places => new(Geo, new AdminPlaceCache(), H.Clock);
+        public AdminSecurityNotices Notices => new(H.Db, H.Email, H.WebPush, H.Push, new OutreachSettings(), Places);
 
         public void SignIn(string address, string device = "Web · Chrome on Windows", User? who = null, DateTime? at = null)
         {
             H.Clock.UtcNow = at ?? H.Clock.UtcNow;
-            AdminSignInRecorder.Record(H.Db, who ?? Admin, "passkey", "web", new StubClientApp("web", device), new StubClientIpAddress(address), H.Clock.UtcNow);
+            var user = who ?? Admin;
+            var signIn = AdminSignInRecorder.Record(H.Db, user, "passkey", "web", new StubClientApp("web", device), new StubClientIpAddress(address), H.Clock.UtcNow);
+            if (signIn is not null)
+                H.Db.AdminSessions.Add(AdminSession.Start(Guid.NewGuid(), user.Id, signIn.Id, "passkey", "web", device, address, "k" + address, H.Clock.UtcNow,
+                    "Chrome <b>131</b> on Windows 11"));
             H.Db.SaveChanges();
         }
 
         public Task<AdminSecurityRun> Alert()
             => new SendAdminSecurityAlertsCommandHandler(H.Db, H.WebPush, H.Push, Probes, H.Clock,
-                    NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance, Notices, H.Tokens)
+                    NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance, Notices, H.Tokens, Places)
                 .Handle(new SendAdminSecurityAlertsCommand(H.Clock.UtcNow.AddSeconds(-30), H.Clock.UtcNow), default)
                 .ContinueWith(t => t.Result.Value);
 
@@ -105,7 +113,10 @@ public class AdminSignInSecurityTests
         Assert.StartsWith("https://api.notefusion.studio/api/security/sign-ins/", mine.CtaUrl);
         var theirs = Assert.Single(w.H.Email.CustomEmails, e => e.To.Email == w.Other.Email);
         Assert.Null(theirs.CtaUrl);   // only the account's admin can answer
-        Assert.DoesNotContain(Office, mine.BodyHtml);
+        Assert.Contains(Office, mine.BodyHtml);
+        Assert.Contains("Ikeja, Lagos, Nigeria", mine.BodyHtml);
+        Assert.Contains("MTN NIGERIA", mine.BodyHtml);
+        Assert.Contains("Chrome &lt;b&gt;131&lt;/b&gt; on Windows 11", mine.BodyHtml);
 
         Assert.Equal(AdminSignInStatus.Confirmed, (await w.Answer(w.LinkToken("/sign-ins/"), mine: true)).Value);
         Assert.False((await w.Answer(w.LinkToken("/sign-ins/"), mine: true)).IsSuccess);   // single use
@@ -170,6 +181,50 @@ public class AdminSignInSecurityTests
     }
 
     [Fact]
+    public async Task The_probe_email_encodes_the_paths_and_device()
+    {
+        using var w = new World();
+        for (var i = 0; i < 12; i++)
+            w.Probes.Record(Elsewhere, Now.AddSeconds(-20), "curl/8.4.0", "/api/admin/<script>");
+        await w.Alert();
+
+        var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
+        Assert.Equal(2, mail.Count);
+        Assert.All(mail, e =>
+        {
+            Assert.Contains(Elsewhere, e.BodyHtml);
+            Assert.Contains("On a device that says it is <strong>curl/8.4.0</strong>", e.BodyHtml);
+            Assert.Contains("/api/admin/&lt;script&gt;", e.BodyHtml);
+            Assert.DoesNotContain("<script>", e.BodyHtml);
+        });
+    }
+
+    [Fact]
+    public async Task The_probe_email_shows_the_last_exact_ipv6_address_and_looks_up_its_place()
+    {
+        using var w = new World();
+        const string first = "2001:db8:abcd:12::1", last = "2001:db8:abcd:12::7";
+        w.Geo.Places[last] = new GeoPlace("Abuja", "FCT", "Nigeria", "SPECTRANET");
+        for (var i = 0; i < 6; i++)
+            w.Probes.Record(first, Now.AddSeconds(-20));
+        for (var i = 0; i < 6; i++)
+            w.Probes.Record(last, Now.AddSeconds(-10));
+        await w.Alert();
+
+        var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
+        Assert.Equal(2, mail.Count);
+        Assert.All(mail, e =>
+        {
+            Assert.Contains(last, e.BodyHtml);
+            Assert.DoesNotContain("/64", e.BodyHtml);
+            Assert.Contains("Abuja", e.BodyHtml);
+        });
+        Assert.DoesNotContain(w.Geo.Asked, a => a.Contains("/64"));
+        Assert.Contains(last, w.Geo.Asked);
+        Assert.True(await w.Blocked.IsBlockedAsync(w.H.Db, AdminNetworkKeys.AddressKey(last), Now, default) == false);   // proposed on the subscriber key
+    }
+
+    [Fact]
     public async Task An_address_probing_the_admin_routes_is_emailed_with_a_block_the_admins_can_start()
     {
         using var w = new World();
@@ -179,7 +234,7 @@ public class AdminSignInSecurityTests
 
         var mail = w.H.Email.CustomEmails.Where(e => e.Subject == "Someone is trying the NoteFusion admin routes").ToList();
         Assert.Equal(2, mail.Count);   // every admin
-        Assert.All(mail, e => Assert.DoesNotContain(Elsewhere, e.BodyHtml));
+        Assert.All(mail, e => Assert.Contains(Elsewhere, e.BodyHtml));
         var key = AdminNetworkKeys.AddressKey(Elsewhere);
         Assert.False(await w.Blocked.IsBlockedAsync(w.H.Db, key, Now, default));   // proposed, not yet blocked
 

@@ -52,11 +52,13 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
 
     private readonly PricingSettings? _pricing;
     private readonly PaystackRenewalSettings? _paystackRenewals;
+    private readonly BachsOpaySettings? _bachsOpay;
 
     public GetPlansQueryHandler(
         IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null,
-        PricingSettings? pricing = null, PaystackRenewalSettings? paystackRenewals = null)
+        PricingSettings? pricing = null, PaystackRenewalSettings? paystackRenewals = null, BachsOpaySettings? bachsOpay = null)
     {
+        _bachsOpay = bachsOpay;
         _pricing = pricing;
         _paystackRenewals = paystackRenewals;
         _db = db;
@@ -109,7 +111,9 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
             {
                 // "Renew automatically" on the website: said per plan, the checkout decides again.
                 AutoRenew = (_bachs is not null && BachsRenewals.Offered(p.Code, p.Currency, p.Interval, _bachs)
-                             || PaystackRenewals.Offered(p.Currency, p.Interval, _paystackRenewals))
+                             || PaystackRenewals.Offered(p.Currency, p.Interval, _paystackRenewals)),
+                // "Pay with OPay" on the website's naira plans: said per plan, the checkout decides again.
+                PayWithOpay = BachsOpay.Offered(p.Currency, p.AmountMinor, _bachsOpay)
             })
             .ToList();
     }

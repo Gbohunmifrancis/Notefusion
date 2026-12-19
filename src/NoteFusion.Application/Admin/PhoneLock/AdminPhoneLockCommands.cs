@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -56,12 +57,14 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
     private readonly IQuotaGate? _gate;
     private readonly ConsolePasskeyRule _passkeys;
     private readonly Auth.Services.WhatsAppSecurityCodes? _whatsApp;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public RequestAdminCodeCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock phoneLock,
         IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null,
-        Auth.Services.WhatsAppSecurityCodes? whatsApp = null)
+        Auth.Services.WhatsAppSecurityCodes? whatsApp = null, AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _whatsApp = whatsApp;
         _passkeys = passkeys ?? new ConsolePasskeyRule(db);
         _db = db;
@@ -84,7 +87,7 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
         if (_lock.IsLockedOut(userId, now))
             return AdminPhoneLockErrors.TooManyTries;
 
-        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, _gate);
+        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, _gate, _failures, "phone code");
         if (user.IsFailure)
             return user.Error;
 

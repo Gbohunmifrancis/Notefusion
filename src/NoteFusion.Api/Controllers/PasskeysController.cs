@@ -29,13 +29,18 @@ public sealed class PasskeysController : ApiControllerBase
     private readonly IAdminPhoneLock _passes;
     private readonly IClientApp _client;
     private readonly IDateTimeProvider _clock;
+    private readonly UserAccessCache _access;
+    private readonly IApplicationDbContext _db;
 
-    public PasskeysController(ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock)
+    public PasskeysController(ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock,
+        UserAccessCache access, IApplicationDbContext db)
     {
         _sender = sender;
         _passes = passes;
         _client = client;
         _clock = clock;
+        _access = access;
+        _db = db;
     }
 
     /// <summary>Creation options for adding a passkey to the signed-in admin's account.</summary>
@@ -101,7 +106,7 @@ public sealed class PasskeysController : ApiControllerBase
     {
         var result = await _sender.Send(new PasskeySignInCommand(body.Credential), ct);
         if (result.IsSuccess)
-            AdminConsolePass.Attach(HttpContext, result.Value, _passes, _client, _clock);
+            await AdminConsolePass.AttachAsync(HttpContext, result.Value, _passes, _client, _clock, _access, _db, ct);
         return HandleResult(result);
     }
 }

@@ -1,3 +1,4 @@
+using NoteFusion.Application.Admin.Security;
 using FluentValidation;
 using MediatR;
 using NoteFusion.Application.Admin.PhoneLock;
@@ -34,11 +35,14 @@ public sealed class ConfirmAdminPasswordCommandHandler : IRequestHandler<Confirm
     private readonly IAdminPhoneLock? _lock;
     private readonly IQuotaGate? _gate;
     private readonly ConsolePasskeyRule _passkeys;
+    private readonly AdminFailedSignInRecorder? _failures;
 
     public ConfirmAdminPasswordCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IDateTimeProvider clock,
-        IAdminPhoneLock? phoneLock = null, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null)
+        IAdminPhoneLock? phoneLock = null, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null,
+        AdminFailedSignInRecorder? failures = null)
     {
+        _failures = failures;
         _db = db;
         _caller = caller;
         _hasher = hasher;
@@ -59,7 +63,7 @@ public sealed class ConfirmAdminPasswordCommandHandler : IRequestHandler<Confirm
         var now = _clock.UtcNow;
         if (_lock?.IsLockedOut(userId, now) == true)
             return AdminPhoneLockErrors.TooManyTries;
-        var checkedUser = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, _gate);
+        var checkedUser = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, _gate, _failures, "confirming an action");
         if (checkedUser.IsFailure)
             return checkedUser.Error;
 

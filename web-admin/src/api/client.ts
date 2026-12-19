@@ -7,6 +7,7 @@
  */
 
 import type { ApiErrorBody, TokenPairResponse } from "@/api/types";
+import { clientDeviceHeader, startClientDevice } from "@/lib/clientDevice";
 import {
   ADMIN_SESSION_HEADER,
   getAdminPass,
@@ -60,6 +61,8 @@ export const setSessionExpiredHandler = (handler: SessionExpiredHandler) => {
   onSessionExpired = handler;
 };
 
+startClientDevice();
+
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   body?: unknown;
@@ -90,6 +93,11 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     if (token) headers.Authorization = `Bearer ${token}`;
     const pass = options.adminPass ?? getAdminPass();
     if (pass && needsPassHeader(path)) headers[ADMIN_SESSION_HEADER] = pass;
+  }
+
+  if (path.startsWith("/api/auth/") || path.startsWith("/api/admin/")) {
+    const device = clientDeviceHeader();
+    if (device) headers["X-Client-Device"] = device;
   }
 
   return fetch(`${BASE_URL}${path}`, {

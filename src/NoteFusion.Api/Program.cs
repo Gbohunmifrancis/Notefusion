@@ -95,6 +95,10 @@ builder.Services.AddScoped<IClientTimeZone, RequestClientTimeZone>();
 builder.Services.AddSingleton<ICorrelationId, RequestCorrelationId>();
 
 // Per-address limits on the anonymous auth routes.
+// The edge secret Cloudflare's header rule stamps on requests (Edge__CloudflareSecret): the only thing that lets the
+// client address read one hop past a Cloudflare address (ClientIpAddress.TrustedEntry). Unset, nothing changes.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Edge").Get<NoteFusion.Infrastructure.Geo.EdgeSettings>()
+    ?? new NoteFusion.Infrastructure.Geo.EdgeSettings());
 builder.Services.AddNoteFusionRateLimiting(builder.Configuration);
 
 // Heroku terminates TLS at its router and forwards the original scheme in a header; without this the
@@ -139,6 +143,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
 builder.Services.AddAuthorization(options => options.AddNoteFusionPolicies());
 builder.Services.AddMemoryCache();
+// AdminPhoneLock__OwnerOnly: while an owner is set (Settings), the admin routes answer only that account.
+builder.Services.AddSingleton(builder.Configuration.GetSection("AdminPhoneLock").Get<NoteFusion.Application.Admin.Security.ConsoleOwnerSettings>()
+    ?? new NoteFusion.Application.Admin.Security.ConsoleOwnerSettings());
 builder.Services.AddSingleton<UserAccessCache>();
 builder.Services.AddSingleton<IUserAccessReset>(sp => sp.GetRequiredService<UserAccessCache>());
 builder.Services.AddSingleton<NoteFusion.Api.Blog.BlogReadsCache>();

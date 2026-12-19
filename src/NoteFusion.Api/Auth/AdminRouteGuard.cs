@@ -71,6 +71,9 @@ public sealed class AdminProbeMiddleware
 
     public AdminProbeMiddleware(RequestDelegate next) => _next = next;
 
+    private static string? Device(HttpContext context)
+        => AdminDevice.Describe(context.Request.Headers.UserAgent.ToString(), context.Request.Headers[AdminDevice.Header].ToString());
+
     public async Task InvokeAsync(HttpContext context, AdminProbeLog probes, IClientIpAddress address, IDateTimeProvider clock)
     {
         var adminRoute = context.Request.Path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase);
@@ -78,7 +81,7 @@ public sealed class AdminProbeMiddleware
         if (adminRoute && await AdminAddressBlock.IsBlockedAsync(context))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
-            probes.Record(address.Current, clock.UtcNow);
+            probes.Record(address.Current, clock.UtcNow, Device(context), context.Request.Path.Value);
             return;
         }
         await _next(context);
@@ -93,7 +96,7 @@ public sealed class AdminProbeMiddleware
             context.Response.Headers.Remove("Allow");
         }
         if (context.Response.StatusCode == StatusCodes.Status404NotFound)
-            probes.Record(address.Current, clock.UtcNow);
+            probes.Record(address.Current, clock.UtcNow, Device(context), context.Request.Path.Value);
     }
 }
 

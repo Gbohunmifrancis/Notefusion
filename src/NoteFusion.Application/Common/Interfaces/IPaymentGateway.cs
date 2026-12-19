@@ -72,7 +72,8 @@ public sealed record GatewayInitiationRequest(
     bool Recurring,
     string IdempotencyKey,
     string PlanCode,
-    string? CustomerName);
+    string? CustomerName,
+    IReadOnlyList<string>? PaymentMethodTypes = null);
 
 /// <summary>A provider's response to initiation: where to send the user, and the provider's own ref.</summary>
 public sealed record GatewayInitiation(string CheckoutUrl, string? ProviderReference, string? Raw);

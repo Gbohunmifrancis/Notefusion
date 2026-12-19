@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   // An account's invite code frozen (its invites stop counting) or let go again.
   { value: "FreezeReferrals", label: "Freeze invite code", tone: "danger" },
   { value: "UnfreezeReferrals", label: "Unfreeze invite code", tone: "blue" },
+  // Settings: "Only my account can open the console" turned on or off.
+  { value: "SetConsoleOwner", label: "Console owner", tone: "warning" },
   // Money › Choir leads: a lead's status or notes changed (nothing is sent from there).
   { value: "UpdateChoirLead", label: "Choir lead", tone: "neutral" },
   // Payments: a checkout still waiting closed as unpaid, on the provider's word.
