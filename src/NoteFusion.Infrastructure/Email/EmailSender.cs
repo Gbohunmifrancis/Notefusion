@@ -107,6 +107,9 @@ public sealed class EmailSender : IEmailSender
     public Task SendPasswordChangedAsync(EmailRecipient to, CancellationToken ct = default)
         => TrySendAsync(EmailKind.PasswordChanged, _template.PasswordChanged(to), ct);
 
+    public Task SendPasswordChangeCodeAsync(EmailRecipient to, string code, CancellationToken ct = default)
+        => TrySendAsync(EmailKind.PasswordChangeCode, _template.PasswordChangeCode(to, code), ct);
+
     public Task SendSubscriptionReceiptAsync(
         EmailRecipient to, SubscriptionReceipt receipt, CancellationToken ct = default)
         => TrySendAsync(EmailKind.Receipt, _template.SubscriptionReceipt(to, receipt), ct);

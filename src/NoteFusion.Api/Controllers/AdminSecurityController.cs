@@ -1,9 +1,12 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Admin.Security;
+using NoteFusion.Application.Auth.Commands;
 
 namespace NoteFusion.Api.Controllers;
 
@@ -37,6 +40,16 @@ public sealed class AdminSecurityController : ApiControllerBase
         => HandleNoContent(await _sender.Send(new BlockAdminSessionAddressCommand(id, body?.Reason), ct));
 
     /// <summary>Whether only the caller's account may use the admin routes ("Only my account can open the console").</summary>
+    /// <summary>
+    /// The signed-in admin's own password, changed behind a fresh unlock (the passkey, for an admin who has one), which
+    /// stands in for the emailed code. Returns a fresh token pair for this console.
+    /// </summary>
+    [HttpPost("password")]
+    [FreshPhoneUnlock]
+    [EnableRateLimiting(AuthRateLimiting.Credentials)]
+    public async Task<IActionResult> ChangePassword(ChangeAdminPasswordCommand body, CancellationToken ct)
+        => HandleResult(await _sender.Send(body, ct));
+
     [HttpGet("console-owner")]
     public async Task<IActionResult> ConsoleOwner(CancellationToken ct)
         => HandleResult(await _sender.Send(new GetConsoleOwnerQuery(), ct));

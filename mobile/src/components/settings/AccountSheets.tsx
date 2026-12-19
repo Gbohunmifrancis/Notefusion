@@ -88,36 +88,43 @@ export function NameSheet({ visible, onClose }: { visible: boolean; onClose: () 
   );
 }
 
-/** "Change your password": the current one (the server re-checks it) and the new one. */
+/**
+ * "Change your password": the current one and the new one, then the six digits the server emails to the account's
+ * own inbox (whoever has the password alone cannot change it). The first press sends the code, the second changes it.
+ */
 export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useThemedStyles(makeStyles);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [code, setCode] = useState("");
+  /** The code went out: the sheet asks for it and Update changes the password. */
+  const [codeSent, setCodeSent] = useState(false);
   /** The new password was left or submitted: only then is "too short" said, not from the first keystroke. */
   const [nextDone, setNextDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setCurrent("");
       setNext("");
+      setCode("");
+      setCodeSent(false);
       setNextDone(false);
       setError(null);
+      setCodeError(null);
     }
   }, [visible]);
 
-  async function save() {
-    setNextDone(true);
-    if (!current || next.length < 8) return;
+  async function sendCode() {
     setBusy(true);
     setError(null);
+    setCodeError(null);
     try {
-      // The server revoked every other session, ours included; the pair it returns is the live one.
-      const pair = await authApi.changePassword(current, next);
-      await tokenStore.save(pair.accessToken, pair.refreshToken);
-      onClose();
-      showToast("Password updated");
+      await authApi.sendPasswordChangeCode();
+      setCode("");
+      setCodeSent(true);
     } catch (e) {
       setError(toApiError(e).message);
     } finally {
@@ -125,10 +132,52 @@ export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose:
     }
   }
 
+  async function save(digits = code) {
+    setNextDone(true);
+    if (!current || next.length < 8) return;
+    if (!codeSent) {
+      await sendCode();
+      return;
+    }
+    if (digits.length !== 6) {
+      setCodeError("Enter the 6 digits we emailed you.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setCodeError(null);
+    try {
+      // The server revoked every other session, ours included; the pair it returns is the live one.
+      const pair = await authApi.changePassword(current, next, digits);
+      await tokenStore.save(pair.accessToken, pair.refreshToken);
+      onClose();
+      showToast("Password updated");
+    } catch (e) {
+      const failure = toApiError(e);
+      if (failure.code === "AUTH_INVALID_PASSWORD_CHANGE_CODE" || failure.code === "AUTH_PASSWORD_CHANGE_CODE_REQUIRED")
+        setCodeError(failure.message);
+      else setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function typeCode(text: string) {
+    const digits = text.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    setCodeError(null);
+    // Six digits send themselves, as the sign-up code does.
+    if (digits.length === 6 && !busy) void save(digits);
+  }
+
   return (
     <Sheet visible={visible} onClose={onClose} avoidKeyboard>
       <SheetTitle>Change your password</SheetTitle>
-      <SheetMessage>You stay signed in here; other phones will ask for the new one.</SheetMessage>
+      <SheetMessage>
+        {codeSent
+          ? "We sent 6 digits to your email. They work for 15 minutes."
+          : "We'll email you a code to make sure it's you. You stay signed in here; other phones will ask for the new one."}
+      </SheetMessage>
       <TextField
         label="Current password"
         value={current}
@@ -150,9 +199,30 @@ export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose:
         placeholder="At least 8 characters"
         error={error ?? (nextDone && next.length > 0 && next.length < 8 ? "At least 8 characters" : undefined)}
       />
+      {codeSent ? (
+        <>
+          <TextField
+            label="Code from your email"
+            value={code}
+            onChangeText={typeCode}
+            keyboardType="number-pad"
+            autoFocus
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            maxLength={6}
+            error={codeError ?? undefined}
+          />
+          <Button label="Send a new code" variant="text" size="sm" disabled={busy} onPress={() => void sendCode()} />
+        </>
+      ) : null}
       <SheetActions style={styles.actions}>
         <Button label="Cancel" variant="text" onPress={onClose} />
-        <Button label="Update" loading={busy} disabled={!current || next.length < 8} onPress={() => void save()} />
+        <Button
+          label={codeSent ? "Update" : "Email me a code"}
+          loading={busy}
+          disabled={!current || next.length < 8}
+          onPress={() => void save()}
+        />
       </SheetActions>
     </Sheet>
   );

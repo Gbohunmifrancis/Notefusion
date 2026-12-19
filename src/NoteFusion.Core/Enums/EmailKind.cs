@@ -112,4 +112,7 @@ public enum EmailKind
     /// (<c>X-Priority: 1</c>); essential, at most <c>EmailBudget.AdminStatusPerDay</c> a day.
     /// </summary>
     AdminStatus = 24,
+
+    /// <summary>The six-digit code a signed-in account is emailed before its password can be changed: account mail.</summary>
+    PasswordChangeCode = 25,
 }

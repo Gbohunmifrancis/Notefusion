@@ -131,7 +131,15 @@ public sealed class AuthController : ApiControllerBase
     public async Task<IActionResult> Logout(LogoutCommand command, CancellationToken ct)
         => HandleNoContent(await _sender.Send(command, ct));
 
-    /// <summary>Changes the current user's password and returns a fresh token pair.</summary>
+    /// <summary>Emails the signed-in account the six-digit code a password change asks for.</summary>
+    [Authorize]
+    [EnableRateLimiting(AuthRateLimiting.EmailDispatch)]
+    [HttpPost("change-password/code")]
+    [NoActivity]
+    public async Task<IActionResult> SendPasswordChangeCode(CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SendPasswordChangeCodeCommand(), ct));
+
+    /// <summary>Changes the current user's password (the current one and the emailed code) and returns a fresh token pair.</summary>
     [Authorize]
     [EnableRateLimiting(AuthRateLimiting.Credentials)]
     [HttpPost("change-password")]

@@ -183,5 +183,8 @@ public enum AdminAuditAction
     UnfreezeReferrals = 61,
 
     /// <summary>An admin turned "Only my account can open the console" on (the caller becomes the owner) or off.</summary>
-    SetConsoleOwner = 62
+    SetConsoleOwner = 62,
+
+    /// <summary>An admin changed their own password from the console's Settings, behind a fresh unlock.</summary>
+    ChangeOwnPassword = 63
 }

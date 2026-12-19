@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  TokenPairResponse,
   AdminAutoSuspension,
   AdminSameDeviceAccount,
   AdminReferrals,
@@ -937,6 +938,13 @@ export const signOutAdminEverywhere = (userId: string, reason?: string) =>
 /** Locks an admin account down: every session ended, devices retired, the password reset by email. A fresh unlock. */
 export const lockDownAdmin = (userId: string, sessionId?: string) =>
   request<void>(`/api/admin/security/admins/${userId}/lockdown`, { method: "POST", body: { sessionId: sessionId ?? null } });
+
+/**
+ * The caller's own password, changed behind a fresh unlock (the passkey, for an admin who has one). Every other session
+ * ends; the pair that comes back is this console's.
+ */
+export const changeOwnPassword = (currentPassword: string, newPassword: string) =>
+  request<TokenPairResponse>("/api/admin/security/password", { method: "POST", body: { currentPassword, newPassword } });
 
 /** Whether only the caller's account may use the admin routes. */
 export const getConsoleOwner = (signal?: AbortSignal) =>

@@ -44,6 +44,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // one is issued at sign-up and destroyed the moment it is used.
         builder.Property(u => u.EmailVerificationCodeHash).HasMaxLength(64);
         builder.Property(u => u.PasswordResetCodeHash).HasMaxLength(64);
+        builder.Property(u => u.PasswordChangeCodeHash).HasMaxLength(64);
 
         builder.HasIndex(u => u.Email).IsUnique();
 

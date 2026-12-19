@@ -107,6 +107,27 @@ public sealed partial class BrandedEmailTemplate
             textBody: Text(lead, "", fine, "", notYou));
     }
 
+    public EmailMessage PasswordChangeCode(EmailRecipient to, string code)
+    {
+        var greeting = Greeting(to);
+        const string lead = "Enter this code in NoteFusion to change your password.";
+        const string expires = "It expires in 15 minutes and works once.";
+        var notYou = $"Didn't ask for it? Someone has your NoteFusion password. Change it now and write to {_settings.SupportEmail}.";
+
+        return Compose(
+            to,
+            // The code in the subject, as the sign-up code is: SentMailPrivacy masks it and keeps the body back.
+            subject: code + SentMailPrivacy.VerificationCodeSuffix,
+            preheader: "Enter this code to change your password. It expires in 15 minutes.",
+            heading: "Change your password",
+            bodyHtml: Paragraphs(Encode(greeting), Encode(lead))
+                + CodeBlock(code, "Verification code")
+                + Paragraphs("It expires in <strong>15 minutes</strong> and works once.")
+                + Callout($"Didn't ask for it? Someone has your NoteFusion password. Change it now and write to {MailLink(_settings.SupportEmail)}.", Danger),
+            cta: null,
+            textBody: Text(greeting, "", lead, "", $"    {code}", "", expires, "", notYou));
+    }
+
     public EmailMessage AccountAlreadyExists(EmailRecipient to)
     {
         var greeting = Greeting(to);

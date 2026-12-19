@@ -117,6 +117,7 @@ public static class EmailBudget
     public static bool IsAccountMail(EmailKind kind) => kind is
         EmailKind.PasswordReset
         or EmailKind.PasswordChanged
+        or EmailKind.PasswordChangeCode
         or EmailKind.PaymentFailed
         or EmailKind.AccountDeletion
         or EmailKind.SecurityNotice;

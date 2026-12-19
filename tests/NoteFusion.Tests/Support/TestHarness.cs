@@ -332,6 +332,16 @@ public sealed class RecordingEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
+    /// <summary>The password-change codes emailed, in order.</summary>
+    public List<string> PasswordChangeCodes { get; } = [];
+
+    public Task SendPasswordChangeCodeAsync(EmailRecipient to, string code, CancellationToken ct = default)
+    {
+        Sent.Add(("password-change-code", to));
+        PasswordChangeCodes.Add(code);
+        return Task.CompletedTask;
+    }
+
     /// <summary>The Admin codes emailed, in order: the phone lock's tests type them back.</summary>
     public List<string> AdminCodes { get; } = [];
 

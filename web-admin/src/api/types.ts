@@ -443,6 +443,7 @@ export type AuditAction =
   | "FreezeReferrals"
   | "UnfreezeReferrals"
   | "SetConsoleOwner"
+  | "ChangeOwnPassword"
   | "UpdateChoirLead"
   | "MarkPaymentIncomplete"
   | "ReadWhatsAppMessages"
