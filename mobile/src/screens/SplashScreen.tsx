@@ -214,6 +214,7 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
     started.current = true;
     let cancelled = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
+    let run: Animated.CompositeAnimation | null = null;
     const t: SplashTimeline = play === "intro" ? INTRO : BRIEF;
 
     // The season's first splash: its chime ("Joy to the world", or the Mountain King's tiptoe) as the costume lands
@@ -251,7 +252,8 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
       for (const value of [bloom, markFade, markPop, capIn, ...letters]) value.setValue(1);
       if (play === "intro") for (const value of phrases) value.setValue(1);
       reveal.setValue(0);
-      timing(reveal, 0, REDUCED_FADE_MS).start();
+      run = timing(reveal, 0, REDUCED_FADE_MS);
+      run.start();
     };
 
     AccessibilityInfo.isReduceMotionEnabled()
@@ -265,7 +267,7 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
         if (!t.settle) gather.setValue(1);
         const rising = t.settle ? barIn : MARK_BARS.map((i) => barIn[i]!);
 
-        Animated.parallel([
+        run = Animated.parallel([
           // The bloom opens where the mark will be.
           timing(bloom, t.bloom.at, t.bloom.ms),
 
@@ -296,7 +298,8 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
 
           // Once a season, the costume drops on as the mark lands.
           ...(dropping ? [dropCap()] : []),
-        ]).start();
+        ]);
+        run.start();
         // The season's few flakes or bats start with the costume.
         if (dropping) timers.push(setTimeout(() => setSky(true), t.costume));
       });
@@ -304,6 +307,8 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
     return () => {
       cancelled = true;
       timers.forEach(clearTimeout);
+      // A native-driven animation left running past unmount crashes Android (connectAnimatedNodes on a dropped node).
+      run?.stop();
     };
   }, [play]);
 
