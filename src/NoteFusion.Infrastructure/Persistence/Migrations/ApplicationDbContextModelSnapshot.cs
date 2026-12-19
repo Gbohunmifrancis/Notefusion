@@ -4347,6 +4347,16 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LockoutEndAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("PasswordChangeCodeAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PasswordChangeCodeExpiry")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordChangeCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

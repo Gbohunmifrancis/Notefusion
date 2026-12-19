@@ -809,6 +809,7 @@ public class OutreachTests
         public Task SendCheckoutAbandonedAsync(EmailRecipient to, string planName, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendSubscriptionExpiringAsync(EmailRecipient to, SubscriptionExpiry expiry, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendPasswordResetAsync(EmailRecipient to, string resetUrl, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task SendPasswordChangeCodeAsync(EmailRecipient to, string code, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendEmailVerificationAsync(EmailRecipient to, string code, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendAdminCodeAsync(EmailRecipient to, string code, bool setup, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendAdminPhoneAddedAsync(EmailRecipient to, string phoneLabel, DateTime atUtc, CancellationToken ct = default) => throw new NotSupportedException();

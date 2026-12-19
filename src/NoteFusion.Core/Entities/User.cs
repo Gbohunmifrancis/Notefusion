@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.Seedwork;
 using NoteFusion.Core.ValueObjects;
@@ -52,6 +53,12 @@ public class User : BaseEntity
 
     /// <summary>Wrong guesses against one reset code before it is burned.</summary>
     public const int MaxPasswordResetCodeAttempts = 5;
+
+    /// <summary>How long the six-digit code emailed to change a signed-in account's password works.</summary>
+    public static readonly TimeSpan PasswordChangeCodeLifetime = TimeSpan.FromMinutes(15);
+
+    /// <summary>Wrong guesses against one password-change code before it is burned.</summary>
+    public const int MaxPasswordChangeCodeAttempts = 5;
 
     /// <summary>
     /// The wait between "you already have an account" notices to one address. Registration answers a
@@ -143,6 +150,18 @@ public class User : BaseEntity
 
     /// <summary>Wrong guesses against the current reset code; the code is burned at <see cref="MaxPasswordResetCodeAttempts"/>.</summary>
     public int PasswordResetCodeAttempts { get; private set; }
+
+    /// <summary>
+    /// SHA-256 of the six-digit code emailed to the account's own inbox before its password may be changed (the
+    /// current password alone is not enough: whoever has it could otherwise lock the owner out). Null when none waits.
+    /// </summary>
+    public string? PasswordChangeCodeHash { get; private set; }
+
+    /// <summary>UTC expiry of the current password-change code. Null when none is outstanding.</summary>
+    public DateTime? PasswordChangeCodeExpiry { get; private set; }
+
+    /// <summary>Wrong guesses against the current password-change code; burned at <see cref="MaxPasswordChangeCodeAttempts"/>.</summary>
+    public int PasswordChangeCodeAttempts { get; private set; }
 
     /// <summary>
     /// Whether the address on this account has been proved to belong to whoever signed up. False until
@@ -757,6 +776,47 @@ public class User : BaseEntity
         PasswordResetTokenHash = null;
         PasswordResetTokenExpiry = null;
         ClearPasswordResetCode();
+        ClearPasswordChangeCode();
+    }
+
+    /// <summary>Stores the hash of a fresh password-change code, valid for <see cref="PasswordChangeCodeLifetime"/>.</summary>
+    public void SetPasswordChangeCode(string codeHash, DateTime utcNow)
+    {
+        PasswordChangeCodeHash = Guard.NotNullOrWhiteSpace(codeHash);
+        PasswordChangeCodeExpiry = utcNow.Add(PasswordChangeCodeLifetime);
+        PasswordChangeCodeAttempts = 0;
+    }
+
+    /// <summary>No password-change code outstanding.</summary>
+    public void ClearPasswordChangeCode()
+    {
+        PasswordChangeCodeHash = null;
+        PasswordChangeCodeExpiry = null;
+        PasswordChangeCodeAttempts = 0;
+    }
+
+    /// <summary>
+    /// Spends the password-change code when <paramref name="codeHash"/> matches it. False for a code that is wrong,
+    /// expired, burned or absent, one answer for all four; a wrong one counts, and the
+    /// <see cref="MaxPasswordChangeCodeAttempts"/>th burns it.
+    /// </summary>
+    public bool SpendPasswordChangeCode(string codeHash, DateTime utcNow)
+    {
+        if (PasswordChangeCodeHash is null
+            || PasswordChangeCodeExpiry is null
+            || PasswordChangeCodeExpiry.Value < utcNow
+            || PasswordChangeCodeAttempts >= MaxPasswordChangeCodeAttempts)
+            return false;
+
+        if (!CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.ASCII.GetBytes(PasswordChangeCodeHash), System.Text.Encoding.ASCII.GetBytes(codeHash)))
+        {
+            PasswordChangeCodeAttempts++;
+            return false;
+        }
+
+        ClearPasswordChangeCode();
+        return true;
     }
 
     /// <summary>

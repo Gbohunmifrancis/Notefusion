@@ -39,13 +39,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `inConsole`, and the code is read in the console's Settings › Admin on a phone (`POST /api/admin/phones/codes`, a fresh
   unlock, so the passkey; `PhoneCodePanel`), then typed on the phone. A password reset or
   change, or a suspension, forgets an admin's remembered browsers and retires their phone keys, and a demotion their passkeys
-  too (`AdminCredentials`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
+  too (`AdminCredentials`). A password change wants the current password and a 6-digit code emailed to the account's own inbox
+  (`POST /api/auth/change-password/code`, 15 minutes, 5 tries, `User.PasswordChangeCode*`; web Account › Password, phone
+  Settings › Password); an admin with a passkey changes it in the console's Settings behind a fresh unlock instead
+  (`POST /api/admin/security/password`, audit `ChangeOwnPassword`; elsewhere `AUTH_PASSWORD_CHANGE_IN_CONSOLE`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
   `AdminRouteGuard`): no token, a forged one or an account the database does not call an admin gets the bare 404 of a made-up
   route, the wrong verb on a real one included; only an admin's own expired token keeps its 401 (so it is refreshed), and a locked
   admin their 403. Each such 404 under `/api/admin` is counted per address (an IPv6 /64 as one; `AdminProbeMiddleware`,
   `AdminProbeLog`, in memory), and `AdminSecurityAlertWorker`
   (30 s, `SendAdminSecurityAlertsCommand`, `AdminSecurityAlerts__Enabled`) tells every admin's console and phone of an admin
-  sign-in, a newly remembered browser, an added passkey, an admin account locked by 5 wrong passwords, and 10 refused requests in 10 minutes from one address (once an
+  sign-in from a device or network not seen before (`AdminSignInRules.IsFamiliarAsync`), a newly remembered browser, an added passkey, an admin account locked by 5 wrong passwords, and 10 refused requests in 10 minutes from one address (once an
   hour each; the address goes to the log). Beside those pushes, mail (`EmailKind.AdminSecurity`, essential, at most
   `EmailBudget.AdminSecurityPerDay` 40 a day; `Admin/Security/AdminSignIns.cs`): every sign-in to an admin account is kept
   (`AdminSignIn`, by `TokenIssuer.IssueForSignIn`: the device as `IClientApp.Platform` names it and SHA-256 hashes of the

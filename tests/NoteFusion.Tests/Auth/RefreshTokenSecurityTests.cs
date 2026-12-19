@@ -62,9 +62,11 @@ public class RefreshTokenSecurityTests
         var otherDevice = await IssueAsync(h, user);
         h.Db.ChangeTracker.Clear();
 
+        await new SendPasswordChangeCodeCommandHandler(h.Db, new StubCurrentUser(user.Id), h.Tokens, h.Email, h.Clock)
+            .Handle(new SendPasswordChangeCodeCommand(), default);
         var changed = await new ChangePasswordCommandHandler(
                 h.Db, h.Hasher, h.TokenIssuer, h.Clock, new StubCurrentUser(user.Id), h.Email, h.QuotaGate)
-            .Handle(new ChangePasswordCommand("s3cretpw!", "brand-new-pw1"), default);
+            .Handle(new ChangePasswordCommand("s3cretpw!", "brand-new-pw1", h.Email.PasswordChangeCodes.Single()), default);
         Assert.True(changed.IsSuccess);
         h.Db.ChangeTracker.Clear();
 

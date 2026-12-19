@@ -73,6 +73,19 @@ public static class AuthErrors
             "The password-reset link is invalid or has expired. Request a new one.");
 
     /// <summary>A reset code (sent to WhatsApp) that is wrong, expired, used or guessed at too often; also an unknown address.</summary>
+    public static readonly Error PasswordChangeCodeRequired =
+        Error.Validation("AUTH_PASSWORD_CHANGE_CODE_REQUIRED",
+            "Enter the six-digit code we emailed you to change your password.");
+
+    public static readonly Error InvalidPasswordChangeCode =
+        Error.Validation("AUTH_INVALID_PASSWORD_CHANGE_CODE",
+            "That code is wrong or has expired. Check the six digits, or ask for a new one.");
+
+    /// <summary>An admin with a passkey changes the password in the console, with the passkey, never with an emailed code.</summary>
+    public static readonly Error PasswordChangeInConsole =
+        Error.Forbidden("AUTH_PASSWORD_CHANGE_IN_CONSOLE",
+            "Change this account's password in the admin console's Settings, with your passkey.");
+
     public static readonly Error InvalidResetCode =
         Error.Validation("AUTH_INVALID_RESET_CODE",
             "That code is wrong or has expired. Check the six digits, or ask for a new one.");

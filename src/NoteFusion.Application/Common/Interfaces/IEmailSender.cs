@@ -93,6 +93,12 @@ public interface IEmailSender
     Task SendPasswordChangedAsync(EmailRecipient to, CancellationToken ct = default);
 
     /// <summary>
+    /// The six-digit code that lets a signed-in account change its password (15 minutes). The caller passes the
+    /// plaintext and has stored only its hash.
+    /// </summary>
+    Task SendPasswordChangeCodeAsync(EmailRecipient to, string code, CancellationToken ct = default);
+
+    /// <summary>
     /// Tells the owner of an address that somebody tried to register it again, in place of the "already
     /// exists" answer registration no longer gives (that answer told anyone who asked who has an account).
     /// </summary>

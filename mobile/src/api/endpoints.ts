@@ -149,9 +149,12 @@ export const authApi = {
     api.post("/api/auth/logout", { refreshToken }).then(() => undefined),
 
   /** Returns a fresh pair: the server revokes every other session, this one's refresh token included. */
-  changePassword: (currentPassword: string, newPassword: string) =>
+  /** Emails the signed-in account the six digits a password change asks for (15 minutes). */
+  sendPasswordChangeCode: () => api.post("/api/auth/change-password/code").then(() => undefined),
+
+  changePassword: (currentPassword: string, newPassword: string, code: string) =>
     api
-      .post<TokenPairResponse>("/api/auth/change-password", { currentPassword, newPassword })
+      .post<TokenPairResponse>("/api/auth/change-password", { currentPassword, newPassword, code })
       .then((r) => r.data),
 
   forgotPassword: (email: string) =>

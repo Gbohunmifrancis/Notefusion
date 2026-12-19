@@ -2506,10 +2506,39 @@
     hint.querySelector("use").setAttribute("href", "/assets/icons.svg#i-" + (met ? "check" : "minus"));
   }
   $("pw-new").addEventListener("input", renderNewPasswordHint);
+  // A change wants the current password and a code emailed to the account's own inbox (POST …/change-password/code):
+  // whoever has the password alone cannot change it. The first press sends the code, the second changes the password.
+  var pwCodeSent = false;
+  function showPasswordStep(sent) {
+    pwCodeSent = sent;
+    $("pw-code-field").classList.toggle("hidden", !sent);
+    $("password-save").textContent = sent ? "Update" : "Email me a code";
+  }
+  function sendPasswordCode() {
+    return request("/api/auth/change-password/code", { method: "POST" }).then(function () {
+      showPasswordStep(true);
+      $("pw-code").value = "";
+      $("pw-code").focus();
+    });
+  }
   $("acct-password-row").addEventListener("click", function () {
-    ["pw-current", "pw-new"].forEach(function (id) { clearFieldError(id); $(id).value = ""; $(id).type = "password"; });
+    ["pw-current", "pw-new", "pw-code"].forEach(function (id) { clearFieldError(id); $(id).value = ""; });
+    ["pw-current", "pw-new"].forEach(function (id) { $(id).type = "password"; });
+    showPasswordStep(false);
     renderNewPasswordHint();
     openDialog("password-dialog", "pw-current");
+  });
+  $("pw-code").addEventListener("input", function () {
+    clearFieldError("pw-code");
+    var digits = $("pw-code").value.replace(/\D/g, "").slice(0, 6);
+    if (digits !== $("pw-code").value) $("pw-code").value = digits;
+    // Six digits send themselves, as the sign-up code does.
+    if (digits.length === 6 && !$("password-save").disabled) $("password-form").requestSubmit();
+  });
+  $("pw-code-again").addEventListener("click", function () {
+    clearFieldError("pw-code");
+    sendPasswordCode().then(function () { showToast("We sent a new code"); },
+      function (err) { fieldError("pw-code", (err && err.message) || "We couldn't send a code just now. Please try again."); });
   });
   $("password-form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -2517,17 +2546,34 @@
     var current = $("pw-current").value, next = $("pw-new").value;
     if (!current) { fieldError("pw-current", "Enter the password you use now."); $("pw-current").focus(); return; }
     if (next.length < 8) { fieldError("pw-new", "Your new password needs at least 8 characters."); $("pw-new").focus(); return; }
-    var btn = $("password-save"), done = waitLabel(btn, "Updating…");
+    var btn = $("password-save");
+    clearFieldError("pw-code");
+    if (!pwCodeSent) {
+      var sending = waitLabel(btn, "Sending…");
+      btn.disabled = true;
+      sendPasswordCode()
+        .catch(function (err) {
+          sending();
+          fieldError("pw-current", (err && err.message) || "We couldn't send a code just now. Please try again.");
+          $("pw-current").focus();
+        })
+        .finally(function () { btn.disabled = false; });
+      return;
+    }
+    var code = $("pw-code").value.trim();
+    if (code.length !== 6) { fieldError("pw-code", "Enter the 6 digits we emailed you."); $("pw-code").focus(); return; }
+    var done = waitLabel(btn, "Updating…");
     btn.disabled = true;
-    request("/api/auth/change-password", { method: "POST", body: { currentPassword: current, newPassword: next } })
+    request("/api/auth/change-password", { method: "POST", body: { currentPassword: current, newPassword: next, code: code } })
       .then(function (pair) {
         // Every other session ended with the old password; the pair that came back is this one's.
         if (pair && pair.accessToken) saveTokens({ accessToken: pair.accessToken, refreshToken: pair.refreshToken });
         closeDialog(); showToast("Password updated"); track("Changed password");
       })
       .catch(function (err) {
+        var onCode = err && (err.code === "AUTH_INVALID_PASSWORD_CHANGE_CODE" || err.code === "AUTH_PASSWORD_CHANGE_CODE_REQUIRED");
         var onNew = err && (err.code === "AUTH_PASSWORD_WEAK" || (err.details && (err.details.NewPassword || err.details.newPassword)));
-        var field = onNew ? "pw-new" : "pw-current";
+        var field = onCode ? "pw-code" : onNew ? "pw-new" : "pw-current";
         fieldError(field, (err && err.message) || "We couldn't change it just now. Please try again.");
         $(field).focus();
       })

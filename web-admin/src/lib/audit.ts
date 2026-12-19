@@ -67,6 +67,8 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   { value: "UnfreezeReferrals", label: "Unfreeze invite code", tone: "blue" },
   // Settings: "Only my account can open the console" turned on or off.
   { value: "SetConsoleOwner", label: "Console owner", tone: "warning" },
+  // Settings: an admin changed their own password, behind a fresh unlock.
+  { value: "ChangeOwnPassword", label: "Changed own password", tone: "warning" },
   // Money › Choir leads: a lead's status or notes changed (nothing is sent from there).
   { value: "UpdateChoirLead", label: "Choir lead", tone: "neutral" },
   // Payments: a checkout still waiting closed as unpaid, on the provider's word.
