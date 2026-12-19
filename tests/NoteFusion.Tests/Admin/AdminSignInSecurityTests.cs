@@ -134,6 +134,30 @@ public class AdminSignInSecurityTests
     }
 
     [Fact]
+    public async Task A_sign_in_on_a_known_device_and_network_rings_no_one_and_an_unknown_one_does()
+    {
+        using var w = new World();
+        w.SignIn(Office);
+        await w.Alert();
+        Assert.Contains(w.H.WebPush.SentToConsole, p => p.Item2.Title == "Admin sign-in");
+        await w.Answer(w.LinkToken("/sign-ins/"), mine: true);
+
+        // The same browser on the carrier's next address: known, so no push to anyone.
+        w.H.WebPush.SentToConsole.Clear();
+        w.H.Push.Sent.Clear();
+        w.SignIn(OfficeNext, at: Now.AddDays(3));
+        var run = await w.Alert();
+        Assert.Equal(0, run.SignIns);
+        Assert.DoesNotContain(w.H.WebPush.SentToConsole, p => p.Item2.Title == "Admin sign-in");
+        Assert.DoesNotContain(w.H.Push.Sent, p => p.Message.Title == "Admin sign-in");
+
+        // Another country: rung as before.
+        w.SignIn(Elsewhere, at: Now.AddDays(4));
+        Assert.Equal(1, (await w.Alert()).SignIns);
+        Assert.Contains(w.H.WebPush.SentToConsole, p => p.Item2.Title == "Admin sign-in");
+    }
+
+    [Fact]
     public async Task Not_me_ends_every_session_resets_the_password_removes_new_passkeys_and_blocks_the_address()
     {
         using var w = new World();
