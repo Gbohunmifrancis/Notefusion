@@ -1695,7 +1695,7 @@ export type AdminPaymentStatus =
   | "Completed"
   | "Failed";
 
-export type AdminWebhookStatus = "Received" | "Processed" | "Failed";
+export type AdminWebhookStatus = "Received" | "Processed" | "Failed" | "Dismissed";
 
 export type AdminProvider = "Paystack" | "Flutterwave" | "Bachs" | "Squad" | "GooglePlay";
 

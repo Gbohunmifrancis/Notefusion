@@ -333,10 +333,10 @@ public class AdminPhoneLockTests
         Assert.Equal(
             ["AdminAssistantController.Block", "AdminAssistantController.ClearPause", "AdminAssistantController.Declined",
              "AdminAssistantController.Unblock",
-             "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
+             "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.DismissWebhook", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
              "AdminController.FreezeReferrals",
              "AdminController.GiftPro", "AdminController.LegalHold", "AdminController.MarkPaymentIncomplete", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
-             "AdminController.Restore", "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminMailController.Send", "AdminMailController.Stop", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
+             "AdminController.Restore", "AdminController.RetryWebhook", "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminMailController.Send", "AdminMailController.Stop", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminPhonesController.Codes",
              "AdminSecurityController.Block", "AdminSecurityController.ChangePassword", "AdminSecurityController.End", "AdminSecurityController.Lockdown", "AdminSecurityController.SetConsoleOwner",
              "AdminSecurityController.SignOutEverywhere", "AdminSocialController.Connect", "AdminSocialController.Disconnect",

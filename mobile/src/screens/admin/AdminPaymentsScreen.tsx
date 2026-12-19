@@ -60,6 +60,7 @@ const WEBHOOK_META: Record<string, { label: string; tone: "warn" | "ok" | "bad" 
   Received: { label: "Awaiting", tone: "warn" },
   Processed: { label: "Processed", tone: "ok" },
   Failed: { label: "Parked", tone: "bad" },
+  Dismissed: { label: "Dismissed", tone: "ok" },
 };
 
 /**

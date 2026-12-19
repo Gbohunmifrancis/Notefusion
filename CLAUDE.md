@@ -112,7 +112,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   transcription called off or close that came with words; up to 3 a notification each) and a video waiting for a person (made Ready
   on the Social page, or a TikTok draft that reached TikTok's inbox). The nav wears unread badges for them (`GET /api/admin/attention`,
   `Admin/Attention`; Support's own `…/support/unread` beside): Social counts the videos waiting, Feedback, Mail and Payments what came since this
-  admin last opened the page (Payments also the payments that need a look, Webhooks the failed ones, both until put right; a
+  admin last opened the page (Payments also the payments that need a look, Webhooks the failed ones, both until put right (a failed webhook by its Retry or Dismiss, `POST /api/admin/webhooks/{id}/retry|dismiss`, fresh unlock, audit `RetryWebhook`/`DismissWebhook`; the phones' "N webhooks failed" counts only those parked since the hour before the API started, `NotifyAdminsOfPaymentIssuesCommand.ParkedSinceUtc`, so a restart does not repeat them); a
   payment rings `attention`) (`AdminSeen` rows, `POST /api/admin/attention/{feedback|mail}/seen` on opening; a first look reaches back
   7 days; mail counted from the inbox watch's memory, `IAdminInboxNewest`, never a call to Resend), kept live by the feed's
   `attention`/`inbox`/`support` notices and every 2 min; a folded group shows its total, a folded sidebar a dot on the icon, the tab
@@ -1828,7 +1828,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the kinetic-film skill in a session, UGC is filmed from the script. Content for it is made with the project skills (`.claude/skills/README.md`: the kinetic
   film, the creative agency's strategist/copywriter/designer/UGC/media-buyer/analyst skills, ad copy), which read
   `docs/marketing/brand-brief.md` first.
-- Billing: naira plans are charged through Paystack, dollar plans through Bachs; currency routes the
+- Billing: naira plans are charged through Paystack, dollar plans through Bachs (of either's notices only those that can settle a checkout are worked: Paystack's `charge.success`, Bachs's checkout and renewal events; the rest are stored as handled, `WebhookMessage.Settles`); currency routes the
   charge (`PaymentGatewayFactory.SelectForCurrency`). Flutterwave Standard is built for dollars beside Bachs
   (live with key + secret hash; each adapter is handed its own options, never one from the container) and
   takes them only once `Billing__DefaultProvider=Flutterwave` (docs/DEPLOYMENT.md §1.2). Pay with OPay (`Bachs__OPay`, `BACHS_OPAY`, docs/DEPLOYMENT.md §1.1.3): a naira plan on the web can be paid with `payWith: "opay"`, a Bachs checkout restricted to `NGN_OPAY`, one period with no auto-renew, never at an offer's price or under ₦200 (`BILLING_OPAY_NOT_AVAILABLE`); `PlanDto.payWithOpay` shows web `assets/opay.js`'s button in the signed-in plans dialog, and the terms and privacy policy say an OPay payment cannot be refunded. The Android app pays through

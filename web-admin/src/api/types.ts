@@ -444,6 +444,8 @@ export type AuditAction =
   | "UnfreezeReferrals"
   | "SetConsoleOwner"
   | "ChangeOwnPassword"
+  | "RetryWebhook"
+  | "DismissWebhook"
   | "UpdateChoirLead"
   | "MarkPaymentIncomplete"
   | "ReadWhatsAppMessages"
@@ -646,7 +648,14 @@ export interface KeyCorrections {
 /* ── Payments & reconciliation ────────────────────────────────────────────── */
 
 /** `WebhookStatus.ToString()` — the inbox row's processing state, not the payment's. */
-export type WebhookStatus = "Received" | "Processed" | "Failed";
+export type WebhookStatus = "Received" | "Processed" | "Failed" | "Dismissed";
+
+/** What became of a parked webhook the console retried or dismissed. */
+export interface AdminWebhookActionResult {
+  id: string;
+  status: WebhookStatus;
+  message: string;
+}
 
 /**
  * One payment attempt as the reconciliation table lists it: every account's attempts in one list,

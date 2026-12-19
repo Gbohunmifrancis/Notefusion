@@ -313,10 +313,10 @@ export function paymentTimeline(t: TimelineInput, now: Date): TimelineStep[] {
   for (const w of t.webhooks) {
     const processed = w.status === "Processed";
     steps.push({
-      title: processed ? `${p.provider} confirmed the charge` : w.status === "Failed" ? `${p.provider}'s callback was parked` : `${p.provider}'s callback is waiting`,
+      title: processed ? `${p.provider} confirmed the charge` : w.status === "Failed" ? `${p.provider}'s callback was parked` : w.status === "Dismissed" ? `${p.provider}'s callback was dismissed` : `${p.provider}'s callback is waiting`,
       detail: `${w.eventType} · ${processed ? (w.processAttempts <= 1 ? "processed on the first try" : `processed after ${w.processAttempts} tries`) : `${w.processAttempts} ${w.processAttempts === 1 ? "try" : "tries"}`}`,
       at: parseUtc(w.processedAtUtc ?? w.receivedAtUtc),
-      tone: processed ? "ok" : w.status === "Failed" ? "neutral" : "warn",
+      tone: processed ? "ok" : w.status === "Failed" || w.status === "Dismissed" ? "neutral" : "warn",
     });
   }
 

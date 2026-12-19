@@ -26,6 +26,13 @@ internal sealed class AdminPaymentAlertWorker : BackgroundService
 
     private PaymentIssueSignature? _lastNotified;
 
+    /// <summary>
+    /// Failed webhooks parked before this are not announced again by this process: a restart (every deploy) used to
+    /// repeat "N webhooks failed" for the same old rows. An hour before the start, so one parked just before a restart
+    /// and not yet announced is still told.
+    /// </summary>
+    private readonly DateTime _parkedSinceUtc = DateTime.UtcNow.AddHours(-1);
+
     public AdminPaymentAlertWorker(
         IServiceScopeFactory scopeFactory,
         BillingSettings settings,
@@ -80,7 +87,7 @@ internal sealed class AdminPaymentAlertWorker : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-            var result = await sender.Send(new NotifyAdminsOfPaymentIssuesCommand(_lastNotified), ct);
+            var result = await sender.Send(new NotifyAdminsOfPaymentIssuesCommand(_lastNotified, _parkedSinceUtc), ct);
             sw.Stop();
 
             if (result.IsFailure)

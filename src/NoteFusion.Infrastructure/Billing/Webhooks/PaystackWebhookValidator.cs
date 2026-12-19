@@ -52,13 +52,22 @@ internal sealed class PaystackWebhookValidator : IPaymentWebhookValidator
             // dedupe (the inbox's unique index is (Provider, ProviderEventId)).
             var eventId = string.IsNullOrWhiteSpace(reference) ? Guid.NewGuid().ToString("N") : $"{eventType}:{reference}";
 
-            return new WebhookMessage(eventId, eventType, reference);
+            return new WebhookMessage(eventId, eventType, reference, Settles(eventType));
         }
         catch (JsonException)
         {
             return Error.Validation("Paystack.Webhook", "Webhook body was not valid JSON.");
         }
     }
+
+    /// <summary>
+    /// Paystack sends every event on the account to this one address: refunds, transfers, disputes, subscriptions,
+    /// identity checks. Only <c>charge.success</c> can settle one of our checkouts (a renewal's charge included), and it
+    /// is answered by asking Paystack about the payment. Anything else has nothing for the worker to apply, so it is
+    /// acknowledged and stored as handled, never retried until it parks as failed (as the Bachs validator does).
+    /// </summary>
+    internal static bool Settles(string eventType)
+        => string.Equals(eventType, "charge.success", StringComparison.OrdinalIgnoreCase);
 
     private string ComputeHmacSha512Hex(byte[] body)
     {
