@@ -27,6 +27,7 @@ import type {
   AdminUserDetail,
   AdminUserRow,
   AdminWaitlistRow,
+  AdminWebhookActionResult,
   AdminWebhookEventDetail,
   AdminWebhookEventRow,
   KeyCorrections,
@@ -395,6 +396,14 @@ export const getWebhooks = (
  */
 export const getWebhook = (id: string, signal?: AbortSignal) =>
   request<AdminWebhookEventDetail>(`/api/admin/webhooks/${id}`, signal ? { signal } : {});
+
+/** Back in the queue and tried at once; behind a fresh unlock. */
+export const retryWebhook = (id: string) =>
+  request<AdminWebhookActionResult>(`/api/admin/webhooks/${id}/retry`, { method: "POST" });
+
+/** Put away as needing nothing, with the reason for the audit log; behind a fresh unlock. */
+export const dismissWebhook = (id: string, note?: string) =>
+  request<AdminWebhookActionResult>(`/api/admin/webhooks/${id}/dismiss`, { method: "POST", body: { note } });
 
 /** Money in and money out across every account. Append-only: nothing on this page can change it. */
 export const getLedger = (

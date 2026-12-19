@@ -186,5 +186,11 @@ public enum AdminAuditAction
     SetConsoleOwner = 62,
 
     /// <summary>An admin changed their own password from the console's Settings, behind a fresh unlock.</summary>
-    ChangeOwnPassword = 63
+    ChangeOwnPassword = 63,
+
+    /// <summary>Put a parked payment webhook back in the worker's queue (the console's Webhooks › Retry).</summary>
+    RetryWebhook = 64,
+
+    /// <summary>Put a parked payment webhook away as needing nothing (the console's Webhooks › Dismiss).</summary>
+    DismissWebhook = 65
 }

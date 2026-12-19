@@ -311,12 +311,48 @@ public class AdminPaymentAlertTests
         Assert.Single(h.Push.DeviceSends);
     }
 
+    [Fact]
+    public async Task A_restart_does_not_announce_again_a_webhook_parked_before_it()
+    {
+        using var h = new TestHarness(Now);
+        Seed(h);
+        Parked(h, "evt_old", "charge.success", "NF_old", Now.AddDays(-3));
+
+        // The worker passes the hour before it started: yesterday's parked row was announced when it parked.
+        var result = await Check(h, lastNotified: null, parkedSinceUtc: Now.AddHours(-1));
+
+        Assert.Equal(0, result.Value.FailedWebhooks);
+        Assert.Empty(h.Push.DeviceSends);
+
+        // One that parks while this process runs is told.
+        Parked(h, "evt_new", "charge.success", "NF_new", Now.AddMinutes(-5));
+        result = await Check(h, lastNotified: result.Value, parkedSinceUtc: Now.AddHours(-1));
+
+        Assert.Equal(1, result.Value.FailedWebhooks);
+        Assert.Contains("1 webhook failed", Assert.Single(h.Push.DeviceSends).Message.Body);
+    }
+
+    [Fact]
+    public async Task A_dismissed_webhook_is_no_longer_counted()
+    {
+        using var h = new TestHarness(Now);
+        Seed(h);
+        Parked(h, "evt_dead", "refund.processed", null, Overdue);
+        h.Db.WebhookEvents.Single().Dismiss(Now);
+        h.Db.SaveChanges();
+
+        var result = await Check(h);
+
+        Assert.Equal(0, result.Value.FailedWebhooks);
+        Assert.Empty(h.Push.DeviceSends);
+    }
+
     // ---------------------------------------------------------------- fixtures
 
     private static Task<Result<PaymentIssueSignature>> Check(
-        TestHarness h, PaymentIssueSignature? lastNotified = null)
+        TestHarness h, PaymentIssueSignature? lastNotified = null, DateTime? parkedSinceUtc = null)
         => new NotifyAdminsOfPaymentIssuesCommandHandler(h.Db, h.Clock, Settings, h.Push)
-            .Handle(new NotifyAdminsOfPaymentIssuesCommand(lastNotified), CancellationToken.None);
+            .Handle(new NotifyAdminsOfPaymentIssuesCommand(lastNotified, parkedSinceUtc), CancellationToken.None);
 
     private static (User Admin, User Payer, Plan Plan) Seed(TestHarness h)
     {

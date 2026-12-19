@@ -10,5 +10,11 @@ public enum WebhookStatus
     Processed = 2,
 
     /// <summary>Processing failed after retries; parked for inspection and reconciliation.</summary>
-    Failed = 3
+    Failed = 3,
+
+    /// <summary>
+    /// A parked event an admin put away from the console: read, found to need nothing (a notice that was never ours to
+    /// apply), and no longer counted as a problem. Kept with its payload, like every row of the inbox.
+    /// </summary>
+    Dismissed = 4
 }

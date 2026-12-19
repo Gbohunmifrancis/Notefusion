@@ -51,7 +51,13 @@ public sealed record PaymentIssueSignature(
 /// previous signature in <paramref name="LastNotified"/> to suppress a repeat; pass null to be told
 /// about anything outstanding, which is what a fresh process does.
 /// </remarks>
-public sealed record NotifyAdminsOfPaymentIssuesCommand(PaymentIssueSignature? LastNotified)
+/// <param name="ParkedSinceUtc">
+/// When given, a failed webhook counts only once it was parked at or after this instant. The worker passes the hour
+/// before it started, so a fresh process (whose <paramref name="LastNotified"/> is null) is told of webhooks parked
+/// around and after its start, not again of every one parked before a restart: those were announced when they parked,
+/// and the console's Webhooks page keeps them until an admin retries or dismisses them.
+/// </param>
+public sealed record NotifyAdminsOfPaymentIssuesCommand(PaymentIssueSignature? LastNotified, DateTime? ParkedSinceUtc = null)
     : IRequest<Result<PaymentIssueSignature>>;
 
 public sealed class NotifyAdminsOfPaymentIssuesCommandHandler
@@ -91,9 +97,11 @@ public sealed class NotifyAdminsOfPaymentIssuesCommandHandler
             .AsNoTracking()
             .CountAsync(t => t.Status == PaymentStatus.Processing && t.UpdatedAtUtc < cutoff, ct);
 
+        var parkedSince = request.ParkedSinceUtc;
         var failedWebhooks = await _db.WebhookEvents
             .AsNoTracking()
-            .CountAsync(e => e.Status == WebhookStatus.Failed, ct);
+            .CountAsync(e => e.Status == WebhookStatus.Failed
+                             && (parkedSince == null || e.LastAttemptAtUtc >= parkedSince), ct);
 
         // Still Received long after arrival means PaymentWebhookWorker is not draining. Worth its own
         // count because it is the only condition here that breaks every payment at once rather than one.

@@ -12,6 +12,7 @@ import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { Pager } from "@/components/Pager";
 import { StateView } from "@/components/StateView";
+import { WebhookActions } from "@/components/WebhookActions";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -285,6 +286,7 @@ export function WebhooksView() {
                           {expanded && (
                             <TableRow className="hover:bg-transparent">
                               <TableCell colSpan={COLUMNS} className="px-4 py-3">
+                                <WebhookActions row={row} />
                                 <Payload id={row.id} />
                               </TableCell>
                             </TableRow>

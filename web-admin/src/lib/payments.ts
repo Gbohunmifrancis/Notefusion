@@ -79,12 +79,17 @@ export const WEBHOOK_STATUS_META: Record<
     label: "Parked",
     tone: "danger",
     title:
-      "The retries ran out and nobody has looked at why. Reconciling the payment recovers the "
-      + "subscription regardless, so this is a bug to find, not access to restore.",
+      "The retries ran out. Open it to read why, then Retry or Dismiss it. Reconciling the payment recovers the "
+      + "subscription regardless.",
+  },
+  Dismissed: {
+    label: "Dismissed",
+    tone: "neutral",
+    title: "Parked, then put away by an admin as needing nothing. Not applied, and no longer counted as a problem.",
   },
 };
 
-export const WEBHOOK_STATUSES: readonly WebhookStatus[] = ["Received", "Processed", "Failed"];
+export const WEBHOOK_STATUSES: readonly WebhookStatus[] = ["Received", "Processed", "Failed", "Dismissed"];
 
 /** The stored amount is always positive; the direction carries the sign. */
 export const LEDGER_REASON_LABELS: Record<LedgerReason, string> = {

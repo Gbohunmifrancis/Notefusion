@@ -79,6 +79,30 @@ public class WebhookEvent : BaseEntity
     }
 
     /// <summary>
+    /// Puts a parked event back in the worker's queue, from the console's Retry: its tries start again from none, so it
+    /// gets the whole backoff a fresh one gets. Its last error stays until a try succeeds or writes a new one.
+    /// </summary>
+    public void Requeue()
+    {
+        if (Status != WebhookStatus.Failed)
+            throw new InvalidOperationException("Only a parked webhook event can be retried.");
+        Status = WebhookStatus.Received;
+        ProcessAttempts = 0;
+    }
+
+    /// <summary>
+    /// Puts a parked event away, from the console's Dismiss: nothing is applied, and it is no longer counted as a
+    /// problem by the badges and alerts.
+    /// </summary>
+    public void Dismiss(DateTime utcNow)
+    {
+        if (Status != WebhookStatus.Failed)
+            throw new InvalidOperationException("Only a parked webhook event can be dismissed.");
+        Status = WebhookStatus.Dismissed;
+        ProcessedAtUtc = utcNow;
+    }
+
+    /// <summary>
     /// Whether the worker should try this event again at <paramref name="utcNow"/>. A fresh event is due
     /// at once; a failed one waits out <see cref="RetryDelays"/> for its attempt number, measured from the
     /// last attempt. Without the wait every retry landed within seconds of the last — a provider outage of

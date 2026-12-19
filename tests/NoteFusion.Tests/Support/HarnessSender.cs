@@ -48,6 +48,9 @@ public sealed class HarnessSender : ISender
             ReconcilePaymentCommand reconcile => (Task<TResponse>)(object)new ReconcilePaymentCommandHandler(
                     _h.Db, Require(_gateways, "gateways"), _h.Clock, _h.Email)
                 .Handle(reconcile, cancellationToken),
+            ProcessWebhookEventCommand webhook => (Task<TResponse>)(object)new ProcessWebhookEventCommandHandler(
+                    _h.Db, Require(_gateways, "gateways"), _h.Clock, _h.Email)
+                .Handle(webhook, cancellationToken),
             GetMySubscriptionQuery mine => (Task<TResponse>)(object)new GetMySubscriptionQueryHandler(
                     _h.Db, Require(_currentUser, "currentUser"), _h.Clock, _h.Device)
                 .Handle(mine, cancellationToken),

@@ -57,4 +57,24 @@ public class PaystackWebhookValidatorTests
 
         Assert.True(result.IsFailure);
     }
+
+    [Theory]
+    [InlineData("refund.processed", false)]
+    [InlineData("transfer.success", false)]
+    [InlineData("subscription.create", false)]
+    [InlineData("charge.dispute.create", false)]
+    [InlineData("charge.success", true)]
+    [InlineData("CHARGE.SUCCESS", true)]
+    public void Only_a_successful_charge_is_kept_for_the_worker(string eventType, bool settles)
+    {
+        // Paystack sends every event on the account here. Anything but a successful charge has nothing to apply, and
+        // used to be retried until it parked as a failed webhook.
+        var body = "{\"event\":\"" + eventType + "\",\"data\":{\"reference\":\"NF_paystack_123\"}}";
+        var validator = new PaystackWebhookValidator(new PaymentProviderOptions { SecretKey = Secret });
+
+        var result = validator.Validate(Request(body, Sign(Secret, body)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(settles, result.Value.Settles);
+    }
 }

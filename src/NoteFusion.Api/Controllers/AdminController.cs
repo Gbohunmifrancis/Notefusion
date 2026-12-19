@@ -434,15 +434,23 @@ public sealed class AdminController : ApiControllerBase
             new GetWebhookEventsQuery(page, pageSize, status, provider, search), ct));
 
     /// <summary>One stored callback, with the request body the provider sent.</summary>
-    /// <remarks>
-    /// There is deliberately no replay action beside this. Reprocessing a parked event would need the inbox
-    /// row to be moved back to <c>Received</c>, and nothing in the domain does that; more to the point it
-    /// would be redundant, because reconciling the payment recovers the subscription whether or not the
-    /// callback ever drains. The payload is here so somebody can find out why it did not.
-    /// </remarks>
     [HttpGet("webhooks/{id:guid}")]
     public async Task<IActionResult> Webhook(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetWebhookEventQuery(id), ct));
+
+    /// <summary>
+    /// Puts a parked callback back in the queue and tries it once at once. Safe to repeat: processing is exactly-once.
+    /// </summary>
+    [HttpPost("webhooks/{id:guid}/retry")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> RetryWebhook(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new RetryWebhookEventCommand(id), ct));
+
+    /// <summary>Puts a parked callback away as needing nothing, so it is no longer counted as a problem.</summary>
+    [HttpPost("webhooks/{id:guid}/dismiss")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> DismissWebhook(Guid id, NoteBody? body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new DismissWebhookEventCommand(id, body?.Note), ct));
 
     /// <summary>Money in and money out across every account, newest first.</summary>
     /// <param name="page">1-based page number. Out-of-range values are clamped.</param>
