@@ -79,6 +79,12 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         foreach (var row in signInRows)
         {
             var s = row.Session;
+            // The admin's own device on a network it signed in on before (known or confirmed) rings no one: only a
+            // sign-in the alerts have not seen is told. The Security page still lists every session.
+            if (s.SignInId is { } signInId
+                && await _db.AdminSignIns.FirstOrDefaultAsync(x => x.Id == signInId, ct) is { } signIn
+                && await AdminSignInRules.IsFamiliarAsync(_db, signIn, ct))
+                continue;
             var place = _places is null ? null : AdminAlertPlaces.Short(await _places.ForSessionAsync(s, ct));
             signIns.Add(AdminSecurityAlertCopy.SignIn(row.FullName, s.Method, s.Client, place, s.DeviceDetail ?? s.Device));
         }
